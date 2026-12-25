@@ -1,0 +1,7 @@
+/// This file was generated with the assistance of an AI coding tool.
+/// Writes an .ifcdata from an .ifc and answers questions about it, from a disk. See https://myoualid.github.io/bloody-ifc/
+Package {
+    name: "ifcdata"
+    src: "."
+    caps: []
+}

@@ -1,0 +1,59 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata_native
+
+pub fn root() -> u64 { ifcdata.FAMILIES }
+
+// ../../packages/c/ifcdata.h says what these do. What gives less than 0 did not work, and then the answer is the reason.
+
+@export("ifcdata_new")
+pub fn export_new(room: u64) -> u64 { std.hot.box_new_shared<Session>(Session.new(room)) }
+
+@export("ifcdata_free")
+pub fn export_free(session: u64) {
+    let s = std.hot.box_into_inner<Session>(session)
+    provide { std.sys.Host } { for number in 1..s.files.len() { s.close(number.to_u32()) } }
+}
+
+@export("ifcdata_open")
+pub fn export_open(session: u64, path: [u8]) -> i32 {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    provide { std.sys.Host } { try { s.open(path)?.to_i32() } catch { ifcdata.Refused { why } => s.reader.refuse(why).to_i32() } }
+}
+
+@export("ifcdata_close")
+pub fn export_close(session: u64, file: u32) {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    provide { std.sys.Host } { s.close(file) }
+}
+
+@export("ifcdata_ask")
+pub fn export_ask(session: u64, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8], mut out: [u32]) -> i32 {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    let count = provide { std.sys.Host } { provide { OnDisk(s.file(file), NONE) } { s.reader.ask(file, question, a, b, c, text) } }
+    s.reader.fill(mut out)
+    count
+}
+
+@export("ifcdata_answer")
+pub fn export_answer(session: u64, mut out: [u32]) {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    s.reader.fill(mut out)
+}
+
+@export("ifcdata_pack")
+pub fn export_pack(session: u64, ifc: [u8], path: [u8]) -> i64 {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    provide { std.sys.Host } { try { pack(ifc, path)?.to_i64() } catch { ifcdata.Refused { why } => s.reader.refuse(why) } }
+}
+
+@export("ifcdata_unpack")
+pub fn export_unpack(session: u64, file: u32, path: [u8]) -> i64 {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    provide { std.sys.Host } { try { s.unpack(file, path)?.to_i64() } catch { ifcdata.Refused { why } => s.reader.refuse(why) } }
+}

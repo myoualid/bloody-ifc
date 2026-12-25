@@ -1,0 +1,48 @@
+{
+  "name": "@aeco-dev/bloody-ifc",
+  "version": "0.0.1",
+  "description": "An IFC file as a store on a disk, that gives what is asked for without a read of the rest",
+  "license": "LGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/myoualid/bloody-ifc.git",
+    "directory": "packages/js"
+  },
+  "keywords": [
+    "ifc",
+    "bim",
+    "ifcopenshell",
+    "wasm",
+    "blood",
+    "storage"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "COPYING",
+    "COPYING.LESSER",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "node bundle.mjs",
+    "test": "npm run build && node --test tests/ifcdata.test.mjs tests/schema.test.mjs tests/any.test.mjs",
+    "compare": "node tests/compare.mjs",
+    "start": "esbuild --servedir=../.. --serve=localhost:8431",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@aeco-dev/ifcopenshell": "0.9.0-horsepower.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

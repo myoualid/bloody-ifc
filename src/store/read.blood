@@ -1,0 +1,315 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+/// Why something cannot be done, for a person.
+pub struct Refused { why: str }
+
+/// A sum is wrong, or a part cannot be read.
+const DAMAGED: str = "This .ifcdata is damaged"
+
+/// A block in memory: its segments as words, and their strings.
+struct Entry {
+    file: u32
+    block: u32
+    /// When it was used last.
+    used: u64
+    words: Vec<u32>
+    bytes: Vec<u8>
+    /// Where each segment starts in the words.
+    places: Vec<u32>
+}
+
+struct Open {
+    directory: Directory
+    /// The schema and 1, or 0 if the file is closed.
+    schema: u64
+    /// By block: its entry and 1, or 0 if it is not in memory.
+    entries: Vec<u32>
+}
+
+/// The files that are open. They share the blocks that are in memory, and the oldest ones leave when there is no room.
+pub struct Reader {
+    files: Vec<Open>
+    schemas: Vec<Schema>
+    entries: Vec<Entry>
+    size: u64
+    room: u64
+    time: u64
+    stored: Vec<u8>
+    raw: Vec<u8>
+    /// The block that was read last. What stays in memory is a copy, which has no room to grow.
+    words: Vec<u32>
+    bytes: Vec<u8>
+    scratch: std.compress.deflate.InflateScratch
+    /// The last answer.
+    answer: Vec<u32>
+}
+
+pub fn Reader.new(room: u64) -> Reader {
+    Reader {
+        files: [], schemas: [], entries: [], size: 0, room, time: 0, stored: [], raw: [], words: [], bytes: [], scratch: std.compress.deflate.InflateScratch.new(),
+        answer: [],
+    }
+}
+
+/// Opens a file of this size. Without a schema it is one of `TABLES`.
+pub fn Reader.open(mut r: Reader, file: u32, size: u64, move schema: Option<Schema>) needs { Disk } fails { Refused } {
+    while r.files.len() <= file.to_u64() { r.files.push(Open { directory: Directory.new(), schema: 0, entries: [] }) }
+    let start = MAGIC.len()
+    let head: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    if size < start || !Disk.read(file, 0, mut head) || !std.bytes.starts_with(head, b"ifcdata") { fail Refused { why: "This is not an .ifcdata" } }
+    if !std.bytes.eq(head, MAGIC) { fail Refused { why: "This .ifcdata has another version of the format. Make it again of its .ifc" } }
+    let footer: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    if size < start + FOOTER || !Disk.read(file, size - FOOTER, mut footer) { fail Refused { why: DAMAGED } }
+    let length = word_at(footer, 0).to_u64()
+    if !std.bytes.eq(footer[8..16], MAGIC) || length > size - FOOTER - start { fail Refused { why: DAMAGED } }
+    r.load(file, size - FOOTER - length, length, word_at(footer, 4))?
+    let directory = Directory.unpack(r.raw)
+    let known: u64 = 0
+    for i in 0..r.schemas.len() { if std.bytes.eq(r.schemas[i].identifier, directory.schema) { known = i + 1 } }
+    if known == 0 {
+        let found = if schema is .None { Schema.read(tables(), directory.schema) } else { move schema }
+        if found is .Some(s) {
+            r.schemas.push(s)
+            known = r.schemas.len()
+        }
+    }
+    if known == 0 || r.schemas[known - 1].lines.len() != directory.schema_lines.to_u64() + 1 {
+        fail Refused { why: "This .ifcdata was made with another table of ${text_of(directory.schema)}. Make it again of its .ifc" }
+    }
+    let entries: Vec<u32> = Vec.filled(directory.sums.len(), 0)
+    r.files[file.to_u64()] = Open { directory: move directory, schema: known, entries: move entries }
+}
+
+/// Bytes as a text, where what is not UTF-8 is as good as nothing.
+fn text_of(bytes: [u8]) -> str { std.bytes.to_str(bytes) catch { _ => "" } }
+
+/// Forgets a file.
+pub fn Reader.close(mut r: Reader, file: u32) {
+    for i in 0..r.entries.len() {
+        if r.entries[i].file == file && !r.entries[i].words.is_empty() { r.leave(i) }
+    }
+    if file.to_u64() < r.files.len() { r.files[file.to_u64()] = Open { directory: Directory.new(), schema: 0, entries: [] } }
+}
+
+/// Takes an entry out of memory.
+priv fn Reader.leave(mut r: Reader, i: u64) {
+    r.size -= 4 * r.entries[i].words.len() + r.entries[i].bytes.len()
+    r.files[r.entries[i].file.to_u64()].entries[r.entries[i].block.to_u64()] = 0
+    r.entries[i] = Entry { file: 0, block: 0, used: 0, words: [], bytes: [], places: [] }
+}
+
+/// Reads bytes that are compressed, and leaves them in `raw`.
+priv fn Reader.load(mut r: Reader, file: u32, from: u64, length: u64, sum: u32) needs { Disk } fails { Refused } {
+    r.stored.resize_u8(length, 0)
+    if !Disk.read(file, from, mut r.stored.view_of_mut()) || std.hash.crc32(r.stored) != sum { fail Refused { why: DAMAGED } }
+    r.raw.clear()
+    let _ = std.compress.deflate.inflate_with_scratch_into(r.stored, std.compress.deflate.Options { max_out: 0xffff_ffff }, mut r.scratch, mut r.raw) catch { _ => fail Refused { why: DAMAGED } }
+}
+
+/// The entry that has a segment, and where the segment starts in its words.
+fn Reader.segment(mut r: Reader, file: u32, family: u64, i: u64) -> (u64, u64) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let block = r.files[f].directory.families[family].blocks[i].to_u64()
+    let place = r.files[f].directory.families[family].places[i].to_u64()
+    r.time += 1
+    if r.files[f].entries[block] == 0 {
+        let from = r.files[f].directory.starts[block]
+        r.load(file, from, r.files[f].directory.starts[block + 1] - from, r.files[f].directory.sums[block])?
+        r.words.clear()
+        r.bytes.clear()
+        let places: Vec<u32> = []
+        let at: u64 = 0
+        while at < r.raw.len() {
+            places.push(r.words.len().to_u32())
+            let kind = r.raw[at].to_u64()
+            at += 1
+            if kind == ROWS { unpack_rows(r.raw, mut at, mut r.words, mut r.bytes) }
+            else if kind == REFERENCES { unpack_references(r.raw, mut at, mut r.words) }
+            else if kind == ROW_IDS { unpack_ids(r.raw, mut at, mut r.words) }
+            else { unpack_keys(r.raw, mut at, r.files[f].directory.runs, mut r.words) }
+        }
+        r.size += 4 * r.words.len() + r.bytes.len()
+        // the oldest ones leave until there is room for it
+        let free: u64 = 0
+        loop {
+            free = r.entries.len()
+            let oldest = free
+            for k in 0..r.entries.len() {
+                if r.entries[k].words.is_empty() { free = k }
+                else if oldest == r.entries.len() || r.entries[k].used < r.entries[oldest].used { oldest = k }
+            }
+            if r.size <= r.room || oldest == r.entries.len() { break }
+            r.leave(oldest)
+        }
+        let e = Entry { file, block: block.to_u32(), used: 0, words: r.words.clone(), bytes: r.bytes.clone(), places: move places }
+        r.files[f].entries[block] = free.to_u32() + 1
+        if free == r.entries.len() { r.entries.push(move e) } else { r.entries[free] = move e }
+    }
+    let entry = r.files[f].entries[block].to_u64() - 1
+    r.entries[entry].used = r.time
+    (entry, r.entries[entry].places[place].to_u64())
+}
+
+/// The last segment that starts before a key, or the first one.
+priv fn Reader.before(r: Reader, file: u32, family: u64, key: u64) -> u64 {
+    std.u64.saturating_sub(std.slice.partition_point(r.files[file.to_u64()].directory.families[family].firsts.view_of(), { first => first < key }), 1)
+}
+
+/// The id of a row, or 0 in the header.
+pub fn Reader.id(mut r: Reader, file: u32, row: u32) -> u32 needs { Disk } fails { Refused } {
+    let i = r.before(file, ROW_IDS, key(row, 1))
+    let (e, start) = r.segment(file, ROW_IDS, i)?
+    r.entries[e].words[start + row.to_u64() - (r.files[file.to_u64()].directory.families[ROW_IDS].firsts[i] >> 32)]
+}
+
+/// Adds the value of an attribute, or of all of a row for `width`.
+pub fn Reader.attribute(mut r: Reader, file: u32, row: u32, attribute: u32, mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let i = r.before(file, ROWS, key(row, 1))
+    let (e, start) = r.segment(file, ROWS, i)?
+    let f = file.to_u64()
+    let at = row.to_u64() - (r.files[f].directory.families[ROWS].firsts[i] >> 32)
+    let words = r.entries[e].words.view_of()
+    let cells = start + CELLS + at * words[start + WIDTH].to_u64()
+    let width = words[start + WIDTH]
+    if attribute < width { r.files[f].directory.cell(words, start, r.entries[e].bytes, words[cells + attribute.to_u64()], mut out) }
+    else {
+        out.push((width << 4) | LIST)
+        for k in 0..width.to_u64() { r.files[f].directory.cell(words, start, r.entries[e].bytes, words[cells + k], mut out) }
+    }
+}
+
+// An answer is a value. It has the cells of a segment, with what each stands for after it, so that who asks needs nothing
+// else. After an entity comes the line of its class. The number of a string is how many bytes follow, four in each word,
+// and of a list how many values. After a real or a large integer come the two halves of a number. A value with a type has
+// the line of the type as its number, and the value follows.
+
+pub fn say_text(mut out: Vec<u32>, kind: u32, text: [u8]) {
+    out.push((text.len().to_u32() << 4) | kind)
+    let at: u64 = 0
+    while at < text.len() {
+        let word: u32 = 0
+        for i in at..std.num.min(at + 4, text.len()) { word = word | (text[i].to_u32() << (8 * (i - at)).to_u32()) }
+        out.push(word)
+        at += 4
+    }
+}
+
+pub fn say_integer(mut out: Vec<u32>, number: u32) {
+    if number <= 134217727 { out.push((number << 4) | INTEGER) }
+    else {
+        let bits = number.to_f64().to_bits()
+        for word in [LARGE, bits.to_u32(), (bits >> 32).to_u32()] { out.push(word) }
+    }
+}
+
+/// The class of a row, by its place among those that have rows.
+@inline
+pub fn Directory.run(d: Directory, row: u32) -> u64 { run_of(d.runs, row) }
+
+@inline
+pub fn Directory.entity(d: Directory, row: u32, mut out: Vec<u32>) {
+    out.push((row << 4) | ROW)
+    out.push(d.lines[d.run(row)])
+}
+
+/// The first row of the classes from a line on.
+pub fn Directory.row_from(d: Directory, line: u32) -> u32 {
+    let i = std.slice.partition_point(d.lines, { one => one < line })
+    if i < d.runs.len() { d.runs[i] } else { d.rows }
+}
+
+priv fn Directory.cell(d: Directory, words: [u32], start: u64, bytes: [u8], cell: u32, mut out: Vec<u32>) {
+    let kind = cell & 15
+    let number = (cell >> 4).to_u64()
+    if kind == ROW { d.entity(cell >> 4, mut out) }
+    else if kind == STRING || kind == ENUM || kind == BINARY {
+        let at = words[start + STRINGS].to_u64() + number
+        say_text(mut out, kind, bytes[words[at].to_u64()..words[at + 1].to_u64()])
+    } else if kind == REAL || kind == LARGE {
+        let at = words[start + NUMBERS].to_u64() + 2 * number
+        out.push(kind)
+        out.push(words[at])
+        out.push(words[at + 1])
+    } else if kind == LIST || kind == TYPED {
+        let at = words[start + SEQUENCES].to_u64() + number
+        let head = words[at]
+        out.push(((head & MOST.to_u32()) << 4) | kind)
+        for i in 1..(length_of(head) + 1) { d.cell(words, start, bytes, words[at + i], mut out) }
+    } else if kind == ARRAY {
+        let at = words[start + SEQUENCES].to_u64() + number
+        let count = words[at] & MOST.to_u32()
+        let each = words[at + 1]
+        out.push(((if each == 0 { count } else { count / each }) << 4) | LIST)
+        for i in 0..count {
+            if each > 0 && i % each == 0 { out.push((each << 4) | LIST) }
+            if words[at] & REALS == 0 { out.push((words[at + 2 + i.to_u64()] << 4) | INTEGER) }
+            else {
+                out.push(REAL)
+                out.push(words[at + 2 + 2 * i.to_u64()])
+                out.push(words[at + 3 + 2 * i.to_u64()])
+            }
+        }
+    } else { out.push(cell) }
+}
+
+/// What refers to a row with this attribute, or with any for 32, of the rows from `from` until `to`.
+pub fn Reader.references(mut r: Reader, file: u32, row: u32, from: u32, to: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let found: Vec<u32> = []
+    let i = r.before(file, REFERENCES, key(row, from << 5))
+    while i < r.files[file.to_u64()].directory.families[REFERENCES].firsts.len() {
+        let first = r.files[file.to_u64()].directory.families[REFERENCES].firsts[i]
+        if first >= key(row, 0) + (to.to_u64() << 5) { break }
+        let (e, start) = r.segment(file, REFERENCES, i)?
+        let words = r.entries[e].words.view_of()
+        let at = row.to_u64() - (first >> 32)
+        if at < words[start].to_u64() {
+            for k in words[start + 1 + at].to_u64()..words[start + 2 + at].to_u64() {
+                let one = words[k]
+                if one >> 5 >= from && one >> 5 < to && (attribute == 32 || one & 31 == attribute) { found.push(one) }
+            }
+        }
+        i += 1
+    }
+    found
+}
+
+/// The rows with this id, or with this hash of a GlobalId.
+pub fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let found: Vec<u32> = []
+    let i = r.before(file, family, key(value, 0))
+    while i < r.files[file.to_u64()].directory.families[family].firsts.len() {
+        if r.files[file.to_u64()].directory.families[family].firsts[i] >> 32 > value.to_u64() { break }
+        let (e, start) = r.segment(file, family, i)?
+        let words = r.entries[e].words.view_of()
+        let count = words[start].to_u64()
+        let k = std.slice.partition_point(words[start + 1..start + 1 + count], { one => one < value })
+        while k < count && words[start + 1 + k] == value {
+            found.push(words[start + 1 + count + k])
+            k += 1
+        }
+        i += 1
+    }
+    found
+}
+
+/// The ids of one segment of them. All segments one after the other have all ids, and they ascend.
+pub fn Reader.ids(mut r: Reader, file: u32, i: u64) -> Vec<u32> needs { Disk } fails { Refused } {
+    if i >= r.files[file.to_u64()].directory.families[IDS].firsts.len() { return [] }
+    let (e, start) = r.segment(file, IDS, i)?
+    let words = r.entries[e].words.view_of()
+    std.slice.to_vec(words[start + 1..start + 1 + words[start].to_u64()])
+}
+
+/// The last row with this GlobalId, or -1.
+pub fn Reader.row_of_key(mut r: Reader, file: u32, text: [u8]) -> i64 needs { Disk } fails { Refused } {
+    let found: i64 = -1
+    let mine: Vec<u32> = []
+    say_text(mut mine, STRING, text)
+    for row in r.rows(file, KEYS, hash_bytes(text))? {
+        let its: Vec<u32> = []
+        r.attribute(file, row, 0, mut its)?
+        if std.slice.eq(mine, its) { found = row.to_i64() }
+    }
+    found
+}

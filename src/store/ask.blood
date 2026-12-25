@@ -1,0 +1,280 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// The questions. A program in any language asks them with their numbers, so a number never gets another meaning. An
+// answer is a value: see `say_text` and what is above it. `a`, `b` and `c` are numbers, and `text` is UTF-8. An entity is
+// asked about by its row, and a value with a type by the words of it as the text, with NO_ROW as the row.
+
+/// The identifier of the schema, how many entities there are, and the last id.
+pub const ASK_ABOUT: u32 = 0
+/// The names of the classes that have entities.
+pub const ASK_TYPES: u32 = 1
+/// The class or type on line `a`, or with the name `text` if that is 0: its name, the names of what is above it and its own in capitals, those of its attributes,
+/// and those of its inverse attributes.
+pub const ASK_CLASS: u32 = 2
+/// How many entities the class `text` has, with those of the classes below it if `a` is not 1.
+pub const ASK_COUNT: u32 = 3
+/// These entities, class by class, and in a class by their ids.
+pub const ASK_BY_TYPE: u32 = 4
+/// The entities of the class `text` and those below it from place `a` until place `b`, as the file has them: class by class, in
+/// a class with a key as in the .ifc, and in the others what belongs together is together.
+pub const ASK_PAGE: u32 = 5
+/// The entity with the id `a`.
+pub const ASK_BY_ID: u32 = 6
+/// The entity with the GlobalId `text`.
+pub const ASK_BY_GUID: u32 = 7
+/// Part `a` of the ids of all entities, which ascend. A part that has none is after the last one.
+pub const ASK_IDS: u32 = 8
+/// The id of the entity `a`.
+pub const ASK_ID: u32 = 9
+/// The value of attribute `b` of the entity `a`.
+pub const ASK_ATTRIBUTE: u32 = 10
+/// The values of all attributes of the entity `a`.
+pub const ASK_ATTRIBUTES: u32 = 11
+/// The entities that the inverse attribute `b` of the entity `a` has.
+pub const ASK_INVERSE: u32 = 12
+/// What refers to the entity `a`: each entity, and after it the position of the attribute that does. They are by the name of
+/// the class, then by attribute, then by id.
+pub const ASK_REFERENCES: u32 = 13
+/// The entity `a` with all that it refers to, up to the depth `b`. If `c` is 1, what is near comes first.
+pub const ASK_TRAVERSE: u32 = 14
+/// The entity `a` as a text: `b` is LINE, STEP or JSON.
+pub const ASK_TEXT: u32 = 15
+/// The attributes of FILE_DESCRIPTION, and then those of FILE_NAME.
+pub const ASK_HEADER: u32 = 16
+
+pub const NO_ROW: u32 = 0xffff_ffff
+
+/// Asks one of these about an open file, and gives how many words the answer has. If there is none it is less than 0, and
+/// the answer is the reason.
+pub fn Reader.ask(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8]) -> i32 needs { Disk } {
+    let out = std.mem.take(mut r.answer)
+    out.clear()
+    let why = ""
+    try { r.say(file, question, a, b, c, text, mut out)? } catch { Refused { why: reason } => { why = reason } }
+    r.answer = move out
+    if why.is_empty() { r.answer.len().to_i32() } else { r.refuse(why).to_i32() }
+}
+
+/// Makes the reason the answer, and gives how many words it has, less than 0.
+pub fn Reader.refuse(mut r: Reader, why: str) -> i64 {
+    r.answer.clear()
+    say_text(mut r.answer, STRING, std.bytes.of_str(why))
+    -r.answer.len().to_i64()
+}
+
+/// Puts the last answer in `out`, as much as there is room for.
+pub fn Reader.fill(r: Reader, mut out: [u32]) { for i in 0..std.num.min(out.len(), r.answer.len()) { out[i] = r.answer[i] } }
+
+/// Adds the answer to a question.
+pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8], mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    if f >= r.files.len() || r.files[f].schema == 0 { fail Refused { why: "This file is closed" } }
+    let s = r.files[f].schema - 1
+    let header = r.files[f].directory.row_from(r.schemas[s].header)
+
+    if question == ASK_ABOUT {
+        out.push((3 << 4) | LIST)
+        say_text(mut out, STRING, r.schemas[s].identifier)
+        say_integer(mut out, header)
+        say_integer(mut out, r.files[f].directory.last_id)
+    } else if question == ASK_TYPES {
+        out.push((std.slice.partition_point(r.files[f].directory.lines, { line => line < r.schemas[s].header }).to_u32() << 4) | LIST)
+        for line in r.files[f].directory.lines { if line < r.schemas[s].header { say_text(mut out, STRING, r.schemas[s].name(r.schemas[s].lines[line.to_u64()].name)) } }
+    } else if question == ASK_CLASS {
+        let line = if a == 0 { r.schemas[s].line_of(text) } else { a }
+        if line == 0 || line.to_u64() >= r.schemas[s].lines.len() { fail Refused { why: "${text_of(r.schemas[s].identifier)} has no class '${text_of(text)}'" } }
+        r.schemas[s].say_class(line, mut out)
+    } else if question == ASK_COUNT || question == ASK_BY_TYPE || question == ASK_PAGE {
+        let line = r.schemas[s].line_of(text)
+        if line == 0 || line >= r.schemas[s].header { fail Refused { why: "${text_of(r.schemas[s].identifier)} has no class '${text_of(text)}'" } }
+        let end = if question != ASK_PAGE && a == 1 { line + 1 } else { r.schemas[s].lines[line.to_u64()].end + 1 }
+        let from = r.files[f].directory.row_from(line)
+        let to = r.files[f].directory.row_from(end)
+        if question == ASK_COUNT { say_integer(mut out, to - from) }
+        else if question == ASK_PAGE {
+            let first = from + std.num.min(a, to - from)
+            let last = std.num.max(first, from + std.num.min(b, to - from))
+            out.push(((last - first) << 4) | LIST)
+            for row in first..last { r.files[f].directory.entity(row, mut out) }
+        } else {
+            out.push(((to - from) << 4) | LIST)
+            while from < to {
+                let run = r.files[f].directory.run(from)
+                let next = if run + 1 < r.files[f].directory.runs.len() { r.files[f].directory.runs[run + 1] } else { r.files[f].directory.rows }
+                if r.files[f].directory.mixed[run] == 0 { for row in from..next { r.files[f].directory.entity(row, mut out) } }
+                else {
+                    let some: Vec<u64> = []
+                    for row in from..next { some.push(key(r.id(file, row)?, row)) }
+                    std.slice.sort_u64(mut some.view_of_mut())
+                    for one in some { r.files[f].directory.entity(one.to_u32(), mut out) }
+                }
+                from = next
+            }
+        }
+    } else if question == ASK_BY_ID {
+        // an id that comes twice has the last row
+        let found = r.rows(file, IDS, a)?
+        if found.is_empty() { fail Refused { why: "This file has no #$a" } }
+        r.files[f].directory.entity(found[found.len() - 1], mut out)
+    } else if question == ASK_BY_GUID {
+        let row = r.row_of_key(file, text)?
+        if row < 0 { fail Refused { why: "This file has no entity with the GlobalId '${text_of(text)}'" } }
+        r.files[f].directory.entity(row.to_u32(), mut out)
+    } else if question == ASK_IDS {
+        let some = r.ids(file, a.to_u64())?
+        out.push((some.len().to_u32() << 4) | LIST)
+        for id in some { say_integer(mut out, id) }
+    } else if question == ASK_HEADER {
+        // the attributes that are lists
+        let lists: [u32; 2] = [1, 12]
+        let start = out.len()
+        out.push(LIST)
+        for i in 0u32..2 {
+            let line = r.schemas[s].header + i
+            let row = r.files[f].directory.row_from(line)
+            let width = r.schemas[s].lines[line.to_u64()].width
+            out[start] += width << 4
+            for k in 0..width {
+                let at = out.len()
+                if r.files[f].directory.row_from(line + 1) > row { r.attribute(file, row, k, mut out)? } else { out.push(NULL) }
+                if out[at] == NULL { out[at] = if lists[i.to_u64()] >> k & 1 == 1 { LIST } else { STRING } }
+            }
+        }
+    } else if a == NO_ROW && (question == ASK_TRAVERSE || question == ASK_TEXT) {
+        // what asks got these words from an answer
+        let words: Vec<u32> = []
+        for i in 0..text.len() / 4 { words.push(word_at(text, 4 * i)) }
+        if words.is_empty() { fail Refused { why: "There is no value" } }
+        if question == ASK_TRAVERSE { r.traverse(file, move words, b, c == 1, mut out)? }
+        else {
+            let said: Vec<u8> = []
+            let at: u64 = 0
+            r.value(file, words, mut at, b, mut said)?
+            say_text(mut out, STRING, said)
+        }
+    } else {
+        if a >= header { fail Refused { why: "This file has no row $a" } }
+        let line = r.files[f].directory.lines[r.files[f].directory.run(a)]
+        let class = r.schemas[s].lines[line.to_u64()]
+        if question == ASK_ID { say_integer(mut out, r.id(file, a)?) }
+        else if question == ASK_ATTRIBUTE {
+            if b >= class.width { fail Refused { why: "${text_of(r.schemas[s].identifier)}.${text_of(r.schemas[s].name(class.name))} has no attribute $b" } }
+            r.attribute(file, a, b, mut out)?
+        } else if question == ASK_ATTRIBUTES { r.attribute(file, a, 32, mut out)?
+        } else if question == ASK_INVERSE {
+            if b >= class.inverses { fail Refused { why: "${text_of(r.schemas[s].identifier)}.${text_of(r.schemas[s].name(class.name))} has no inverse attribute $b" } }
+            let (_, by, attribute) = r.schemas[s].inverse(line, b)
+            let found = r.referring(file, a, r.files[f].directory.row_from(by), r.files[f].directory.row_from(r.schemas[s].lines[by.to_u64()].end + 1), attribute)?
+            out.push((found.len().to_u32() << 4) | LIST)
+            for one in found { r.files[f].directory.entity(one >> 5, mut out) }
+        } else if question == ASK_REFERENCES {
+            let found = r.referring(file, a, 0, header, 32)?
+            out.push((2 * found.len().to_u32() << 4) | LIST)
+            for one in found {
+                r.files[f].directory.entity(one >> 5, mut out)
+                say_integer(mut out, one & 31)
+            }
+        } else if question == ASK_TRAVERSE { r.traverse(file, [(a << 4) | ROW, line], b, c == 1, mut out)? }
+        else if question == ASK_TEXT {
+            let said: Vec<u8> = []
+            r.entity(file, a, b, mut said)?
+            say_text(mut out, STRING, said)
+        } else { fail Refused { why: "There is no question $question" } }
+    }
+}
+
+priv fn Schema.say_class(s: Schema, line: u32, mut out: Vec<u32>) {
+    let l = s.lines[line.to_u64()]
+    out.push((4 << 4) | LIST)
+    say_text(mut out, STRING, s.name(l.name))
+    let count = out.len()
+    out.push(LIST)
+    let above = line
+    while above > 0 {
+        let name = std.slice.to_vec(s.name(s.lines[above.to_u64()].name))
+        for i in 0..name.len() { name[i] = upper(name[i]) }
+        say_text(mut out, STRING, name)
+        out[count] += 16
+        above = s.lines[above.to_u64()].above
+    }
+    out.push((l.width << 4) | LIST)
+    for k in 0..l.width { say_text(mut out, STRING, s.name(s.attribute(line, k))) }
+    out.push((l.inverses << 4) | LIST)
+    for k in 0..l.inverses { say_text(mut out, STRING, s.name(s.inverse(line, k).0)) }
+}
+
+/// What refers to a row, as `references` has it, in the order of IfcOpenShell.
+priv fn Reader.referring(mut r: Reader, file: u32, row: u32, from: u32, to: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let found = r.references(file, row, from, to, attribute)?
+    if found.len() < 2 { return found }
+    let order: Vec<(u64, u32)> = []
+    for one in found {
+        let run = r.files[f].directory.run(one >> 5)
+        let name = r.schemas[r.files[f].schema - 1].lines[r.files[f].directory.lines[run].to_u64()].name
+        // where the ids of a class ascend, its rows have the same order
+        let id = if r.files[f].directory.mixed[run] == 0 { one >> 5 } else { r.id(file, one >> 5)? }
+        order.push((key((name << 5) | (one & 31), id), one))
+    }
+    order.sort_by { a, b => a.0.cmp(b.0) }
+    Vec.from_fn(order.len(), { i => order[i].1 })
+}
+
+/// Adds the value in `words` and all that it refers to. Each entity is there once, and each value with a type each time.
+priv fn Reader.traverse(mut r: Reader, file: u32, move words: Vec<u32>, depth: u32, near_first: bool, mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let seen: Vec<u32> = Vec.filled(r.files[f].directory.rows.to_u64() / 32 + 1, 0)
+    // where in the words the values are that were not visited, and how deep
+    let left: Vec<(u64, u32)> = [(0, 0)]
+    let next: u64 = 0
+    let count = out.len()
+    out.push(LIST)
+    while left.len() > next {
+        let (at, deep) = left[if near_first { next } else { left.len() - 1 }]
+        if near_first { next += 1 } else { left.truncate(left.len() - 1) }
+        let end = at
+        if words[at] & 15 == ROW {
+            let row = words[at] >> 4
+            let bit = 1u32 << (row & 31)
+            if seen[(row >> 5).to_u64()] & bit != 0 { continue }
+            seen[(row >> 5).to_u64()] = seen[(row >> 5).to_u64()] | bit
+            end = at + 2
+        } else { over(words, mut end) }
+        for i in at..end { out.push(words[i]) }
+        out[count] += 16
+        if deep == depth { continue }
+        let first = left.len()
+        let from = at + 1
+        let to = end
+        if words[at] & 15 == ROW {
+            from = words.len()
+            r.attribute(file, words[at] >> 4, 32, mut words)?
+            to = words.len()
+        }
+        // a list has what it has after it, so only the other values are something to go over
+        while from < to {
+            let kind = words[from] & 15
+            if kind == ROW || kind == TYPED { left.push((from, deep + 1)) }
+            if kind == LIST { from += 1 } else { over(words, mut from) }
+        }
+        let last = left.len()
+        if !near_first { for i in 0..(last - first) / 2 { left.swap(first + i, last - 1 - i) } }
+    }
+}
+
+/// Goes over the value that starts here.
+pub fn over(words: [u32], mut at: u64) {
+    let left: u64 = 1
+    while left > 0 {
+        let kind = words[at] & 15
+        let number = (words[at] >> 4).to_u64()
+        at += 1
+        left -= 1
+        if kind == ROW { at += 1 }
+        else if kind == STRING || kind == ENUM || kind == BINARY { at += (number + 3) / 4 }
+        else if kind == REAL || kind == LARGE { at += 2 }
+        else if kind == LIST { left += number }
+        else if kind == TYPED { left += 1 }
+    }
+}

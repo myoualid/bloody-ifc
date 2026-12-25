@@ -1,0 +1,673 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+/// Files in memory. What is written goes to the last one.
+layer Disk.Memory(move files: Vec<Vec<u8>>): Disk {
+    let held: std.sync.Mutex<Vec<Vec<u8>>> = std.sync.Mutex.new(move files)
+    fn read(file: u32, from: u64, mut into: [u8]) -> bool {
+        let size = into.len()
+        let part = held.with { mut files => std.slice.to_vec(files[file.to_u64()].view_range(from, from + size)) }
+        std.slice.copy_bytes(mut into, part) == size
+    }
+    fn write(bytes: [u8]) -> bool {
+        held.with { mut files =>
+            let last = files.len() - 1
+            files[last].push_bytes(bytes)
+        }
+        true
+    }
+}
+
+/// A model that is drawn: a schema, and a graph of entities of it. It has the text of both, and the answers to all
+/// that can be asked.
+struct Model {
+    /// By line, from 1: the line above it, the last one below it, how many attributes it has, a bit for each that it
+    /// derives, and 1 if the first one is a key.
+    aboves: Vec<u32>
+    ends: Vec<u32>
+    widths: Vec<u32>
+    derived: Vec<u32>
+    keyed: Vec<u32>
+    /// The inverse attributes: the line that has it, the line of what refers, and which attribute of that does.
+    inverses: Vec<(u32, u32, u32)>
+    ifc: Vec<u8>
+    ids: Vec<u32>
+    lines: Vec<u32>
+    rows: Vec<u32>
+    /// By entity: the answer for each attribute, one after the other, and where each of them ends.
+    answers: Vec<u32>
+    answer_ends: Vec<u32>
+    /// The row that is referred to, and the reference.
+    edges: Vec<u64>
+    /// The row that refers, and the place of the entity that it refers to, also where the schema derives the attribute.
+    links: Vec<(u32, u64)>
+    keys: Vec<Vec<u8>>
+}
+
+/// Adds the classes below one, and the ones below those.
+priv fn Model.classes(mut m: Model, mut t: std.Tape, above: u32, depth: u32) {
+    for _ in 0..(1 + t.pick(3)) {
+        let line = m.widths.len().to_u32()
+        let width = m.widths[above.to_u64()] + t.pick(4).to_u32()
+        m.line(above, width, m.derived[above.to_u64()] | (if width > 0 && t.pick(4) == 0 { 1u32 << t.pick(width.to_u64()).to_u32() } else { 0 }), if width > 0 && t.pick(3) == 0 { 1 } else { m.keyed[above.to_u64()] })
+        if depth < 3 && t.pick(2) == 1 { m.classes(mut t, line, depth + 1) }
+        m.ends[line.to_u64()] = m.widths.len().to_u32() - 1
+    }
+}
+
+priv fn Model.line(mut m: Model, above: u32, width: u32, derived: u32, keyed: u32) {
+    m.aboves.push(above)
+    m.ends.push(m.ends.len().to_u32())
+    m.widths.push(width)
+    m.derived.push(derived)
+    m.keyed.push(keyed)
+}
+
+/// The name of a line, as it is in a schema.
+priv fn Model.name(m: Model, line: u32) -> str {
+    let last = m.widths.len().to_u32() - 1
+    if line == last { return "file_schema" }
+    if line == last - 1 { return "file_name" }
+    if line == last - 2 { return "file_description" }
+    "Class_$line"
+}
+
+/// The schema, as schema/pack.mjs writes it: "TEST", after one that has nothing.
+priv fn Model.schema(m: Model) -> Option<Schema> {
+    let names: Vec<str> = []
+    for i in 0..32 { names.push("a_$i") }
+    for i in 0..m.inverses.len() { names.push("b_$i") }
+    let classes: Vec<str> = []
+    for line in 1..m.widths.len() { classes.push(m.name(line.to_u32())) }
+    classes.sort_by { a, b => a.cmp(b) }
+    let first = names.len()
+    for name in classes { names.push(name.clone()) }
+
+    let body: Vec<u8> = []
+    for i in 1..m.widths.len() {
+        let line = i.to_u32()
+        let above = m.aboves[i].to_u64()
+        put(mut body, if above == 0 { 0 } else { i - above })
+        for k in 0..classes.len() { if classes[k] == m.name(line) { put(mut body, first + k) } }
+        put(mut body, if m.keyed[i] > m.keyed[above] { 1 } else { 0 })
+        put(mut body, (m.widths[i] - m.widths[above]).to_u64())
+        for k in m.widths[above]..m.widths[i] { put(mut body, k.to_u64()) }
+        let own: u64 = 0
+        for one in m.inverses { if one.0 == line { own += 1 } }
+        put(mut body, own)
+        for k in 0..m.inverses.len() {
+            if m.inverses[k].0 != line { continue }
+            put(mut body, 32 + k)
+            put(mut body, m.inverses[k].1.to_u64())
+            put(mut body, m.inverses[k].2.to_u64())
+        }
+        let news = m.derived[i] ^ m.derived[above]
+        put(mut body, news.popcount().to_u64())
+        for k in 0u32..32 { if news >> k & 1 == 1 { put(mut body, k.to_u64()) } }
+    }
+
+    let table: Vec<u8> = []
+    put(mut table, names.len())
+    for name in names {
+        put(mut table, name.len())
+        table.push_str(name)
+    }
+    put(mut table, 2)
+    table.push_str("\u{4}TES_\u{0}\u{8}TEST_ADD")
+    put(mut table, body.len())
+    table.push_bytes(body)
+    Schema.read(move table, "TEST")
+}
+
+/// What may be between two parts of a statement.
+priv fn Model.gap(mut m: Model, mut t: std.Tape) {
+    let gaps: [str; 8] = ["", "", "", "", " ", "\r\n", "/* it's; #1=(*/", " /**/\t"]
+    m.ifc.push_str(gaps[t.pick(8)])
+}
+
+priv fn Model.text(mut m: Model, mut t: std.Tape, kind: u32) {
+    // as it is in the file, and what it stands for
+    let parts: [([u8], str); 13] = [
+        (b"a", "a"), (b"Z", "Z"), (b" ", " "), (b"''", "'"), (b"\\\\", "\\"), (b";", ";"), (b"/*", "/*"), (b"\\X\\E9", "é"),
+        (b"\\X2\\00E900E8\\X0\\", "éè"), (b"\\X2\\D83CDFE0\\X0\\", "🏠"), (b"\\X4\\0001F3E0\\X0\\", "🏠"), (b"\xe6\x97\xa5", "日"), (b"\xe9", "é"),
+    ]
+    let text: Vec<u8> = []
+    m.ifc.push_byte('\'')
+    for _ in 0..t.pick(6) {
+        let i = t.pick(13)
+        m.ifc.push_bytes(parts[i].0)
+        text.push_str(parts[i].1)
+    }
+    m.ifc.push_byte('\'')
+    m.say(kind, text)
+}
+
+priv fn Model.say(mut m: Model, kind: u32, text: [u8]) {
+    m.answers.push((text.len().to_u32() << 4) | kind)
+    let at: u64 = 0
+    while at < text.len() {
+        let word: u32 = 0
+        for i in at..std.num.min(at + 4, text.len()) { word = word | (text[i].to_u32() << (8 * (i - at)).to_u32()) }
+        m.answers.push(word)
+        at += 4
+    }
+}
+
+/// Draws a number, one of the first `some` of its kind.
+priv fn Model.number(mut m: Model, mut t: std.Tape, real: bool, some: u64) {
+    if real {
+        let texts: [(str, f64); 12] = [
+            ("0.", 0.0), ("-1.", -1.0), ("1.5E3", 1500.0), ("-2.5e-1", -0.25), (".5", 0.5), ("0.3", 0.3), ("-1234.567", -1234.567), ("1.E-5", 0.00001),
+            ("3.14159265358979", 3.14159265358979), ("0.1234567891", 0.1234567891), ("1.E30", 1e30), ("-9007199254740993.", -9007199254740992.0),
+        ]
+        let i = t.pick(std.num.min(some, 12))
+        let bits = texts[i].1.to_bits()
+        m.ifc.push_str(texts[i].0)
+        for word in [REAL, bits.to_u32(), (bits >> 32).to_u32()] { m.answers.push(word) }
+        return
+    }
+    let texts: [(str, i32, f64); 6] = [("0", 0, 0.0), ("-7", -7, 0.0), ("134217727", 134217727, 0.0), ("-134217728", -134217728, 0.0), ("+5", 5, 0.0), ("134217728", 0, 134217728.0)]
+    let i = t.pick(std.num.min(some, 6))
+    m.ifc.push_str(texts[i].0)
+    if texts[i].2 > 0.0 {
+        let bits = texts[i].2.to_bits()
+        for word in [LARGE, bits.to_u32(), (bits >> 32).to_u32()] { m.answers.push(word) }
+    } else { m.answers.push((texts[i].1.to_u32() << 4) | INTEGER) }
+}
+
+/// Draws a value of one of the ten forms, writes it, and says what the answer is.
+priv fn Model.value(mut m: Model, mut t: std.Tape, from: u32, depth: u32) {
+    let form = t.pick(if depth < 3 { 13 } else { 10 })
+    if form == 0 {
+        m.ifc.push_byte('$')
+        m.answers.push(NULL)
+    } else if form == 1 {
+        m.ifc.push_byte('*')
+        m.answers.push(DERIVED)
+    } else if form == 2 || form == 3 {
+        let one = t.pick(m.ids.len())
+        m.ifc.push_str("#${m.ids[one]}")
+        m.answers.push((m.rows[one] << 4) | ROW)
+        m.answers.push(m.lines[one])
+        m.edges.push(key(m.rows[one], from))
+        m.links.push((from >> 5, one))
+    } else if form == 4 { m.text(mut t, STRING) }
+    else if form == 5 {
+        let names: [str; 3] = ["NOTDEFINED", "A_1", "X"]
+        let i = t.pick(3)
+        m.ifc.push_str(".${names[i]}.")
+        m.say(ENUM, names[i])
+    } else if form == 6 {
+        let names: [str; 3] = ["F", "T", "U"]
+        let i = t.pick(3)
+        m.ifc.push_str(".${names[i]}.")
+        m.answers.push((i.to_u32() << 4) | LOGICAL)
+    } else if form == 7 || form == 8 { m.number(mut t, form == 7, 12)
+    } else if form == 9 {
+        m.ifc.push_str("\"0A1F\"")
+        m.say(BINARY, "0A1F")
+    } else if form == 10 {
+        // a type that the schema does not have says nothing about its value
+        let line = t.pick(m.widths.len() - 3).to_u32()
+        if line > 0 { m.answers.push((line << 4) | TYPED) }
+        m.ifc.push_str("Class_${line}")
+        m.gap(mut t)
+        m.ifc.push_byte('(')
+        m.value(mut t, from, depth + 1)
+        m.ifc.push_byte(')')
+    } else if form == 11 {
+        // many numbers, or lists of them that have as many, and at times something else is with them
+        let real = t.pick(2) == 1
+        let some = [5u64, 8, 12][t.pick(3)]
+        let each = t.pick(4)
+        let count = 1 + t.pick(30)
+        let odd = t.pick(4 * count)
+        m.answers.push((count.to_u32() << 4) | LIST)
+        m.ifc.push_byte('(')
+        for i in 0..count {
+            if i > 0 { m.ifc.push_byte(',') }
+            m.gap(mut t)
+            if i == odd { m.value(mut t, from, 3) }
+            else if each == 0 { m.number(mut t, real, some) }
+            else {
+                let more = if i + 1 == odd { each + 1 } else { each }
+                m.answers.push((more.to_u32() << 4) | LIST)
+                m.ifc.push_byte('(')
+                for k in 0..more {
+                    if k > 0 { m.ifc.push_byte(',') }
+                    m.gap(mut t)
+                    m.number(mut t, real, some)
+                    m.gap(mut t)
+                }
+                m.ifc.push_byte(')')
+            }
+            m.gap(mut t)
+        }
+        m.ifc.push_byte(')')
+    } else {
+        let head = m.answers.len()
+        let count = t.pick(5)
+        m.answers.push((count.to_u32() << 4) | LIST)
+        m.ifc.push_byte('(')
+        for i in 0..count {
+            if i > 0 { m.ifc.push_byte(',') }
+            m.gap(mut t)
+            // a reference to nothing is not in the list
+            if t.pick(8) == 0 {
+                m.ifc.push_str("#4000000000")
+                m.answers[head] -= 16
+            } else { m.value(mut t, from, depth + 1) }
+            m.gap(mut t)
+        }
+        m.ifc.push_byte(')')
+    }
+}
+
+/// Gives a turn to an entity, and then to all that it is the first to reach. A turn is the class of what an entity belongs to, and
+/// when it came.
+priv fn Model.reach(m: Model, i: u64, owner: u32, mut turns: Vec<u64>, mut last: u32) {
+    last += 1
+    turns[i] = key(owner, last)
+    for link in m.links { if link.0 == m.rows[i] && m.keyed[m.lines[link.1].to_u64()] == 0 && turns[link.1] == 0 { m.reach(link.1, owner, mut turns, mut last) } }
+}
+
+/// The row that each entity has in an .ifcdata: class by class, and in a class by turns. What has a key begins, in the order of
+/// the .ifc, then what nothing refers to, and then what is left.
+priv fn Model.order(m: Model) -> Vec<u32> {
+    let turns: Vec<u64> = Vec.filled(m.ids.len(), 0)
+    let last: u32 = 0
+    for i in 0..turns.len() { if m.keyed[m.lines[i].to_u64()] == 1 { m.reach(i, m.lines[i], mut turns, mut last) } }
+    for i in 0..turns.len() {
+        let free = turns[i] == 0
+        for link in m.links { free = free && link.1 != i }
+        if free { m.reach(i, m.lines[i], mut turns, mut last) }
+    }
+    for i in 0..turns.len() { if turns[i] == 0 { m.reach(i, m.lines[i], mut turns, mut last) } }
+    Vec.from_fn(turns.len(), { i =>
+        let row: u32 = 0
+        for k in 0..turns.len() { if m.lines[k] < m.lines[i] || m.lines[k] == m.lines[i] && turns[k] < turns[i] { row += 1 } }
+        row
+    })
+}
+
+/// Draws a model. Without the rows of its entities they are class by class as in the .ifc.
+priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
+    let m = Model {
+        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [],
+    }
+    m.classes(mut t, 0, 0)
+    let below = m.widths.len()
+    for _ in 0..t.pick(8) {
+        let from = 1 + t.pick(below - 1).to_u32()
+        m.inverses.push((1 + t.pick(below - 1).to_u32(), from, t.pick(4).to_u32()))
+    }
+    for width in [2u32, 7, 1] { m.line(0, width, 0, 0) }
+
+    // which entities there are: then their rows are known, and so are all the answers
+    let id: u32 = 0
+    let far = t.pick(2) == 1
+    for _ in 0..(1 + t.pick(40)) {
+        id += 1 + (if far { t.pick(100000).to_u32() } else { 0 })
+        m.ids.push(id)
+        m.lines.push(1 + t.pick(below - 1).to_u32())
+    }
+    for i in 1..m.ids.len() {
+        let k = t.pick(i + 1)
+        let other = m.ids[k]
+        m.ids[k] = m.ids[i]
+        m.ids[i] = other
+    }
+    for i in 0..m.ids.len() {
+        if !rows.is_empty() {
+            m.rows.push(rows[i])
+            continue
+        }
+        let row: u32 = 0
+        for k in 0..m.ids.len() { if m.lines[k] < m.lines[i] || m.lines[k] == m.lines[i] && k < i { row += 1 } }
+        m.rows.push(row)
+    }
+
+    m.ifc.push_str("ISO-10303-21;HEADER;FILE_NAME('it;',$,('me'));FILE_SCHEMA(('test'));ENDSEC;DATA;")
+    for i in 0..m.ids.len() {
+        // what the file does not have: a class that is not in the schema, and an id that comes again
+        if t.pick(8) == 0 { m.ifc.push_str("#77777777=NOTHING(#${m.ids[i]},'(');") }
+        if t.pick(8) == 0 { m.ifc.push_str("#${m.ids[i]}=CLASS_1(#${m.ids[0]},.T.);") }
+        m.gap(mut t)
+        m.ifc.push_str("#${m.ids[i]}")
+        m.gap(mut t)
+        m.ifc.push_byte('=')
+        m.gap(mut t)
+        m.ifc.push_str("CLASS_${m.lines[i]}")
+        m.gap(mut t)
+        m.ifc.push_byte('(')
+        let line = m.lines[i]
+        let width = m.widths[line.to_u64()]
+        m.keys.push([])
+        for a in 0..width {
+            if a > 0 { m.ifc.push_byte(',') }
+            m.gap(mut t)
+            let answers = m.answers.len()
+            let edges = m.edges.len()
+            if a == 0 && m.keyed[line.to_u64()] == 1 {
+                let guid: Vec<u8> = []
+                guid.push_str("guid ${t.pick(20)}")
+                m.ifc.push_byte('\'')
+                m.ifc.push_bytes(guid)
+                m.ifc.push_byte('\'')
+                m.say(STRING, guid)
+                m.keys[i] = move guid
+            } else { m.value(mut t, (m.rows[i] << 5) | a, 0) }
+            m.gap(mut t)
+            if m.derived[line.to_u64()] >> a & 1 == 1 {
+                m.answers.truncate(answers)
+                m.answers.push(DERIVED)
+                m.edges.truncate(edges)
+                if a == 0 { m.keys[i] = [] }
+            }
+            m.answer_ends.push(m.answers.len().to_u32())
+        }
+        m.ifc.push_str(");")
+    }
+    m.ifc.push_str("ENDSEC;END-ISO-10303-21;")
+    m
+}
+
+/// What `ask` says, without the reason if it does not.
+priv fn Reader.said(mut r: Reader, file: u32, question: u32, a: u32, b: u32, text: [u8]) -> Vec<u32> needs { Disk } {
+    let count = r.ask(file, question, a, b, 0, text)
+    if count < 0 { [] } else { r.answer.clone() }
+}
+
+/// The entities at these places, as an answer.
+priv fn Model.entities(m: Model, places: [u64]) -> Vec<u32> {
+    let said: Vec<u32> = [(places.len().to_u32() << 4) | LIST]
+    for i in places {
+        said.push((m.rows[i] << 4) | ROW)
+        said.push(m.lines[i])
+    }
+    said
+}
+
+/// The places of the entities of the classes from a line until another, class by class and then by id.
+priv fn Model.places(m: Model, from: u32, to: u32) -> Vec<u64> {
+    let order: Vec<(u64, u64)> = []
+    for i in 0..m.ids.len() { if m.lines[i] >= from && m.lines[i] <= to { order.push((key(m.lines[i], m.ids[i]), i)) } }
+    order.sort_by { a, b => a.0.cmp(b.0) }
+    Vec.from_fn(order.len(), { i => order[i].1 })
+}
+
+/// Asks all that can be asked about a file of this model. In the .ifc that `unpack` writes the entities have another order,
+/// so their rows are not the ones of the model: `rows` is false then.
+priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs { Disk } {
+    let count = m.ids.len().to_u32()
+    let header = m.widths.len().to_u32() - 3
+    let all = m.places(1, header)
+
+    // what there is
+    let expected: Vec<u32> = [(3 << 4) | LIST]
+    say_text(mut expected, STRING, "TEST_ADD")
+    say_integer(mut expected, count)
+    let last: u32 = 0
+    for id in m.ids { last = std.num.max(last, id) }
+    say_integer(mut expected, last)
+    assert r.said(file, ASK_ABOUT, 0, 0, "") == expected
+    expected = [LIST]
+    for line in 1..header {
+        if m.places(line, line).is_empty() { continue }
+        say_text(mut expected, STRING, std.bytes.of_str(m.name(line)))
+        expected[0] += 16
+    }
+    assert r.said(file, ASK_TYPES, 0, 0, "") == expected
+    let ids: Vec<u32> = m.ids.clone()
+    std.slice.sort_u32(mut ids.view_of_mut())
+    let read: Vec<u32> = []
+    let part: u32 = 0
+    loop {
+        let some = r.said(file, ASK_IDS, part, 0, "")
+        if some.len() == 1 { break }
+        let at: u64 = 1
+        while at < some.len() {
+            read.push(if some[at] & 15 == INTEGER { some[at] >> 4 } else { std.f64.from_bits(key(some[at + 2], some[at + 1])).to_u32() })
+            over(some, mut at)
+        }
+        part += 1
+    }
+    assert read == ids
+
+    // each class
+    for line in 1..header {
+        let i = line.to_u64()
+        expected = [(4 << 4) | LIST]
+        say_text(mut expected, STRING, std.bytes.of_str(m.name(line)))
+        let above = expected.len()
+        let up = line
+        expected.push(LIST)
+        while up > 0 {
+            say_text(mut expected, STRING, std.bytes.of_str("CLASS_$up"))
+            expected[above] += 16
+            up = m.aboves[up.to_u64()]
+        }
+        expected.push((m.widths[i] << 4) | LIST)
+        for k in 0..m.widths[i] { say_text(mut expected, STRING, std.bytes.of_str("a_$k")) }
+        // those of the class at the top come first
+        let names: Vec<u32> = []
+        let inverses: u32 = 0
+        for up in 1..line + 1 {
+            if up > line || m.ends[up.to_u64()] < line { continue }
+            for k in 0..m.inverses.len() {
+                if m.inverses[k].0 != up { continue }
+                say_text(mut names, STRING, std.bytes.of_str("b_$k"))
+                inverses += 1
+            }
+        }
+        expected.push((inverses << 4) | LIST)
+        for word in names { expected.push(word) }
+        assert r.said(file, ASK_CLASS, line, 0, "") == expected
+
+        let name = std.bytes.of_str(m.name(line))
+        let below = m.places(line, m.ends[i])
+        assert r.said(file, ASK_COUNT, 0, 0, name) == [(below.len().to_u32() << 4) | INTEGER]
+        assert r.said(file, ASK_BY_TYPE, 0, 0, name) == m.entities(below)
+        assert r.said(file, ASK_COUNT, 1, 0, name) == [(m.places(line, line).len().to_u32() << 4) | INTEGER]
+        assert r.said(file, ASK_BY_TYPE, 1, 0, name) == m.entities(m.places(line, line))
+        let from = t.pick(6).to_u32()
+        let page = r.said(file, ASK_PAGE, from, from + 3, name)
+        let end = std.num.min(below.len(), from.to_u64() + 3)
+        assert page[0] >> 4 == std.u64.saturating_sub(end, from.to_u64()).to_u32()
+    }
+    for word in ["Class_0", "", "Class", "file_name", "CLASS_1x"] { assert r.said(file, ASK_COUNT, 0, 0, std.bytes.of_str(word)) == [] }
+
+    // each entity
+    let end: u64 = 0
+    let k: u64 = 0
+    for i in 0..m.ids.len() {
+        let me = m.entities([i])
+        let row = m.rows[i]
+        let line = m.lines[i].to_u64()
+        expected.clear()
+        say_integer(mut expected, m.ids[i])
+        assert r.said(file, ASK_ID, row, 0, "") == expected
+        assert r.said(file, ASK_BY_ID, m.ids[i], 0, "") == me.view_of()[1..]
+        if !m.keys[i].is_empty() {
+            let found = i
+            for j in 0..m.ids.len() { if std.bytes.eq(m.keys[j], m.keys[i]) && m.rows[j] > m.rows[found] { found = j } }
+            assert r.said(file, ASK_BY_GUID, 0, 0, m.keys[i]) == m.entities([found]).view_of()[1..]
+        }
+        let values: Vec<u32> = [(m.widths[line] << 4) | LIST]
+        for a in 0..m.widths[line] {
+            let start = end
+            end = m.answer_ends[k].to_u64()
+            k += 1
+            let value = std.slice.to_vec(m.answers.view_of()[start..end])
+            assert r.said(file, ASK_ATTRIBUTE, row, a, "") == value
+            for word in value { values.push(word) }
+        }
+        assert r.said(file, ASK_ATTRIBUTES, row, 0, "") == values
+        assert r.said(file, ASK_ATTRIBUTE, row, m.widths[line], "") == []
+
+        // what refers to it: all of it, and by each inverse attribute
+        let order: Vec<(str, u32, u32, u64)> = []
+        for edge in m.edges {
+            if edge >> 32 != row.to_u64() { continue }
+            for j in 0..m.ids.len() { if m.rows[j] == edge.to_u32() >> 5 { order.push((m.name(m.lines[j]), edge.to_u32() & 31, m.ids[j], j)) } }
+        }
+        order.sort_by { a, b => a.0.cmp(b.0).then(a.1.cmp(b.1)).then(a.2.cmp(b.2)) }
+        expected = [(2 * order.len().to_u32() << 4) | LIST]
+        for one in order {
+            for word in m.entities([one.3]).view_of()[1..] { expected.push(word) }
+            expected.push((one.1 << 4) | INTEGER)
+        }
+        assert r.said(file, ASK_REFERENCES, row, 0, "") == expected
+        let inverse: u32 = 0
+        for up in 1..m.lines[i] + 1 {
+            if m.ends[up.to_u64()] < m.lines[i] { continue }
+            for one in m.inverses {
+                if one.0 != up { continue }
+                let places: Vec<u64> = []
+                for from in order { if from.1 == one.2 && m.lines[from.3] >= one.1 && m.lines[from.3] <= m.ends[one.1.to_u64()] { places.push(from.3) } }
+                assert r.said(file, ASK_INVERSE, row, inverse, "") == m.entities(places)
+                inverse += 1
+            }
+        }
+        assert r.said(file, ASK_INVERSE, row, inverse, "") == []
+    }
+    assert all.len() == m.ids.len()
+    for asked in [r.said(file, ASK_BY_ID, 77777777, 0, ""), r.said(file, ASK_BY_GUID, 0, 0, "no guid"), r.said(file, ASK_ID, count, 0, ""), r.said(file, ASK_ATTRIBUTE, NO_ROW, 0, ""), r.said(file, 99, 0, 0, "")] { assert asked == [] }
+}
+
+@tag("disk")
+test "what was written comes back, for any schema and any graph of it" {
+    for seed in 0..500 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let rows = Model.draw(mut t, []).order()
+        t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, rows)
+        let blocks: [u64; 4] = [1, 100, 1000, 65536]
+        let rooms: [u64; 3] = [0, 2000, 1000000]
+        let block = blocks[t.pick(4)]
+        let r = Reader.new(rooms[t.pick(3)])
+        let size: u64 = 0
+        let ifc: Vec<u8> = []
+        let texts: Vec<Vec<u32>> = []
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            size = write(0, m.ifc.len(), m.schema(), block)?
+            r.open(1, size, m.schema())?
+            m.check(mut r, 1, mut t)
+            for id in m.ids {
+                let row = r.said(1, ASK_BY_ID, id, 0, "")[0] >> 4
+                texts.push(r.said(1, ASK_TEXT, row, JSON, ""))
+            }
+            ifc = Vec.filled(r.unpack(1)? + size, 0)
+            assert Disk.read(1, 0, mut ifc.view_of_mut())
+            r.close(1)
+            assert r.size == 0
+            assert r.said(1, ASK_ABOUT, 0, 0, "") == []
+        }
+        // the .ifc that it gives back has the same
+        let length = ifc.len() - size
+        provide { Disk.Memory([std.slice.to_vec(ifc.view_of()[size..]), []]) } {
+            let size = write(0, length, m.schema(), block)?
+            r.open(1, size, m.schema())?
+            for i in 0..m.ids.len() {
+                let row = r.said(1, ASK_BY_ID, m.ids[i], 0, "")[0] >> 4
+                assert r.said(1, ASK_TEXT, row, JSON, "") == texts[i]
+            }
+        }
+    }
+}
+
+@tag("disk")
+test "a file that ends too early, or that has another byte, is damaged" {
+    for seed in 0..1000 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, [])
+        let copy: Vec<u8> = []
+        let size: u64 = 0
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            size = write(0, m.ifc.len(), m.schema(), 100)?
+            copy = Vec.filled(size, 0)
+            let _ = Disk.read(1, 0, mut copy.view_of_mut())
+        }
+        let at = t.pick(size)
+        let ends = t.pick(2) == 0
+        if ends { copy.truncate(at) } else { copy[at] = copy[at] ^ 1 }
+        let length = copy.len()
+        provide { Disk.Memory([copy.clone()]) } {
+            let r = Reader.new(1000000)
+            let read: bool = try {
+                r.open(0, length, m.schema())?
+                for row in 0..r.files[0].directory.rows {
+                    let _ = r.id(0, row)?
+                    let _ = r.references(0, row, 0, MOST_ROWS.to_u32(), 32)?
+                }
+                for family in [ROWS, IDS, KEYS] {
+                    for i in 0..r.files[0].directory.families[family].firsts.len() { let _ = r.segment(0, family, i)? }
+                }
+                true
+            } catch { Refused { .. } => false }
+            assert !read
+        }
+    }
+}
+
+@tag("disk")
+test "the name of the schema comes from any header, and from nothing else" {
+    let cases: [([u8], str); 9] = [
+        (b"ISO-10303-21;HEADER;FILE_SCHEMA(('IFC4'));ENDSEC;", "IFC4"), (b"\xef\xbb\xbf /* a; ' */ iso-10303-21 ; file_schema /*'*/ ( ( 'Ifc4x3' , 'IFC4' ) ) ;", "IFC4X3"),
+        (b"ISO-10303-21;FILE_NAME('FILE_SCHEMA((''IFC2X3''));');FILE_SCHEMA(('IFC4'));", "IFC4"),
+        (b"", ""), (b"/* */ /* */ #1=IFCWALL('IFC4');", ""), (b"ISO-10303-21;ENDSEC;FILE_SCHEMA(('IFC4'));", ""), (b"ISO-10303-21;FILE_SCHEMA(());", ""),
+        (b"ISO-10303-21;FILE_SCHEMA(('IFC4", ""), (b"/* ISO-10303-21;FILE_SCHEMA(('IFC4'));", ""),
+    ]
+    for i in 0..9 {
+        let text: Vec<u8> = []
+        text.push_bytes(cases[i].0)
+        provide { Disk.Memory([move text]) } { assert std.bytes.eq(schema_name(0, cases[i].0.len()), cases[i].1) }
+    }
+}
+
+test "the strings of a STEP file come out as UTF-8" {
+    let cases: [([u8], str); 8] = [
+        (b"it''s", "it's"), (b"a\\\\b", "a\\b"), (b"\\S\\iv\\X\\E9e", "évée"), (b"\\X2\\00E900E8\\X0\\!", "éè!"),
+        (b"\\X2\\D83CDFE0\\X0\\", "🏠"), (b"\\X4\\0001F3E0\\X0\\", "🏠"), (b"\\X2\\00E9", "é"), (b"C:\\temp\\", "C:\\temp\\"),
+    ]
+    for i in 0..8 {
+        let out: Vec<u8> = []
+        decode(cases[i].0, mut out)
+        assert std.bytes.eq(out, cases[i].1)
+    }
+}
+
+test "a text goes into a STEP file and comes back" {
+    for seed in 0..1000 {
+        let t = std.tape.fresh(seed)
+        let text = std.bytes.of_str(t.utf8(20))
+        let step: Vec<u8> = []
+        encode(text, mut step)
+        for i in 0..step.len() { assert step[i] >= 32 && step[i] < 127 }
+        let back: Vec<u8> = []
+        decode(step, mut back)
+        assert std.bytes.eq(back, text)
+    }
+}
+
+test "a number has a point and a power in a STEP file, and is the same in JSON" {
+    let cases: [(f64, str, str); 18] = [
+        (0.0, "0.", "0"), (-2.5, "-2.5", "-2.5"), (0.00001, "1.E-05", "1e-5"), (1.5e22, "1.5E+22", "1.5e22"), (1e-300, "1.E-300", "1e-300"), (3000.0, "3000.", "3000"),
+        (0.1, "0.1", "0.1"), (1e308 * 10.0, "1.E+999", "1e999"), (-1e308 * 10.0, "-1.E+999", "-1e999"),
+        // the shorter one, and without a power if both are as long
+        (0.001, "0.001", "0.001"), (0.0001, "1.E-04", "0.0001"), (0.00015, "0.00015", "0.00015"), (10000.0, "10000.", "10000"), (100000.0, "1.E+05", "100000"),
+        (-210000000.0, "-2.1E+08", "-210000000"), (1230000.0, "1230000.", "1230000"), (12300000.0, "12300000.", "12300000"), (0.0000001234, "1.234E-07", "1.234e-7"),
+    ]
+    for one in cases {
+        let said: Vec<u8> = []
+        say_number(one.0, false, STEP, mut said)
+        said.push_byte(' ')
+        say_number(one.0, false, JSON, mut said)
+        assert std.bytes.eq(said, std.bytes.of_str("${one.1} ${one.2}"))
+    }
+    let large: Vec<u8> = []
+    say_number(100000000000000000000.0, true, STEP, mut large)
+    assert std.bytes.eq(large, "100000000000000000000")
+}

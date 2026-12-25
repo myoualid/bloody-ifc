@@ -1,0 +1,168 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+/// A class of a schema, or a type. What is below it are the lines right after it.
+@derive(Copy)
+pub struct Line {
+    /// The number of its name. The names are in the order of their capitals, so this is also its place among the classes.
+    name: u32
+    /// The line that it is under, or 0, and the last one that is below it.
+    above: u32
+    end: u32
+    /// How many attributes and inverse attributes it has, with those of what is above it.
+    width: u32
+    inverses: u32
+    /// A bit for each attribute that it derives.
+    derived: u32
+    /// Its first attribute is the key of its entities.
+    key: bool
+    /// Where the lists of its own attributes and its own inverse attributes start in the table.
+    own: u64
+    own_inverses: u64
+}
+
+/// A schema of a table that ../../schema/pack.mjs makes. It says there what is in it.
+pub struct Schema {
+    /// With its addendum: IFC4X3_ADD2.
+    identifier: Vec<u8>
+    table: Vec<u8>
+    names: Vec<u32>
+    /// By number, from 1. Line 0 is what the schema does not have.
+    lines: Vec<Line>
+    numbers: Index
+    /// The first line of the header of a file.
+    header: u32
+}
+
+/// The tables of all schemas.
+pub fn tables() -> Vec<u8> { std.compress.deflate.inflate_raw(TABLES, TABLES_SIZE) catch { _ => [] } }
+
+/// The schema with this name, with or without its addendum.
+pub fn Schema.read(move table: Vec<u8>, name: [u8]) -> Option<Schema> {
+    let names: Vec<u32> = []
+    let at: u64 = 0
+    for _ in 0..take(table, mut at) {
+        names.push(at.to_u32())
+        let size = take(table, mut at)
+        at += size
+    }
+    let s = Schema { identifier: [], table: [], names: [], lines: [Line { name: 0, above: 0, end: 0, width: 0, inverses: 0, derived: 0, key: false, own: 0, own_inverses: 0 }], numbers: Index.new(), header: 0 }
+    for _ in 0..take(table, mut at) {
+        let size = take(table, mut at)
+        let identifier = std.slice.to_vec(table.view_range(at, at + size))
+        at += size
+        let length = take(table, mut at)
+        let end = at + length
+        if name.is_empty() || !std.bytes.starts_with(identifier, name) || identifier.len() > name.len() && identifier[name.len()] != '_' {
+            at = end
+            continue
+        }
+        while at < end {
+            let up = take(table, mut at)
+            let above = if up == 0 { 0u64 } else { s.lines.len() - up }
+            let line = s.lines[above]
+            line.above = above.to_u32()
+            line.name = take(table, mut at).to_u32()
+            line.end = s.lines.len().to_u32()
+            if take(table, mut at) == 1 { line.key = true }
+            line.own = at
+            let count = take(table, mut at)
+            line.width += count.to_u32()
+            for _ in 0..count { let _ = take(table, mut at) }
+            line.own_inverses = at
+            count = take(table, mut at)
+            line.inverses += count.to_u32()
+            for _ in 0..3 * count { let _ = take(table, mut at) }
+            for _ in 0..take(table, mut at) { line.derived = line.derived | (1u32 << take(table, mut at).to_u32()) }
+            s.lines.push(line)
+        }
+        s.identifier = move identifier
+        break
+    }
+    if s.lines.len() == 1 { return .None }
+    s.table = move table
+    s.names = move names
+    for i in 1..s.lines.len() {
+        let name = s.name(s.lines[i].name)
+        let hash = hash_name(name)
+        if s.header == 0 && std.bytes.starts_with(name, b"file_") { s.header = i.to_u32() }
+        let slot = s.numbers.slot(hash, { _ => false })
+        let _ = s.numbers.add(slot, hash)
+    }
+    for i in 1..s.lines.len() {
+        let line = s.lines.len() - i
+        let above = s.lines[line].above.to_u64()
+        s.lines[above].end = std.num.max(s.lines[above].end, s.lines[line].end)
+    }
+    .Some(move s)
+}
+
+/// The name with a number.
+pub fn Schema.name(s: Schema, number: u32) -> [u8] {
+    let at = s.names[number.to_u64()].to_u64()
+    let size = take(s.table, mut at)
+    s.table.view_range(at, at + size)
+}
+
+/// The number of the line with this name in any case, or 0.
+pub fn Schema.line_of(s: Schema, name: [u8]) -> u32 {
+    let slot = s.numbers.slot(hash_name(name), { i => same_name(name, s.name(s.lines[i + 1].name)) })
+    s.numbers.slots[slot]
+}
+
+/// The number of the line with the name that starts here, or 0.
+pub fn Schema.line_at(s: Schema, d: [u8], mut at: u64) -> u32 {
+    let from = at
+    while at < d.len() && (is_letter(d[at]) || is_digit(d[at]) || d[at] == '_') { at += 1 }
+    s.line_of(d[from..at])
+}
+
+/// The number of the name of an attribute.
+pub fn Schema.attribute(s: Schema, line: u32, attribute: u32) -> u32 {
+    let l = s.lines[line.to_u64()]
+    while attribute < s.lines[l.above.to_u64()].width { l = s.lines[l.above.to_u64()] }
+    let at = l.own
+    for _ in 0..attribute - s.lines[l.above.to_u64()].width + 1 { let _ = take(s.table, mut at) }
+    take(s.table, mut at).to_u32()
+}
+
+/// An inverse attribute: the number of its name, the line of what refers, and which attribute of that does.
+pub fn Schema.inverse(s: Schema, line: u32, inverse: u32) -> (u32, u32, u32) {
+    let l = s.lines[line.to_u64()]
+    while inverse < s.lines[l.above.to_u64()].inverses { l = s.lines[l.above.to_u64()] }
+    let at = l.own_inverses
+    for _ in 0..3 * (inverse - s.lines[l.above.to_u64()].inverses) + 1 { let _ = take(s.table, mut at) }
+    let name = take(s.table, mut at).to_u32()
+    let from = take(s.table, mut at).to_u32()
+    (name, from, take(s.table, mut at).to_u32())
+}
+
+@inline
+pub fn upper(b: u8) -> u8 { if b >= 'a' && b <= 'z' { b - 32 } else { b } }
+
+@inline
+pub fn is_letter(b: u8) -> bool { upper(b) >= 'A' && upper(b) <= 'Z' }
+
+@inline
+pub fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+pub fn digits(d: [u8], mut at: u64) -> u64 {
+    let value: u64 = 0
+    while at < d.len() && is_digit(d[at]) {
+        value = (value * 10 + (d[at] - '0').to_u64()) & 0xffff_ffff
+        at += 1
+    }
+    value
+}
+
+priv fn hash_name(name: [u8]) -> u32 {
+    let hash: u64 = name.len()
+    for i in 0..name.len() { hash = mix(hash, upper(name[i]).to_u64()) }
+    hash.to_u32()
+}
+
+priv fn same_name(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if upper(a[i]) != upper(b[i]) { return false } }
+    true
+}

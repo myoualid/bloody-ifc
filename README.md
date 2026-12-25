@@ -1,0 +1,83 @@
+<!-- This file was generated with the assistance of an AI coding tool. -->
+
+# bloody-ifc
+
+An `.ifcdata` is an IFC file as a store on a disk. It has all that the `.ifc` has: each entity, attribute, relation and
+shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes.
+
+[![An .ifc of 164 MB becomes an .ifcdata of 25 MB in 1,284 blocks. A question reads only the blocks that have the answer.](docs/overview.svg)](https://myoualid.github.io/bloody-ifc/)
+
+**[How it works: the format, the process and the numbers](https://myoualid.github.io/bloody-ifc/)**, with figures.
+**[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
+
+## Use it
+
+There is one core, in [Blood](https://github.com/anomalyco/blood), and it knows the format and the IFC schemas. It is compiled
+to a command line tool, to a library with a C interface, and to WebAssembly. The packages for each language are thin: they only
+give it the names and the objects that people there expect.
+
+| For | What it is | What to get |
+| --- | --- | --- |
+| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 0.8 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
+| [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 8 functions | the same |
+| [C++17](packages/c/README.md#c) | `ifcdata.hpp` on top of that | the same |
+| [Python 3.9 and later](packages/python/README.md) | `ifcdata`, with the names of IfcOpenShell | `bloody_ifc-*.whl` |
+| [TypeScript and JavaScript](packages/js/README.md), in a browser and in Node | `@aeco-dev/bloody-ifc`, in WebAssembly | npm |
+
+The files are in the [releases](https://github.com/myoualid/bloody-ifc/releases), for Windows and Linux on x86-64, and for Linux
+and macOS on arm64.
+
+```python
+import ifcdata
+
+ifcdata.pack("house.ifc", "house.ifcdata")
+with ifcdata.open("house.ifcdata") as file:
+    for wall in file.by_type("IfcWall"):
+        print(wall.id(), wall.Name, wall.IsTypedBy)
+```
+
+The largest model that we measured has 164 MB and 766,998 entities:
+
+| | `.ifcdata` | `.ifc` in IfcOpenShell (wasm) |
+| --- | --- | --- |
+| Size on the disk | 25 MB | 164 MB |
+| Read to open it | 25 KB in 3 reads, 2 ms | all of it, 6.5 s |
+| Memory of the module after that | 1.8 MB | 687 MB |
+
+This is the first release, and the format can still change: keep the `.ifc` of each `.ifcdata`.
+
+## Build it
+
+| | |
+| --- | --- |
+| `schema/` | the IFC schemas as tables. `schema.py` makes them with IfcOpenShell, and `pack.mjs` puts them in the code |
+| `src/store/` | the format, the schemas and all questions, in Blood. It knows no disk |
+| `src/native/` | the disk of a computer, with the program and the library |
+| `src/wasm/` | the WebAssembly module, where the page or Node is the disk |
+| `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
+| `docs/` | the page that explains it |
+| `index.html` | the page to try it |
+
+It takes Blood 0.0.23, Node, and clang:
+
+```sh
+export BLOOD=path/to/blood
+node build.mjs test native                                  # the tests of src/, and the program and the library in out/
+node --test tests/native.test.mjs                           # needs clang++ and python
+pip wheel packages/python --no-deps -w out                  # the package for Python
+LLVM_BIN=path/to/emsdk/upstream/bin node build.mjs wasm     # packages/js/src/ifcdata.wasm, with the clang of emsdk 4.0.9
+cd packages/js && npm install && npm test                   # the package for npm
+npm start                                                   # the page to try it, on http://localhost:8431
+```
+
+A change of a schema is `python schema/schema.py schema` and then `node schema/pack.mjs`.
+
+On GitHub, `.github/workflows/build.yml` does all of this on each system for each push to `main`, and puts the two pages on
+GitHub Pages. Start it by hand with `publish` on, and it puts the version of `packages/js/package.json` on npm and makes a
+release with the other files.
+
+`packages/js/tests/compare.mjs` compares any `.ifc` with what IfcOpenShell says.
+
+## License
+
+LGPL-3.0-or-later, as that of IfcOpenShell. `THIRD-PARTY-NOTICES.md` has the licenses of what else is in the compiled files.

@@ -1,0 +1,11 @@
+node_modules
+/packages/js/dist
+# copies, for the packages
+/packages/*/COPYING*
+/packages/*/THIRD-PARTY-NOTICES.md
+/packages/python/build
+/packages/python/dist
+/packages/python/*.egg-info
+/packages/python/ifcdata/*ifcdata.*
+__pycache__
+/out

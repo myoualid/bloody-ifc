@@ -1,0 +1,537 @@
+<!doctype html>
+<!-- This file was generated with the assistance of an AI coding tool. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>ifcdata</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --steel: #cfdad7; --paper: #f5f8f7; --line: #b3c3bf; --ink: #10211e; --faint: #4b655f;
+    --never: #b5c5c0; --read: #1b7460; --now: #f2a200; --link: #12604f; --bad: #a3261b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --steel: #20302d; --paper: #14201e; --line: #3b4f4a; --ink: #e2ebe8; --faint: #9db3ad;
+      --never: #3a4d48; --read: #3fae92; --now: #ffc24a; --link: #7bd3bd; --bad: #ff9d90;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+    font: 1rem/1.45 Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+    color: var(--ink); background: var(--paper);
+  }
+  button, input, .pick {
+    font: inherit; color: inherit; border: 1px solid var(--line); background: var(--paper); border-radius: 3px; padding: .35rem .8rem;
+  }
+  button, .pick { cursor: pointer; }
+  button:hover, .pick:hover { border-color: var(--ink); }
+  :focus-visible, .pick:focus-within { outline: 3px solid var(--now); outline-offset: 1px; }
+  .link { border: 0; background: none; padding: 0; color: var(--link); text-align: left; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+  .link:hover { text-decoration-thickness: 2px; }
+  .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  header { background: var(--steel); padding: 1.25rem 1.5rem 1rem; border-bottom: 1px solid var(--line); }
+  .top { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  h1 { font-size: 1.6rem; line-height: 1.2; font-weight: 600; margin: 0 auto 0 0; overflow-wrap: anywhere; }
+  canvas { display: block; width: 100%; height: 88px; margin: 1rem 0 .75rem; }
+  #meter { margin: 0; max-width: 78ch; min-height: 2.9em; }
+  #meter b { font-weight: 600; }
+  .key { display: inline-block; width: .7em; height: .7em; margin-right: .35em; background: var(--read); }
+  .key.now { background: var(--now); }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(17rem, 27rem) minmax(0, 1fr); min-height: 0; }
+  main > * { padding: 1.25rem 1.5rem 3rem; min-width: 0; }
+  nav { border-right: 1px solid var(--line); }
+  @media (min-width: 52rem) {
+    body { height: 100dvh; }
+    main > * { overflow: auto; }
+  }
+  @media (max-width: 51.99rem) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    nav { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+
+  form { display: flex; gap: .5rem; }
+  form input { flex: 1; min-width: 0; }
+  .ways { display: flex; gap: 1.25rem; margin: 1.25rem 0 .75rem; }
+  .ways button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: .15rem 0; color: var(--faint); }
+  .ways [aria-pressed=true] { color: var(--ink); border-color: var(--now); }
+  nav ul { list-style: none; margin: 0; padding: 0; }
+  nav ul ul { padding-left: 1.15rem; }
+  nav li > div { display: flex; gap: .4rem; align-items: baseline; padding: .1rem 0; }
+  .turn { flex: none; width: 1.25rem; height: 1.25rem; padding: 0; line-height: 1; border-color: transparent; background: none; color: var(--faint); }
+  .turn::before { content: "+"; }
+  .turn[aria-expanded=true]::before { content: "\2212"; }
+  .leaf { flex: none; width: 1.25rem; }
+  .faint { color: var(--faint); }
+  nav .link { color: inherit; text-decoration-color: transparent; }
+  nav .link:hover, nav [aria-current=true] { text-decoration-color: var(--now); text-decoration-thickness: 3px; }
+
+  h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 600; margin: 0 0 .15rem; overflow-wrap: anywhere; }
+  h3 { font-size: 1.05rem; font-weight: 600; margin: 1.75rem 0 .35rem; }
+  table { border-collapse: collapse; width: 100%; max-width: 62rem; }
+  th, td { text-align: left; vertical-align: top; font-weight: 400; padding: .3rem .75rem .3rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  th { width: 15rem; color: var(--faint); }
+  td .link { margin-right: .75rem; }
+  .intro { max-width: 62ch; }
+  .intro p { margin: 0 0 1rem; }
+  #error { color: var(--bad); margin: .75rem 0 0; max-width: 78ch; }
+  body.over { outline: 6px solid var(--now); outline-offset: -6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="title">Read a model from the disk, not from memory</h1>
+    <button id="save" hidden>Save the .ifcdata</button>
+    <button id="close" hidden>Close</button>
+    <label class="pick main" id="pick">Open a file<input type="file" id="file" accept=".ifc,.ifcdata"></label>
+  </div>
+  <canvas id="map" role="img" aria-label="A map of the file"></canvas>
+  <p id="meter" role="status">Each square is a part of the file. It gets a color when it is read.</p>
+  <p id="error" role="alert" hidden></p>
+</header>
+
+<main id="start">
+  <nav>
+    <h3 style="margin-top:0">Models on this disk</h3>
+    <ul id="stored"></ul>
+  </nav>
+  <div class="intro">
+    <p>Open an <b>.ifc</b>. This page writes it as an <b>.ifcdata</b> on the disk of your browser, part by part. Then it answers from there, and reads only what you look at. Nothing leaves your computer.</p>
+    <p>An <b>.ifcdata</b> opens at once from where it is.</p>
+    <p><button id="example">Make an example building</button></p>
+    <p class="faint">50 storeys with 20,000 walls and 100,000 properties.</p>
+    <p><a class="link" href="https://myoualid.github.io/bloody-ifc/">How an .ifcdata works</a></p>
+  </div>
+</main>
+
+<main id="model" hidden>
+  <nav>
+    <form id="find">
+      <input id="wanted" aria-label="A GlobalId, or # and an id" placeholder="A GlobalId, or #12" spellcheck="false" autocomplete="off">
+      <button>Find</button>
+    </form>
+    <div class="ways">
+      <button id="byPlace" aria-pressed="true">Structure</button>
+      <button id="byClass" aria-pressed="false">Classes</button>
+    </div>
+    <ul id="tree"></ul>
+  </nav>
+  <article id="entity" aria-live="polite"></article>
+</main>
+
+<!-- Only a worker can read a disk in parts and wait for it. A blob starts it, so it is in this file too. -->
+<script type="text/plain" id="worker">
+const LIMIT = 50;
+let file, access; // the open model, and its place on the disk of the browser if it is there
+let size = 0;
+let places = []; // what the question that is answered now has read: [from, size]
+let blob; // the .ifcdata, to save it
+
+const folder = () => {
+  if (!navigator.storage?.getDirectory) throw new Error('This browser gives no disk to this page. Open the page over https, or from localhost');
+  return navigator.storage.getDirectory();
+};
+
+function close() {
+  file?.destroy();
+  access?.close();
+  file = access = blob = undefined;
+}
+
+/** What the page shows of an entity where another one refers to it. */
+const short = one => ({ id: one.id(), isA: one.isA() });
+const named = one => ({ ...short(one), name: one.attributes().includes('Name') ? one.Name : null });
+
+/** A value as something that can go to the page. */
+function said(value) {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return { list: value.slice(0, LIMIT).map(said), more: Math.max(0, value.length - LIMIT) };
+  if (typeof value !== 'object') return typeof value === 'string' ? value : String(value);
+  return value.id() ? short(value) : { type: value.isA(), value: said(value.wrappedValue) };
+}
+
+/** What an entity has below it in the structure of the building. */
+const below = one => Object.entries({ IsDecomposedBy: 'RelatedObjects', IsNestedBy: 'RelatedObjects', ContainsElements: 'RelatedElements' }).flatMap(([name, all]) => (one.inverseAttributes().includes(name) ? one[name] : []).flatMap(by => by[all]));
+const branch = one => ({ ...named(one), below: below(one).length });
+
+async function use(source, name) {
+  size = source.size;
+  file = await ifcdata.open({ size, read(at, into) {
+    places.push([at, into.length]);
+    source.read(at, into);
+  } });
+  const { file_name } = file.stepHeader;
+  return { name, size, schema: file.schemaIdentifier(), count: file.count, by: file_name.originating_system };
+}
+
+const DO = {
+  async open(input) {
+    close();
+    const reader = new FileReaderSync();
+    const part = (at, length) => new Uint8Array(reader.readAsArrayBuffer(input.slice(at, at + length)));
+    const source = { size: input.size, read(at, into) { into.set(part(at, into.length)); } };
+    if (new TextDecoder().decode(part(0, 7)).toLowerCase() === 'ifcdata') {
+      blob = input;
+      return use(source, input.name);
+    }
+    const name = `${input.name.replace(/\.[^.]*$/, '')}.ifcdata`;
+    const root = await folder();
+    access = await (await root.getFileHandle(name, { create: true })).createSyncAccessHandle();
+    try {
+      access.truncate(0);
+      let read = 0;
+      let last = 0;
+      let to = 0;
+      const start = performance.now();
+      await ifcdata.write({ size: input.size, read(at, into) {
+        source.read(at, into);
+        read += into.length;
+        if (performance.now() - last < 50) return;
+        last = performance.now();
+        postMessage({ progress: Math.min(1, read / input.size / 2) }); // it goes through the .ifc two times
+      } }, some => { to += access.write(some, { at: to }); });
+      access.flush();
+      return { ...await use({ size: to, read: (at, into) => access.read(into, { at }) }, name), from: input.size, took: performance.now() - start };
+    } catch (error) {
+      close();
+      await root.removeEntry(name);
+      throw error;
+    }
+  },
+
+  /** Opens a model that is on the disk of the browser already. */
+  async openStored(name) {
+    close();
+    access = await (await (await folder()).getFileHandle(name)).createSyncAccessHandle();
+    return use({ size: access.getSize(), read: (at, into) => access.read(into, { at }) }, name);
+  },
+
+  async stored() {
+    const all = [];
+    if (!navigator.storage?.getDirectory) return all;
+    for await (const [name, handle] of await folder()) if (name.endsWith('.ifcdata')) all.push({ name, size: (await handle.getFile()).size });
+    return all;
+  },
+
+  async remove(name) { await (await folder()).removeEntry(name); },
+  close,
+
+  save() {
+    if (blob) return blob;
+    const bytes = new Uint8Array(size);
+    access.read(bytes, { at: 0 });
+    return new Blob([bytes]);
+  },
+
+  /** An .ifc that is made here, so that the page needs no model. */
+  example() {
+    let id = 0;
+    const lines = [];
+    const add = text => {
+      lines.push(`#${++id}=${text};\n`);
+      return `#${id}`;
+    };
+    const guid = () => `'${(id + 1).toString(36).padStart(22, '0')}'`;
+    const root = (name, ...rest) => `${guid()},$,'${name}',$,${rest.join()}`;
+    const project = add(`IFCPROJECT(${root('Example building', '$', '$', '$', '$', '$')})`);
+    const building = add(`IFCBUILDING(${root('Building', '$', '$', '$', '$', '.ELEMENT.', '$', '$', '$')})`);
+    add(`IFCRELAGGREGATES(${root('', project, `(${building})`)})`);
+    const kinds = ['Outer wall', 'Inner wall', 'Shaft wall'].map(name => ({ type: add(`IFCWALLTYPE(${root(name, '$', '$', '$', '$', '$', '.SOLIDWALL.')})`), material: add(`IFCMATERIAL('${name === 'Shaft wall' ? 'Concrete' : 'Brick'}',$,$)`), walls: [] }));
+    const storeys = [];
+    for (let level = 1; level <= 50; level++) {
+      const storey = add(`IFCBUILDINGSTOREY(${root(`Level ${level}`, '$', '$', '$', '$', '.ELEMENT.', `${3 * level}.`)})`);
+      storeys.push(storey);
+      const walls = [];
+      for (let i = 1; i <= 400; i++) {
+        const wall = add(`IFCWALL(${root(`Wall ${level}-${i}`, '$', '$', '$', `'W${level}.${i}'`, '$')})`);
+        walls.push(wall);
+        kinds[i % 3].walls.push(wall);
+        const properties = [['IsExternal', `IFCBOOLEAN(.${i % 3 === 1 ? 'T' : 'F'}.)`], ['LoadBearing', `IFCBOOLEAN(.${i % 2 ? 'T' : 'F'}.)`], ['FireRating', `IFCLABEL('REI ${30 * (1 + i % 4)}')`], ['ThermalTransmittance', `IFCTHERMALTRANSMITTANCEMEASURE(0.${10 + i % 80})`], ['Reference', `IFCIDENTIFIER('W${level}.${i}')`]].map(([name, value]) => add(`IFCPROPERTYSINGLEVALUE('${name}',$,${value},$)`));
+        const set = add(`IFCPROPERTYSET(${root('Pset_WallCommon', `(${properties})`)})`);
+        add(`IFCRELDEFINESBYPROPERTIES(${root('', `(${wall})`, set)})`);
+      }
+      add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${root('', `(${walls})`, storey)})`);
+    }
+    add(`IFCRELAGGREGATES(${root('', building, `(${storeys})`)})`);
+    for (const { type, material, walls } of kinds) {
+      add(`IFCRELDEFINESBYTYPE(${root('', `(${walls})`, type)})`);
+      add(`IFCRELASSOCIATESMATERIAL(${root('', `(${walls})`, material)})`);
+    }
+    return DO.open(new File([`ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','index.html','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n`, ...lines, 'ENDSEC;\nEND-ISO-10303-21;\n'], 'Example building.ifc'));
+  },
+
+  projects: () => file.byType('IfcProject').map(branch),
+  below(id, from) {
+    const all = below(file.byId(id));
+    return { some: all.slice(from, from + LIMIT).map(branch), more: Math.max(0, all.length - from - LIMIT) };
+  },
+  classes: () => file.types().map(name => ({ name, count: file.countOf(name) })),
+  page: (name, from) => ({ some: file.page(name, from, from + LIMIT).map(named), more: Math.max(0, file.countOf(name) - from - LIMIT) }),
+  find: text => (/^#?\d+$/.test(text) ? file.byId(Number(text.replace('#', ''))) : file.byGuid(text)).id(),
+
+  entity(id) {
+    const one = file.byId(id);
+    const isObject = one.isA('IfcObject');
+    return {
+      ...named(one),
+      attributes: one.entries().map(([name, value]) => [name, said(value)]),
+      relations: one.inverseAttributes().map(name => [name, said(one[name])]).filter(([, { list }]) => list.length),
+      found: isObject ? [['Type', said(element.getType(one))], ['Container', said(element.getContainer(one))], ['Materials', said(element.getMaterials(one))]].filter(([, value]) => value && value.list?.length !== 0) : [],
+      sets: one.isA('IfcObjectDefinition') ? Object.entries(element.getPsets(one)).map(([name, { id, ...values }]) => ({ name, id, values: Object.entries(values).map(([key, value]) => [key, value !== null && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : said(value)]) })) : [],
+    };
+  },
+};
+
+onmessage = async ({ data: { number, what, args } }) => {
+  places = [];
+  const start = performance.now();
+  let answer, error;
+  try {
+    answer = await DO[what](...args);
+  } catch (problem) {
+    error = problem.name === 'NoModificationAllowedError' ? 'Another tab has this model open. Close it there first.' : problem.message;
+  }
+  postMessage({ number, answer, error, places, took: performance.now() - start, memory: await ifcdata.memorySize() });
+};
+</script>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const make = (tag, props, ...inside) => {
+  const one = Object.assign(document.createElement(tag), props);
+  one.append(...inside.filter(some => some !== null && some !== undefined));
+  return one;
+};
+const size = bytes => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : bytes >= 1000 ? `${Math.round(bytes / 1000)} KB` : `${bytes} bytes`);
+const counted = (count, one, more = `${one}s`) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
+
+// The utils are those of IfcOpenShell, from npm by way of jsDelivr. The package does not need them, this page does.
+const UTIL = 'https://cdn.jsdelivr.net/npm/@aeco-dev/ifcopenshell@0.9.0-horsepower.1/dist/util';
+const code = `import * as ifcdata from ${JSON.stringify(new URL('packages/js/dist/index.js', location.href).href)};\nimport * as element from '${UTIL}/element.js/+esm';\n${$('worker').textContent}`;
+const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), { type: 'module' });
+worker.onerror = () => fail('The code of this page did not load. Run "npm install" and "npm run build" in this folder, check that there is a network, and then load this page again.');
+
+const open = { size: 0, reads: 0, bytes: 0 }; // the model on the screen
+let cells = new Uint8Array(); // each square of the map: 0 never read, 1 read, 2 read by the last question
+let columns = 0;
+
+const asked = new Map();
+let number = 0;
+function ask(what, ...args) {
+  return new Promise((resolve, reject) => {
+    asked.set(++number, { what, resolve, reject });
+    worker.postMessage({ number, what, args });
+  });
+}
+worker.onmessage = ({ data }) => {
+  if (data.progress !== undefined) {
+    cells.fill(2, 0, Math.round(data.progress * cells.length));
+    draw();
+    $('meter').textContent = `Writes the .ifcdata: ${Math.round(100 * data.progress)}%`;
+    return;
+  }
+  const { what, resolve, reject } = asked.get(data.number);
+  asked.delete(data.number);
+  if (data.answer?.schema) {
+    Object.assign(open, data.answer, { reads: 0, bytes: 0 });
+    cells.fill(0);
+  }
+  if (open.size && what !== 'save') show(data);
+  if (data.error) reject(new Error(data.error));
+  else resolve(data.answer);
+};
+
+function fail(text) {
+  $('error').textContent = text;
+  $('error').hidden = !text;
+}
+
+/** Does something that a person asked for, and says what goes wrong. */
+const run = work => async event => {
+  event?.preventDefault();
+  fail('');
+  try {
+    await work(event);
+  } catch (error) {
+    fail(error.message);
+  }
+};
+
+function show({ places, took, memory }) {
+  cells.forEach((cell, i) => { if (cell === 2) cells[i] = 1; });
+  let bytes = 0;
+  for (const [at, length] of places) {
+    bytes += length;
+    cells.fill(2, Math.floor(at / open.size * cells.length), Math.ceil((at + length) / open.size * cells.length));
+  }
+  open.reads += places.length;
+  open.bytes += bytes;
+  draw();
+  const last = places.length ? `The last answer took ${counted(places.length, 'read')} of ${size(bytes)} together` : 'The last answer was in memory already';
+  $('meter').replaceChildren(
+    make('span', { className: 'key' }), 'Read so far: ', make('b', {}, size(open.bytes)), ` of ${size(open.size)} on the disk. `,
+    make('span', { className: 'key now' }), `${last}, in ${took < 10 ? took.toFixed(1) : Math.round(took)} ms. `,
+    `The module uses `, make('b', {}, size(memory)), ' of memory.',
+  );
+  $('map').ariaLabel = `A map of the file. ${size(open.bytes)} of ${size(open.size)} was read.`;
+}
+
+function draw() {
+  const { clientWidth: width, clientHeight: height } = $('map');
+  const context = $('map').getContext('2d');
+  const style = getComputedStyle(document.documentElement);
+  const colors = ['--never', '--read', '--now'].map(name => style.getPropertyValue(name));
+  $('map').width = width * devicePixelRatio;
+  $('map').height = height * devicePixelRatio;
+  context.scale(devicePixelRatio, devicePixelRatio);
+  cells.forEach((cell, i) => {
+    context.fillStyle = colors[cell];
+    context.fillRect((i % columns) * 11, Math.floor(i / columns) * 11, 9, 9);
+  });
+}
+new ResizeObserver(() => {
+  const next = Math.floor(($('map').clientWidth + 2) / 11);
+  if (next !== columns) {
+    // the squares stay at their place in the file
+    const before = cells;
+    columns = next;
+    cells = Uint8Array.from({ length: columns * 8 }, (_, i) => before[Math.floor(i / columns / 8 * before.length)] ?? 0);
+  }
+  draw();
+}).observe($('map'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+
+/** A line of the list, which can open to show those below it. `more` gives the next ones from a place on. */
+function line(text, count, one, more) {
+  const inside = make('ul', { hidden: true });
+  const add = async () => {
+    const { some, more: left } = await more(inside.children.length);
+    inside.append(...some.map(next => entityLine(next)));
+    if (!left) return;
+    const button = make('button', { onclick: run(async () => {
+      button.parentElement.remove();
+      await add();
+    }) }, `Show more, of ${left.toLocaleString('en')}`);
+    inside.append(make('li', {}, button));
+  };
+  const turn = !more ? make('span', { className: 'leaf' }) : make('button', { className: 'turn', ariaLabel: `Open ${text}`, ariaExpanded: 'false', onclick: run(async () => {
+    if (!inside.children.length) await add();
+    inside.hidden = !inside.hidden;
+    turn.ariaExpanded = String(!inside.hidden);
+  }) });
+  return make('li', {}, make('div', {}, turn, make('button', { className: 'link', onclick: one ? run(() => showEntity(one.id)) : () => turn.click() }, text), count), inside);
+}
+const entityLine = one => line(one.name || `#${one.id}`, make('span', { className: 'faint' }, one.isA), one, one.below ? from => ask('below', one.id, from) : null);
+
+const shown = value => {
+  if (value === null || value === '') return make('span', { className: 'faint' }, value === null ? 'empty' : 'empty text');
+  if (typeof value === 'string') return value;
+  if (value.id) return make('button', { className: 'link', onclick: run(() => showEntity(value.id)) }, `${value.isA} #${value.id}`);
+  if (value.type) return make('span', {}, shown(value.value), make('span', { className: 'faint' }, ` ${value.type}`));
+  const all = make('span', {});
+  value.list.forEach((one, i) => all.append(i && !one?.id ? ', ' : '', shown(one)));
+  if (value.more) all.append(` and ${value.more.toLocaleString('en')} more`);
+  return value.list.length ? all : make('span', { className: 'faint' }, 'empty list');
+};
+const table = rows => make('table', {}, make('tbody', {}, ...rows.map(([name, value]) => make('tr', {}, make('th', { scope: 'row' }, name), make('td', {}, shown(value))))));
+
+async function showEntity(id) {
+  const one = await ask('entity', id);
+  const parts = [make('h2', {}, one.name || one.isA), make('p', { className: 'faint', style: 'margin:0' }, `${one.isA} #${one.id}`), make('h3', {}, 'Attributes'), table(one.attributes)];
+  if (one.found.length) parts.push(make('h3', {}, 'Belongs to'), table(one.found));
+  for (const set of one.sets) parts.push(make('h3', {}, make('button', { className: 'link', onclick: run(() => showEntity(set.id)) }, set.name)), table(set.values));
+  if (one.relations.length) parts.push(make('h3', {}, 'What refers to it'), table(one.relations));
+  $('entity').replaceChildren(...parts);
+  $('entity').scrollTop = 0;
+}
+
+async function showTree(way) {
+  $('byPlace').ariaPressed = String(way === 'byPlace');
+  $('byClass').ariaPressed = String(way === 'byClass');
+  if (way === 'byClass') {
+    const classes = await ask('classes');
+    $('tree').replaceChildren(...classes.map(({ name, count }) => line(name, make('span', { className: 'faint' }, count.toLocaleString('en')), null, from => ask('page', name, from))));
+    return;
+  }
+  const projects = await ask('projects');
+  $('tree').replaceChildren(...projects.map(entityLine));
+  if (projects.length) $('tree').querySelector('.turn')?.click();
+  else $('tree').append(make('li', {}, 'This file has no IfcProject. Look at its classes.'));
+}
+
+async function showStart() {
+  open.size = 0;
+  cells.fill(0);
+  draw();
+  $('title').textContent = 'Read a model from the disk, not from memory';
+  $('meter').textContent = 'Each square is a part of the file. It gets a color when it is read.';
+  $('start').hidden = false;
+  $('model').hidden = $('save').hidden = $('close').hidden = true;
+  const all = await ask('stored');
+  $('stored').replaceChildren(...all.map(({ name, size: bytes }) => make('li', {}, make('div', {},
+    make('button', { className: 'link', onclick: run(() => showModel('openStored', name)) }, name), make('span', { className: 'faint', style: 'margin-right:auto' }, size(bytes)),
+    make('button', { ariaLabel: `Remove ${name}`, onclick: run(async () => {
+      await ask('remove', name);
+      await showStart();
+    }) }, 'Remove')))));
+  if (!all.length) $('stored').append(make('li', { className: 'faint' }, 'No models yet. Each .ifc that you open stays here, and opens at once the next time.'));
+}
+
+async function showModel(how, ...args) {
+  $('example').disabled = $('file').disabled = true;
+  try {
+    const { name, from, took, schema, count, by } = await ask(how, ...args);
+    $('title').textContent = name;
+    $('wanted').value = '';
+    $('start').hidden = true;
+    $('model').hidden = $('save').hidden = $('close').hidden = false;
+    $('entity').replaceChildren(make('h2', {}, `${counted(count, 'entity', 'entities')} of ${schema}`), make('p', { className: 'intro' },
+      from ? `The .ifc has ${size(from)}. The .ifcdata has ${size(open.size)}, and was made in ${(took / 1000).toFixed(1)} s. ` : '', by ? `The model comes from ${by}. ` : '', 'Choose something in the list to see what it has. The squares above show what is read for it.'));
+    await showTree('byPlace');
+  } catch (error) {
+    await showStart();
+    throw error;
+  } finally {
+    $('example').disabled = $('file').disabled = false;
+    $('file').value = '';
+  }
+}
+
+$('file').onchange = run(({ target }) => target.files[0] && showModel('open', target.files[0]));
+$('example').onclick = run(() => showModel('example'));
+$('close').onclick = run(async () => {
+  await ask('close');
+  await showStart();
+});
+$('save').onclick = run(async () => {
+  const link = make('a', { href: URL.createObjectURL(await ask('save')), download: open.name });
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+$('byPlace').onclick = run(() => showTree('byPlace'));
+$('byClass').onclick = run(() => showTree('byClass'));
+$('find').onsubmit = run(async () => {
+  const text = $('wanted').value.trim();
+  if (text) await showEntity(await ask('find', text));
+});
+addEventListener('dragover', event => {
+  event.preventDefault();
+  document.body.classList.add('over');
+});
+addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', run(event => {
+  document.body.classList.remove('over');
+  const [file] = event.dataTransfer.files;
+  return file && showModel('open', file);
+}));
+run(showStart)();
+</script>
+</body>
+</html>

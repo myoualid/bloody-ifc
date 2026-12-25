@@ -1,0 +1,10 @@
+/// This file was generated with the assistance of an AI coding tool.
+/// The store as WebAssembly. Its host is the disk: it reads some bytes, and it writes some.
+Package {
+    name: "ifcdata_wasm"
+    src: "."
+    entry: "ifcdata_wasm.root"
+    caps: []
+    deps: [Dep { name: "ifcdata", source: .Path { path: "../store" } }]
+    ffi: Ffi { symbols: ["ifcdata_*"], common: Link { ld_flags: ["--allow-undefined"] } }
+}

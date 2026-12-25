@@ -1,0 +1,901 @@
+<!doctype html>
+<!-- This file was generated with the assistance of an AI coding tool. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>How an .ifcdata works</title>
+<meta name="description" content="An .ifcdata is an IFC file as a store on a disk. It opens in milliseconds and reads only what is asked for. This page explains the format, the process and the packages.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath fill='%23007a5a' d='M0 0h2v2H0zM3 3h2v2H3z'/%3E%3Cpath fill='%23b5c5c0' d='M0 3h2v2H0z'/%3E%3Cpath fill='%23d98c00' d='M3 0h2v2H3z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --steel: #cfdad7; --paper: #f5f8f7; --line: #b3c3bf; --ink: #10211e; --faint: #4b655f;
+    --never: #b5c5c0; --read: #007a5a; --now: #d98c00; --link: #12604f; --on: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --steel: #20302d; --paper: #14201e; --line: #3b4f4a; --ink: #e2ebe8; --faint: #9db3ad;
+      --never: #3a4d48; --read: #2f9c80; --now: #d99a1c; --link: #7bd3bd; --on: #0b1412;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 1.0625rem/1.55 Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+  a { color: var(--link); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--now); outline-offset: 2px; }
+  code, pre, .mono { font-family: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  h1, h2, h3 { font-weight: 600; line-height: 1.2; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(2.1rem, 1.4rem + 3vw, 3.4rem); letter-spacing: -.01em; }
+  h2 { font-size: 1.9rem; margin: 5rem 0 1rem; scroll-margin-top: 1.5rem; }
+  h3 { font-size: 1.25rem; margin: 3rem 0 .6rem; scroll-margin-top: 1.5rem; }
+  p { margin: 0 0 1rem; max-width: 68ch; }
+  main ul, main ol { max-width: 68ch; padding-left: 1.3rem; }
+  li { margin-bottom: .35rem; }
+
+  /* the map of a real file */
+  .top { background: var(--steel); border-bottom: 1px solid var(--line); padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 2.25rem; }
+  .top > * { max-width: 82rem; margin-inline: auto; }
+  .lead { font-size: 1.2rem; }
+  .top .lead { margin-top: .75rem; }
+  .lead p { max-width: 62ch; }
+  .ways { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin-bottom: 2rem; }
+  .live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); gap: 2rem; }
+  .map { --size: 9px; display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-content: start; }
+  .map section { flex: 0 1 auto; min-width: 0; }
+  .map section:first-child { flex-basis: 100%; }
+  .map h2 { font-size: 1rem; margin: 0 0 .35rem; font-weight: 400; color: var(--faint); }
+  .map h2 b { color: var(--ink); font-weight: 600; }
+  .blocks { display: flex; flex-wrap: wrap; gap: 2px; }
+  .blocks i { width: var(--size); height: var(--size); background: var(--never); }
+  .blocks .read { background: var(--read); }
+  .blocks .now { background: var(--now); }
+  .key { display: inline-block; width: .7em; height: .7em; margin-right: .35em; background: var(--never); }
+  .key.read { background: var(--read); }
+  .key.now { background: var(--now); }
+  .keys { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; max-width: none; color: var(--faint); font-size: .95rem; }
+  .asked { list-style: none; margin: 0; padding: 0; }
+  .asked li { margin: 0; }
+  .asked button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; width: 100%; text-align: left; border: 0; border-left: 4px solid var(--never); background: none; padding: .3rem 0 .3rem .75rem; }
+  .asked button span { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .asked .read { border-color: var(--read); }
+  .asked .now { border-color: var(--now); background: var(--paper); }
+  #sum { margin: .75rem 0 0; padding-left: 1rem; min-height: 3.2em; }
+
+  .page { display: grid; grid-template-columns: 13.5rem minmax(0, 60rem); gap: 3.5rem; max-width: 89rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3.5rem) 6rem; }
+  .page nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 5.4rem 0 1.5rem; font-size: 1rem; }
+  .page nav ul { list-style: none; margin: 0; padding: 0; }
+  .page nav a { display: block; color: inherit; text-decoration-color: transparent; padding: .1rem 0; }
+  .page nav a:hover { text-decoration-color: var(--now); text-decoration-thickness: 3px; }
+  .page nav ul ul { padding-left: 1rem; color: var(--faint); }
+
+  figure { margin: 1.5rem 0 2rem; }
+  figcaption { color: var(--faint); font-size: .95rem; margin-top: .75rem; max-width: 72ch; }
+  .wide { overflow-x: auto; }
+  pre { margin: 0; padding: 1rem 1.15rem; background: var(--steel); overflow-x: auto; line-height: 1.55; tab-size: 2; }
+  pre + p { margin-top: 1rem; }
+  pre mark { background: var(--now); color: #10211e; }
+  table { border-collapse: collapse; width: 100%; font-size: 1rem; line-height: 1.4; }
+  th, td { text-align: left; vertical-align: top; padding: .4rem 1rem .4rem 0; border-top: 1px solid var(--line); font-weight: 400; }
+  thead th { color: var(--faint); border-top: 0; }
+  tbody th { font-weight: 600; }
+  .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  thead .number { white-space: normal; }
+  .pick { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+  .pick button { border: 1px solid var(--line); background: var(--paper); border-radius: 3px; padding: .2rem .65rem; }
+  .pick button:hover { border-color: var(--ink); }
+  .pick [aria-pressed=true], .pick [aria-selected=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .said { min-height: 1.6em; margin: .75rem 0 0; }
+  text { fill: var(--ink); font: 14px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; }
+  text.faint, .faint { fill: var(--faint); color: var(--faint); }
+
+  /* a class is a range of lines */
+  .lines { display: grid; grid-template-columns: auto minmax(4rem, 1fr) auto; gap: .1rem 1rem; align-items: center; font-size: 1rem; line-height: 1.5; }
+  .lines > div { position: relative; height: 12px; border-bottom: 1px solid var(--line); }
+  .lines i { position: absolute; top: 0; height: 12px; min-width: 4px; background: var(--never); border-radius: 2px; }
+  .lines .way + div i { background: var(--read); }
+  .lines .way { font-weight: 600; }
+  .lines .number { color: var(--faint); }
+
+  .rows tr { border-left: 4px solid transparent; }
+  .rows td:first-child, .rows th:first-child { padding-left: .75rem; }
+  .rows td:nth-child(3) { overflow-wrap: anywhere; }
+  .rows .on { border-left-color: var(--now); background: var(--steel); }
+
+  /* the cells of a row, and the bits of a cell */
+  .cells { display: flex; gap: 2px; }
+  .cells button { flex: 1 0 auto; border: 0; border-top: 4px solid var(--read); background: var(--steel); padding: .4rem .45rem; text-align: left; font-size: .85rem; line-height: 1.35; }
+  .cells button span { display: block; color: var(--faint); }
+  .cells .none { border-color: var(--never); }
+  .cells [aria-pressed=true] { border-color: var(--now); background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); }
+  .bits { display: flex; gap: 2px; margin: 1.5rem 0 .35rem; max-width: 44rem; }
+  .bits i { flex: 1 1 0; text-align: center; font-style: normal; background: var(--read); color: var(--on); font-size: .85rem; line-height: 1.7; }
+  .bits i:nth-child(n+29) { background: var(--now); color: #10211e; }
+  .halves { display: grid; grid-template-columns: 28fr 4fr; gap: 2px; max-width: 44rem; font-size: .95rem; }
+
+  /* bytes in their proportions */
+  .strip { display: flex; gap: 2px; height: 28px; margin: .35rem 0; }
+  .strip i { min-width: 3px; border-radius: 3px; background: var(--read); }
+  .strip .end { background: var(--faint); }
+  .strip .directory { background: var(--now); }
+  .strip .a { background: var(--read); } .strip .b { background: var(--now); } .strip .c { background: var(--faint); } .strip .d { background: var(--never); }
+  .key.end { background: var(--faint); }
+  figure .keys { margin: .4rem 0 0; }
+
+  svg rect { fill: var(--steel); }
+  svg path { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+  svg marker path { fill: var(--faint); stroke: none; }
+  svg .wall rect { fill: var(--read); }
+  svg .wall text { fill: var(--on); }
+  #graph path[data-of] { stroke: var(--line); }
+  #graph path.on { stroke: var(--now); stroke-width: 4; }
+  #graph g.on rect { stroke: var(--now); stroke-width: 4; paint-order: stroke; }
+
+  .words { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; max-width: 44rem; }
+  .words div { background: var(--steel); border-top: 4px solid var(--read); padding: .5rem .6rem; font-size: .95rem; line-height: 1.4; }
+  .words div:first-child { border-color: var(--now); }
+  .words .mono { display: block; font-size: 1rem; }
+
+  /* the numbers */
+  .bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem 2.5rem; }
+  .bars h4 { margin: 0 0 .6rem; font-size: 1.05rem; font-weight: 600; }
+  .bar { margin-bottom: .6rem; font-size: .95rem; }
+  .bar div { display: flex; align-items: center; gap: .5rem; height: 18px; margin-top: .15rem; border-left: 1px solid var(--line); }
+  .bar i { height: 100%; width: calc((100% - 5rem) * var(--part)); min-width: 2px; border-radius: 0 4px 4px 0; background: var(--never); }
+  .bar .ours { background: var(--read); }
+  .bar b { font-weight: 600; font-size: 1.05rem; }
+
+  .flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2.25rem; margin: 0; padding: 0; list-style: none; max-width: none !important; }
+  .flow li { position: relative; margin: 0; padding: .7rem .8rem .8rem; background: var(--steel); border-top: 4px solid var(--read); font-size: .98rem; line-height: 1.4; }
+  .flow b { display: block; font-weight: 600; }
+  .flow li + li::before { content: ""; position: absolute; left: -1.7rem; top: 1.5rem; width: 1.1rem; height: 2px; background: var(--faint); }
+  .flow li + li::after { content: ""; position: absolute; left: -.95rem; top: calc(1.5rem - 3px); width: 8px; height: 8px; border: solid var(--faint); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+
+  #tip { position: fixed; z-index: 2; pointer-events: none; background: var(--ink); color: var(--paper); padding: .3rem .6rem; border-radius: 3px; font-size: .95rem; max-width: 20rem; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 64rem) {
+    .live { grid-template-columns: minmax(0, 1fr); }
+    .page { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .page nav { position: static; max-height: none; padding: 2rem 0 0; }
+    .page nav > ul { columns: 2; column-gap: 2rem; }
+    .page nav li { break-inside: avoid; margin-bottom: .15rem; }
+    h2 { margin-top: 4rem; }
+  }
+  @media (max-width: 44rem) {
+    .map { --size: 5px; }
+    .blocks { gap: 1px; }
+    .bars { grid-template-columns: minmax(0, 1fr); }
+    .flow { grid-auto-flow: row; gap: 1.75rem; }
+    .flow li + li::before { left: 1.2rem; top: calc(-1.4rem - 4px); width: 2px; height: .95rem; }
+    .flow li + li::after { left: calc(1.2rem - 4px); top: -.95rem; transform: rotate(135deg); }
+    .lines { gap: .1rem .6rem; font-size: .9rem; }
+    .lines [style] { padding-left: calc(var(--deep) * .5rem) !important; }
+    .bits i { font-size: .6rem; line-height: 2; }
+    .words .mono { font-size: .8rem; }
+    .words div { padding: .4rem; font-size: .85rem; }
+    .small { font-size: .92rem; }
+    .measured th:first-child { min-width: 8.5rem; }
+    th, td { padding-right: .6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>How an .ifcdata works</h1>
+  <div class="lead">
+    <p>An <b>.ifcdata</b> is a whole IFC file as a store on a disk. A model of 164 MB opens in 2 milliseconds, and each question reads only the parts that have the answer.</p>
+  </div>
+  <p class="ways"><a href="demo/">Try it with your own model</a> <a href="https://github.com/myoualid/bloody-ifc">Source code</a> <a href="https://github.com/myoualid/bloody-ifc/releases">Downloads</a></p>
+  <div class="live">
+    <div class="map" id="map">
+      <noscript>This map needs JavaScript. The rest of the page does not.</noscript>
+    </div>
+    <div>
+      <ol class="asked" id="asked"></ol>
+      <p id="sum"></p>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+<nav aria-label="On this page">
+  <ul>
+    <li><a href="#idea">The idea</a></li>
+    <li><a href="#process">From a wall to bytes</a>
+      <ul>
+        <li><a href="#text">1. A line of text</a></li>
+        <li><a href="#class">2. A class is a range</a></li>
+        <li><a href="#row">3. An entity is a row</a></li>
+        <li><a href="#cell">4. A value is a cell</a></li>
+        <li><a href="#edge">5. A relation has two ends</a></li>
+        <li><a href="#block">6. Blocks and the file</a></li>
+      </ul>
+    </li>
+    <li><a href="#write">How it is written</a></li>
+    <li><a href="#question">How a question is answered</a></li>
+    <li><a href="#numbers">The numbers</a></li>
+    <li><a href="#languages">One core for all languages</a></li>
+    <li><a href="#questions">The 17 questions</a></li>
+    <li><a href="#format">The format, byte by byte</a></li>
+    <li><a href="#proof">How we know that it works</a></li>
+    <li><a href="#build">How it is built and released</a></li>
+    <li><a href="#limits">What it does not do</a></li>
+  </ul>
+</nav>
+
+<main>
+<h2 id="idea">The idea</h2>
+<p>An <code>.ifc</code> is a text. A program that wants one property of one wall has to read all of that text first, and it keeps every entity in memory. For a large model in a browser, that is most of the time and most of the memory that there is.</p>
+<p>An <code>.ifcdata</code> has the same entities, attributes, relations and shapes. The difference is that they are sorted, and that a small list says where each part is. So a program reads that list, and then only the parts that it needs. The size of the model no longer decides how much memory it takes.</p>
+<p>How they are sorted follows from four facts:</p>
+<div class="wide"><table>
+  <thead><tr><th>What is true</th><th>What the format does</th><th>What it gives</th></tr></thead>
+  <tbody>
+    <tr><th>A schema is a tree</th><td>The entities are in the order of that tree</td><td>All walls, or all products, are one range of rows</td></tr>
+    <tr><th>A model is a graph</th><td>Each reference is kept from both of its ends</td><td>“What refers to this wall?” is one search</td></tr>
+    <tr><th>An object has parts</th><td>The parts of a wall are written beside each other</td><td>The whole shape of a wall is in a few blocks</td></tr>
+    <tr><th>A disk gives blocks</th><td>A small list has the first key of each block</td><td>The list stays in memory, the blocks stay on the disk</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">An IFC file is written once and then read many times. So nothing in the format is there for later changes.</p>
+
+<h2 id="process">From a wall to bytes</h2>
+<p>The next six steps follow one wall of a very small model into the file. All numbers are the real ones of that model.</p>
+
+<h3 id="text">1. It starts as a line of text</h3>
+<p>The model has 12 entities: a project, a storey, two walls, a slab, a wall type, a property, and what connects them. Our wall is <code>#10</code>.</p>
+<figure>
+<pre class="small" tabindex="0">#1=IFCPROJECT('0000000000000000000001',$,'House',$,$,$,$,$,$);
+#2=IFCBUILDINGSTOREY('0000000000000000000002',$,'Ground floor',$,$,$,$,$,.ELEMENT.,0.);
+<mark>#10=IFCWALL('0000000000000000000010',$,'North wall',$,$,$,$,'W-01',$);</mark>
+#11=IFCWALL('0000000000000000000011',$,'South wall',$,$,$,$,'W-02',$);
+#12=IFCSLAB('0000000000000000000012',$,'Floor',$,$,$,$,'S-01',$);
+#20=IFCWALLTYPE('0000000000000000000020',$,'Brick 200',$,$,$,$,$,$,.SOLIDWALL.);
+#21=IFCRELDEFINESBYTYPE('0000000000000000000021',$,$,$,(#10,#11),#20);
+#22=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000022',$,$,$,(#10,#11,#12),#2);
+#23=IFCRELAGGREGATES('0000000000000000000023',$,$,$,#1,(#2));
+#30=IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCBOOLEAN(.T.),$);
+#31=IFCPROPERTYSET('0000000000000000000031',$,'Pset_WallCommon',$,(#30));
+#32=IFCRELDEFINESBYPROPERTIES('0000000000000000000032',$,$,$,(#10),#31);</pre>
+</figure>
+
+<h3 id="class">2. A class is a range of lines</h3>
+<p>Write all classes of the schema in a list, each one directly before the classes that are below it. Give each line a number. Then a class together with everything below it is always one range, without gaps.</p>
+<figure>
+  <div class="lines" role="img" aria-label="Classes of IFC4 with their ranges of lines. The range of each class is inside the range of the class above it.">
+    <span class="way" style="--deep:0;padding-left:0rem">IfcRoot</span><div><i style="left:0%;width:100%"></i></div><span class="number">610 to 1028</span>
+    <span class="way" style="--deep:1;padding-left:1rem">IfcObjectDefinition</span><div><i style="left:0.24%;width:84.25%"></i></div><span class="number">611 to 963</span>
+    <span class="way" style="--deep:2;padding-left:2rem">IfcObject</span><div><i style="left:1.19%;width:50.36%"></i></div><span class="number">615 to 825</span>
+    <span class="way" style="--deep:3;padding-left:3rem">IfcProduct</span><div><i style="left:8.35%;width:41.29%"></i></div><span class="number">645 to 817</span>
+    <span class="way" style="--deep:4;padding-left:4rem">IfcElement</span><div><i style="left:8.83%;width:32.7%"></i></div><span class="number">647 to 783</span>
+    <span class="way" style="--deep:5;padding-left:5rem">IfcBuildingElement</span><div><i style="left:9.07%;width:7.64%"></i></div><span class="number">648 to 679</span>
+    <span style="--deep:6;padding-left:6rem">IfcSlab</span><div><i style="left:14.32%;width:0.72%"></i></div><span class="number">670 to 672</span>
+    <span class="way" style="--deep:6;padding-left:6rem">IfcWall</span><div><i style="left:15.51%;width:0.72%"></i></div><span class="number">675 to 677</span>
+    <span style="--deep:6;padding-left:6rem">IfcWindow</span><div><i style="left:16.23%;width:0.48%"></i></div><span class="number">678 to 679</span>
+    <span style="--deep:4;padding-left:4rem">IfcSpatialElement</span><div><i style="left:42.48%;width:2.15%"></i></div><span class="number">788 to 796</span>
+    <span style="--deep:5;padding-left:5rem">IfcBuildingStorey</span><div><i style="left:43.68%;width:0.24%"></i></div><span class="number">793</span>
+    <span style="--deep:2;padding-left:2rem">IfcTypeObject</span><div><i style="left:51.55%;width:32.94%"></i></div><span class="number">826 to 963</span>
+    <span style="--deep:3;padding-left:3rem">IfcWallType</span><div><i style="left:58.23%;width:0.24%"></i></div><span class="number">854</span>
+    <span style="--deep:1;padding-left:1rem">IfcPropertyDefinition</span><div><i style="left:84.49%;width:4.06%"></i></div><span class="number">964 to 980</span>
+    <span style="--deep:2;padding-left:2rem">IfcPropertySet</span><div><i style="left:86.63%;width:0.24%"></i></div><span class="number">973</span>
+    <span style="--deep:1;padding-left:1rem">IfcRelationship</span><div><i style="left:88.54%;width:11.46%"></i></div><span class="number">981 to 1028</span>
+  </div>
+  <figcaption>Some classes of IFC4, and where they are in its 1,176 lines. The green ones are what a wall is. Each bar is inside the bar of the class above it.</figcaption>
+</figure>
+<p>So “is this an <code>IfcElement</code>?” is a comparison of numbers: is its line from 647 to 783? No walk through the tree is needed.</p>
+
+<h3 id="row">3. An entity is a row</h3>
+<p>Now put the entities in the order of these lines, and number them. That number is the row. Because a class is a range of lines, its entities are a range of rows. The file only has to know the first row of each class.</p>
+<figure>
+  <div class="pick" id="classes" role="group" aria-label="A class">
+    <button data-from="675" data-to="677" aria-pressed="false">IfcWall</button>
+    <button data-from="647" data-to="783" aria-pressed="true">IfcElement</button>
+    <button data-from="645" data-to="817" aria-pressed="false">IfcProduct</button>
+    <button data-from="611" data-to="963" aria-pressed="false">IfcObjectDefinition</button>
+    <button data-from="981" data-to="1028" aria-pressed="false">IfcRelationship</button>
+    <button data-from="610" data-to="1028" aria-pressed="false">IfcRoot</button>
+  </div>
+  <div class="wide"><table class="rows small">
+    <thead><tr><th>Row</th><th>Line</th><th>Class</th><th>Id</th><th>Name</th></tr></thead>
+    <tbody id="rows">
+      <tr><td>0</td><td>427</td><td>IfcPropertySingleValue</td><td>#30</td><td>IsExternal</td></tr>
+      <tr><td>1</td><td>613</td><td>IfcProject</td><td>#1</td><td>House</td></tr>
+      <tr class="on"><td>2</td><td>670</td><td>IfcSlab</td><td>#12</td><td>Floor</td></tr>
+      <tr class="on"><td>3</td><td>675</td><td>IfcWall</td><td>#10</td><td>North wall</td></tr>
+      <tr class="on"><td>4</td><td>675</td><td>IfcWall</td><td>#11</td><td>South wall</td></tr>
+      <tr><td>5</td><td>793</td><td>IfcBuildingStorey</td><td>#2</td><td>Ground floor</td></tr>
+      <tr><td>6</td><td>854</td><td>IfcWallType</td><td>#20</td><td>Brick 200</td></tr>
+      <tr><td>7</td><td>973</td><td>IfcPropertySet</td><td>#31</td><td>Pset_WallCommon</td></tr>
+      <tr><td>8</td><td>1006</td><td>IfcRelContainedInSpatialStructure</td><td>#22</td><td></td></tr>
+      <tr><td>9</td><td>1020</td><td>IfcRelAggregates</td><td>#23</td><td></td></tr>
+      <tr><td>10</td><td>1026</td><td>IfcRelDefinesByProperties</td><td>#32</td><td></td></tr>
+      <tr><td>11</td><td>1028</td><td>IfcRelDefinesByType</td><td>#21</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="said" id="rowsSaid" aria-live="polite"><code>by_type("IfcElement")</code> is lines 647 to 783, so rows 2 to 4. That is 3 entities, and nothing is read to count them.</p>
+  <figcaption>Choose a class. Its entities are always beside each other.</figcaption>
+</figure>
+<p>The order inside a class is still free, so the graph decides it. Entities with a GlobalId stay in the order of the <code>.ifc</code>. All others, such as points, placements and property values, follow the entity that needs them first. A walk begins at each entity with a GlobalId and goes to all that it refers to. So the points of one shape are beside each other, also if they are far apart in the <code>.ifc</code>.</p>
+
+<h3 id="cell">4. A value is a cell</h3>
+<p>The grammar of a STEP file knows ten forms of a value, and no other. So each value is a cell of 32 bits: the last 4 say which form it is, and the other 28 say which one. For a string, that is its number in a list of strings. Each different string is kept once in a segment, which is a part of a table.</p>
+<figure>
+  <div class="wide"><div class="cells" id="cells" role="group" aria-label="The cells of row 3">
+    <button data-value="3" aria-pressed="false">GlobalId<span class="mono">3</span></button>
+    <button data-value="0" aria-pressed="false" class="none">OwnerHistory<span class="mono">0</span></button>
+    <button data-value="19" aria-pressed="true">Name<span class="mono">19</span></button>
+    <button data-value="0" aria-pressed="false" class="none">Description<span class="mono">0</span></button>
+    <button data-value="0" aria-pressed="false" class="none">ObjectType<span class="mono">0</span></button>
+    <button data-value="0" aria-pressed="false" class="none">ObjectPlacement<span class="mono">0</span></button>
+    <button data-value="0" aria-pressed="false" class="none">Representation<span class="mono">0</span></button>
+    <button data-value="35" aria-pressed="false">Tag<span class="mono">35</span></button>
+    <button data-value="0" aria-pressed="false" class="none">PredefinedType<span class="mono">0</span></button>
+  </div></div>
+  <div class="bits mono" id="bits" aria-hidden="true"><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>0</i><i>1</i><i>0</i><i>0</i><i>1</i><i>1</i></div>
+  <div class="halves"><span>28 bits: which one</span><span style="justify-self:end;white-space:nowrap">4: form</span></div>
+  <p class="said" id="cellSaid" aria-live="polite"><b>Name</b> is 19: form 3, a string, and number 1 in the list of strings. That is “North wall”.</p>
+  <figcaption>Row 3, our wall. Choose a cell to see its bits. The id, 10, is not a cell: a small table has the id of each row.</figcaption>
+</figure>
+<p>A list is a cell too, and it says where the cells of the list are. Only a long list of numbers is different, such as the points of a curve. Its numbers are kept as they are, first all x, then all y, then all z.</p>
+<p>One small piece of code reads such a cell. With it, each attribute of each of the 776 entity classes of IFC4 can be read, and no class needs code of its own.</p>
+
+<h3 id="edge">5. A relation has two ends</h3>
+<p>In IFC the relation knows the wall, but the wall does not know the relation. To ask a wall for its properties, a program would have to look at all relations. So each reference is also kept from its other end, sorted by the row that it points to.</p>
+<figure>
+  <div class="pick" id="edges" role="group" aria-label="An inverse attribute of the wall">
+    <button data-edge="8" aria-pressed="false">ContainedInStructure</button>
+    <button data-edge="10" aria-pressed="true">IsDefinedBy</button>
+    <button data-edge="11" aria-pressed="false">IsTypedBy</button>
+  </div>
+  <div class="wide" tabindex="0"><svg id="graph" viewBox="0 0 760 306" style="min-width:38rem;display:block" role="img" aria-label="The wall in row 3 is referred to by three relations, in rows 8, 10 and 11. Each of them also refers to a storey, a property set or a wall type.">
+    <defs><marker id="tail" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <path data-of="" marker-end="url(#tail)" d="M285 28C230 28 235 32 187 32"/>
+    <path data-of="8" marker-end="url(#tail)" d="M285 42C230 42 235 132 187 132"/>
+    <path data-of="" marker-end="url(#tail)" d="M285 56C230 56 235 232 187 232"/>
+    <path marker-end="url(#tail)" d="M495 42H563"/>
+    <path data-of="10" class="on" marker-end="url(#tail)" d="M285 142C230 142 235 144 187 144"/>
+    <path marker-end="url(#tail)" d="M495 142H563"/>
+    <path data-of="11" marker-end="url(#tail)" d="M285 235C230 235 235 150 187 150"/>
+    <path data-of="" marker-end="url(#tail)" d="M285 249C230 249 235 250 187 250"/>
+    <path marker-end="url(#tail)" d="M495 242H563"/>
+    <g><rect x="0" y="12" width="180" height="60"/><text x="12" y="34" style="font-weight:600">IfcSlab</text><text class="faint" x="12" y="53">row 2, Floor</text></g>
+    <g class="wall"><rect x="0" y="112" width="180" height="60"/><text x="12" y="134" style="font-weight:600">IfcWall</text><text class="faint" x="12" y="153">row 3, North wall</text></g>
+    <g><rect x="0" y="212" width="180" height="60"/><text x="12" y="234" style="font-weight:600">IfcWall</text><text class="faint" x="12" y="253">row 4, South wall</text></g>
+    <g data-of="8"><rect x="285" y="12" width="210" height="60"/><text x="297" y="34" style="font-weight:600">IfcRelContainedIn&#8230;</text><text class="faint" x="297" y="53">row 8</text></g>
+    <g data-of="10" class="on"><rect x="285" y="112" width="210" height="60"/><text x="297" y="134" style="font-weight:600">IfcRelDefinesByProperties</text><text class="faint" x="297" y="153">row 10</text></g>
+    <g data-of="11"><rect x="285" y="212" width="210" height="60"/><text x="297" y="234" style="font-weight:600">IfcRelDefinesByType</text><text class="faint" x="297" y="253">row 11</text></g>
+    <g><rect x="570" y="12" width="190" height="60"/><text x="582" y="34" style="font-weight:600">IfcBuildingStorey</text><text class="faint" x="582" y="53">row 5, Ground floor</text></g>
+    <g><rect x="570" y="212" width="190" height="60"/><text x="582" y="234" style="font-weight:600">IfcWallType</text><text class="faint" x="582" y="253">row 6, Brick 200</text></g>
+    <g><rect x="570" y="112" width="190" height="60"/><text x="582" y="134" style="font-weight:600">IfcPropertySet</text><text class="faint" x="582" y="153">row 7, Pset_WallCommon</text></g>
+    <text class="faint" x="0" y="298">To the left: attribute 4 of the relation. To the right: attribute 5.</text>
+  </svg></div>
+  <p class="said" id="edgeSaid" aria-live="polite"><code>wall.IsDefinedBy</code> means: from an <code>IfcRelDefinesByProperties</code>, by its attribute 4. That is row 10.</p>
+  <figcaption>What refers to row 3 is a sorted list: row 8, row 10 and row 11, each by its attribute 4, counted from 0. An inverse attribute is a class and an attribute, so it is a part of that list.</figcaption>
+</figure>
+
+<h3 id="block">6. Blocks, and then the file</h3>
+<p>There are now five sorted tables: rows, the ids of the rows, references, ids, and GlobalIds. They are cut into segments, and the segments go into blocks of about 64 KB. Each block is compressed alone, so that it can be read alone. At the end of the file comes the directory: where each block is, and the first key of each segment.</p>
+<figure>
+  <div class="strip" role="img" aria-label="The file: 8 bytes of start, 452 of blocks, 138 of directory and 16 of end">
+    <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i><i style="flex:452" data-tip="Blocks: 452 bytes, here only one block"></i><i class="directory" style="flex:138" data-tip="Directory: 138 bytes"></i><i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
+  </div>
+  <p class="keys"><span><i class="key read"></i>Blocks, 452 bytes</span><span><i class="key now"></i>Directory, 138 bytes</span><span><i class="key end"></i>Start and end, 8 and 16 bytes</span></p>
+  <p style="margin:1.75rem 0 .35rem">What is in the block, before it is compressed:</p>
+  <div class="strip" role="img" aria-label="The block: 608 bytes of rows in 14 segments, 36 of references, 55 of ids and 72 of GlobalIds">
+    <i class="c" style="flex:17" data-tip="Ids of rows: 17 bytes"></i><i class="a" style="flex:24" data-tip="Rows of IfcPropertySingleValue: 24 bytes"></i><i class="a" style="flex:15" data-tip="Rows of FILE_DESCRIPTION: 15 bytes"></i><i class="a" style="flex:26" data-tip="Rows of FILE_NAME: 26 bytes"></i><i class="a" style="flex:14" data-tip="Rows of FILE_SCHEMA: 14 bytes"></i><i class="a" style="flex:44" data-tip="Rows of IfcProject: 44 bytes"></i><i class="a" style="flex:49" data-tip="Rows of IfcSlab: 49 bytes"></i><i class="a" style="flex:102" data-tip="Rows of IfcWall: 102 bytes"></i><i class="a" style="flex:68" data-tip="Rows of IfcBuildingStorey: 68 bytes"></i><i class="a" style="flex:59" data-tip="Rows of IfcWallType: 59 bytes"></i><i class="a" style="flex:52" data-tip="Rows of IfcPropertySet: 52 bytes"></i><i class="a" style="flex:40" data-tip="Rows of IfcRelContainedInSpatialStructure: 40 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelAggregates: 38 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelDefinesByProperties: 38 bytes"></i><i class="a" style="flex:39" data-tip="Rows of IfcRelDefinesByType: 39 bytes"></i><i class="b" style="flex:36" data-tip="References: 36 bytes"></i><i class="c" style="flex:38" data-tip="Ids: 38 bytes"></i><i class="d" style="flex:72" data-tip="GlobalIds: 72 bytes"></i>
+  </div>
+  <p class="keys"><span><i class="key read"></i>Rows, 608 bytes, a segment for each class</span><span><i class="key now"></i>References, 36 bytes</span><span><i class="key end"></i>Ids, 17 and 38 bytes</span><span><i class="key"></i>GlobalIds, 72 bytes</span></p>
+  <figcaption>The whole file of the small model, 614 bytes, with each part as wide as it is long. The <code>.ifc</code> has 1,031 bytes. The large model at the top of this page has 1,284 blocks, and its directory has 25 KB.</figcaption>
+</figure>
+<p>Entities with a GlobalId fill their blocks class by class, because a program often wants all walls or all doors. The others go by what they belong to: all that serves the walls is in the same blocks, with a segment for each class. A new block begins between two walls, so a wall is only cut if it does not fit in two blocks.</p>
+<figure>
+  <div class="lines">
+    <span>IfcLocalPlacement</span><div data-tip="IfcLocalPlacement: 154 rows, 321 bytes before they are compressed"><i style="width:50.0%;background:var(--read)"></i></div><span class="number">154</span>
+    <span>IfcProductDefinitionShape</span><div data-tip="IfcProductDefinitionShape: 154 rows, 935 bytes before they are compressed"><i style="width:50.0%;background:var(--read)"></i></div><span class="number">154</span>
+    <span>IfcArbitraryClosedProfileDef</span><div data-tip="IfcArbitraryClosedProfileDef: 139 rows, 441 bytes before they are compressed"><i style="width:45.1%;background:var(--read)"></i></div><span class="number">139</span>
+    <span>IfcShapeRepresentation</span><div data-tip="IfcShapeRepresentation: 308 rows, 2,825 bytes before they are compressed"><i style="width:100.0%;background:var(--read)"></i></div><span class="number">308</span>
+    <span>IfcCartesianPointList2D</span><div data-tip="IfcCartesianPointList2D: 139 rows, 7,885 bytes before they are compressed"><i style="width:45.1%;background:var(--read)"></i></div><span class="number">139</span>
+    <span>IfcCartesianPointList3D</span><div data-tip="IfcCartesianPointList3D: 169 rows, 14,250 bytes before they are compressed"><i style="width:54.9%;background:var(--read)"></i></div><span class="number">169</span>
+    <span>IfcIndexedPolyCurve</span><div data-tip="IfcIndexedPolyCurve: 293 rows, 1,443 bytes before they are compressed"><i style="width:95.1%;background:var(--read)"></i></div><span class="number">293</span>
+    <span>IfcDirection</span><div data-tip="IfcDirection: 4 rows, 59 bytes before they are compressed"><i style="width:1.3%;background:var(--read)"></i></div><span class="number">4</span>
+    <span>IfcAxis2Placement3D</span><div data-tip="IfcAxis2Placement3D: 293 rows, 2,635 bytes before they are compressed"><i style="width:95.1%;background:var(--read)"></i></div><span class="number">293</span>
+    <span>IfcCartesianPoint</span><div data-tip="IfcCartesianPoint: 155 rows, 3,437 bytes before they are compressed"><i style="width:50.3%;background:var(--read)"></i></div><span class="number">155</span>
+    <span>IfcExtrudedAreaSolid</span><div data-tip="IfcExtrudedAreaSolid: 139 rows, 581 bytes before they are compressed"><i style="width:45.1%;background:var(--read)"></i></div><span class="number">139</span>
+    <span>IfcIndexedPolygonalFace</span><div data-tip="IfcIndexedPolygonalFace: 128 rows, 1,118 bytes before they are compressed"><i style="width:41.6%;background:var(--read)"></i></div><span class="number">128</span>
+    <span>IfcIndexedPolygonalFaceWithVoids</span><div data-tip="IfcIndexedPolygonalFaceWithVoids: 30 rows, 412 bytes before they are compressed"><i style="width:9.7%;background:var(--read)"></i></div><span class="number">30</span>
+    <span>IfcPolygonalFaceSet</span><div data-tip="IfcPolygonalFaceSet: 15 rows, 299 bytes before they are compressed"><i style="width:4.9%;background:var(--read)"></i></div><span class="number">15</span>
+  </div>
+  <figcaption>One real block of the large model, with 15 KB on the disk. It has the placements and the shapes of 154 walls. The bars show how many rows of each class there are.</figcaption>
+</figure>
+<p>We measured what this gives. For the middle one of 400 products of that model, the whole shape is in 6 blocks with 70 KB. When each class had blocks of its own, it was in 17 blocks with 199 KB.</p>
+
+<h2 id="write">How it is written</h2>
+<p>A reference is written as a row, and the row of an entity is only known when all entities before it are counted. So the <code>.ifc</code> is read two times, with a walk through the graph between them. It is never in memory as a whole.</p>
+<figure>
+  <ol class="flow">
+    <li><b>First read</b>The id and the class of each entity, and what it refers to.</li>
+    <li><b>The walk</b>From each entity with a GlobalId to all that it needs. Now each entity has its row.</li>
+    <li><b>Second read</b>The values, in the order of the walk. When a block is full, it goes to the disk.</li>
+    <li><b>The other tables</b>The references from their other ends, the ids, and the GlobalIds.</li>
+    <li><b>The end</b>The directory. From then on the file is complete.</li>
+  </ol>
+  <figcaption>For the <code>.ifc</code> of 164 MB this takes 1.6 seconds and 57 MB of memory. The second read goes where the walk goes, so it can come to the same place again: all in all, about 3 times the size of that file was read.</figcaption>
+</figure>
+<p>The same <code>.ifc</code> always gives the same bytes, on each system and in each language. The way back exists too: from the store to an <code>.ifc</code> that has the same in it.</p>
+
+<h2 id="question">How a question is answered</h2>
+<p>“What is the name of the wall with the GlobalId <code>0000000000000000000010</code>?”</p>
+<div class="wide"><table class="small">
+  <thead><tr><th>Step</th><th>What happens</th><th>What is read</th></tr></thead>
+  <tbody>
+    <tr><th class="number">1</th><td>The GlobalId becomes a number, its hash: 180,092,069.</td><td>nothing</td></tr>
+    <tr><th class="number">2</th><td>The directory says which segment of the table of GlobalIds can have this number, and in which block it is.</td><td>nothing</td></tr>
+    <tr><th class="number">3</th><td>That block is read, checked, and decompressed. A search in the segment gives row 3.</td><td>one block</td></tr>
+    <tr><th class="number">4</th><td>The directory says which block has row 3. It is read in the same way. The GlobalId that is there has to be the one that was asked for, because two texts can have the same hash.</td><td>one block</td></tr>
+    <tr><th class="number">5</th><td>The cell of <code>Name</code> is a string with the number 1, and the string is in the same segment.</td><td>nothing</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1.25rem">Then the answer goes out as numbers of 32 bits. Every answer has this same form, so a language needs only one function that reads it.</p>
+<figure>
+  <div class="words">
+    <div><span class="mono">000000a3</span>a string of 10 bytes</div>
+    <div><span class="mono">74726f4e</span>N o r t</div>
+    <div><span class="mono">61772068</span>h _ w a</div>
+    <div><span class="mono">00006c6c</span>l l</div>
+  </div>
+  <figcaption>The real answer: “North wall” in four words. The last digit of the first word, 3, is the form of the value, as in a cell.</figcaption>
+</figure>
+<p>The blocks that were used last stay in memory, up to 8 MB for all open files together. When there is no more room, the oldest one leaves. So the memory is a number that the program chooses. Only a single value that is larger than that can ask for more.</p>
+
+<h2 id="numbers">The numbers</h2>
+<p>This is the largest model that we measured. It has 766,998 entities with 3,059,140 values. We compare with IfcOpenShell in WebAssembly, which reads the whole <code>.ifc</code> when it opens it. IfcOpenShell can also change a model and calculate its shapes, and an <code>.ifcdata</code> cannot do that.</p>
+<figure>
+  <div class="bars">
+    <div>
+      <h4>Size on the disk</h4>
+      <div class="bar">.ifcdata<div tabindex="0" data-tip="25,134,880 bytes, 15 % of the .ifc"><i class="ours" style="--part:0.1530"></i><b>25 MB</b></div></div>
+      <div class="bar">.ifc in IfcOpenShell<div tabindex="0" data-tip="164 MB"><i style="--part:1"></i><b>164 MB</b></div></div>
+    </div>
+    <div>
+      <h4>Memory after it is open</h4>
+      <div class="bar">.ifcdata<div tabindex="0" data-tip="1.8 MB, and 17 MB after all values were read"><i class="ours" style="--part:0.0026"></i><b>1.8 MB</b></div></div>
+      <div class="bar">.ifc in IfcOpenShell<div tabindex="0" data-tip="687 MB, for the whole model"><i style="--part:1"></i><b>687 MB</b></div></div>
+    </div>
+    <div>
+      <h4>Time to open it</h4>
+      <div class="bar">.ifcdata<div tabindex="0" data-tip="2 ms: 25 KB in 3 reads"><i class="ours" style="--part:0.0003"></i><b>2 ms</b></div></div>
+      <div class="bar">.ifc in IfcOpenShell<div tabindex="0" data-tip="6.5 seconds: it reads all of the .ifc"><i style="--part:1"></i><b>6,500 ms</b></div></div>
+    </div>
+  </div>
+  <figcaption>Three measures of the same model on the same Windows computer, in Node. Each one has its own scale.</figcaption>
+</figure>
+<div class="wide"><table class="small measured">
+  <thead><tr><th></th><th class="number">Program and library</th><th class="number">WebAssembly</th><th class="number">IfcOpenShell (wasm)</th></tr></thead>
+  <tbody>
+    <tr><th>Size on the disk</th><td class="number">25 MB</td><td class="number">25 MB</td><td class="number">164 MB</td></tr>
+    <tr><th>Read to open it</th><td class="number">25 KB</td><td class="number">25 KB</td><td class="number">164 MB</td></tr>
+    <tr><th>Time to open it</th><td class="number">0.6 ms</td><td class="number">2 ms</td><td class="number">6,500 ms</td></tr>
+    <tr><th>Memory after that</th><td class="number">0.7 MB</td><td class="number">1.8 MB</td><td class="number">687 MB</td></tr>
+    <tr><th>Memory after all values were read</th><td></td><td class="number">17 MB</td><td></td></tr>
+    <tr><th>An entity by its GlobalId, with what refers to it</th><td></td><td class="number">0.05 ms</td><td></td></tr>
+    <tr><th>To write the .ifcdata</th><td class="number">1.6 s, 57 MB</td><td class="number">3.0 s, 78 MB</td><td></td></tr>
+    <tr><th>To write the .ifc back</th><td class="number">1.3 s, 15 MB</td><td></td><td></td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">In Python, a list of all 60,636 products takes 31 ms. A name takes 3 millionths of a second, and an inverse attribute takes 6. An empty place in the table is something that we did not measure.</p>
+
+<h2 id="languages">One core for all languages</h2>
+<p>The format, the schemas and all questions are in one place: the core in <a href="https://github.com/anomalyco/blood">Blood</a>. It is compiled to three things. The packages on top of them are thin, and only give the names and the objects that people in that language expect.</p>
+<figure>
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 300" style="min-width:42rem;display:block" role="img" aria-label="The core in Blood is compiled to a program, a library and WebAssembly. The program is for a shell and any language. The library is for C, C++, Python and any language that can call C. WebAssembly is for TypeScript and JavaScript in browsers and Node.">
+    <defs><marker id="head" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path marker-end="url(#head)" d="M0 0L8 4L0 8z"/></marker></defs>
+    <g class="wall"><rect x="0" y="95" width="190" height="110"/><text x="12" y="117" style="font-weight:600">The core, in Blood</text><text class="faint" x="12" y="136">the format</text><text class="faint" x="12" y="154">the schemas</text><text class="faint" x="12" y="172">the 17 questions</text></g>
+    <path marker-end="url(#head)" d="M190 130C225 130 225 40 253 40"/>
+    <path marker-end="url(#head)" d="M190 150H253"/>
+    <path marker-end="url(#head)" d="M190 170C225 170 225 260 253 260"/>
+    <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 0.8 MB</text></g>
+    <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">8 functions, 0.8 MB</text></g>
+    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 361 KB</text></g>
+    <path marker-end="url(#head)" d="M450 40H513"/>
+    <path marker-end="url(#head)" d="M450 150H513"/>
+    <path marker-end="url(#head)" d="M450 260H513"/>
+    <g><rect x="520" y="8" width="240" height="64"/><text x="532" y="30" style="font-weight:600">A shell, or any language</text><text class="faint" x="532" y="49">answers in JSON</text></g>
+    <g><rect x="520" y="95" width="240" height="110"/><text x="532" y="117" style="font-weight:600">C, C++ and Python</text><text class="faint" x="532" y="136">ifcdata.h and ifcdata.hpp</text><text class="faint" x="532" y="154">bloody-ifc, a wheel</text><text class="faint" x="532" y="172">any language that can call C</text></g>
+    <g><rect x="520" y="228" width="240" height="64"/><text x="532" y="250" style="font-weight:600">TypeScript and JavaScript</text><text class="faint" x="532" y="269">browser, worker and Node</text></g>
+  </svg></div>
+</figure>
+<div class="pick" role="tablist" aria-label="A language" id="tabs"></div>
+<div id="codes">
+<section data-name="Command line">
+<pre tabindex="0">ifcdata pack house.ifc            <span class="faint"># writes house.ifcdata</span>
+ifcdata house.ifcdata count IfcWall
+ifcdata house.ifcdata get '#10'   <span class="faint"># or a GlobalId, or a class</span>
+ifcdata house.ifcdata inverse '#10' IsDefinedBy
+ifcdata unpack house.ifcdata back.ifc</pre>
+<p>Each answer is one line of JSON. Without a question, the program reads questions from its input, one on each line. So a script or an AI can start it once and keep on asking.</p>
+</section>
+<section data-name="Python">
+<pre tabindex="0">import ifcdata
+
+ifcdata.pack("house.ifc", "house.ifcdata")
+with ifcdata.open("house.ifcdata") as file:
+    for wall in file.by_type("IfcWall"):
+        print(wall.id(), wall.Name, wall.IsTypedBy[0].RelatingType.Name)</pre>
+<p>The names are those of IfcOpenShell, so the functions of <code>ifcopenshell.util</code> that read also work on these files.</p>
+</section>
+<section data-name="C++">
+<pre tabindex="0">#include &lt;iostream&gt;
+#include "ifcdata.hpp"
+
+int main() {
+  ifcdata::pack("house.ifc", "house.ifcdata");
+  ifcdata::File file("house.ifcdata");
+  for (const auto &amp;wall : file.by_type("IfcWall"))
+    std::cout &lt;&lt; wall.id() &lt;&lt; " " &lt;&lt; wall.get("Name").text() &lt;&lt; "\n";
+}</pre>
+<p>One header for C++17, on top of the C library.</p>
+</section>
+<section data-name="C">
+<pre tabindex="0">#include &lt;stdio.h&gt;
+#include "ifcdata.h"
+
+int main(void) {
+  uint32_t out[8];
+  uint64_t session = ifcdata_new(IFCDATA_ROOM);
+  int32_t file = ifcdata_open(session, (const uint8_t *)"house.ifcdata", 13);
+  ifcdata_ask(session, file, IFCDATA_COUNT, 0, 0, 0, (const uint8_t *)"IfcWall", 7, out, 8);
+  printf("%d walls\n", (int)(out[0] &gt;&gt; 4)); <span class="faint">/* without the 4 bits of the form */</span>
+  ifcdata_free(session);
+}</pre>
+<p>The library has 8 functions, and <code>ifcdata_ask</code> has all questions.</p>
+</section>
+<section data-name="TypeScript">
+<pre tabindex="0">import * as ifcdata from '@aeco-dev/bloody-ifc';
+
+const file = await ifcdata.open(await ifcdata.write(ifc)); <span class="faint">// a Blob, bytes, an address, or your own source</span>
+for (const wall of file.page('IfcWall', 0, 100)) {
+  console.log(wall.id(), wall.Name, wall.IsTypedBy[0]?.RelatingType.Name);
+}
+file.destroy();</pre>
+<p>One module and one wasm, 206 KB together when a server compresses them, without dependencies. It works in Node, in a page and in a worker.</p>
+</section>
+<section data-name="Another language">
+<p>There are two ways:</p>
+<ul>
+  <li><b>Start the program.</b> Write a question on its input and read a line of JSON. No library is needed.</li>
+  <li><b>Call the library.</b> Write one function that reads a value, as in the figure above. Then the language has all questions. In Python that function has 30 lines: it is <code>_read</code> in <a href="https://github.com/myoualid/bloody-ifc/blob/main/packages/python/ifcdata/__init__.py"><code>packages/python/ifcdata/__init__.py</code></a>.</li>
+</ul>
+</section>
+</div>
+
+<h2 id="questions">The 17 questions</h2>
+<p>Everything that a package can ask is one of these. An entity is asked about by its row, which comes from an answer. The numbers never get another meaning.</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Number</th><th>Question</th><th>The answer</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0</td><th>About</th><td>The schema, how many entities there are, and the last id</td></tr>
+    <tr><td class="number">1</td><th>Types</th><td>The classes that have entities</td></tr>
+    <tr><td class="number">2</td><th>Class</th><td>What the schema says of a class: its name, what is above it, its attributes and inverse attributes</td></tr>
+    <tr><td class="number">3</td><th>Count</th><td>How many entities a class has</td></tr>
+    <tr><td class="number">4</td><th>By type</th><td>These entities</td></tr>
+    <tr><td class="number">5</td><th>Page</th><td>Only a part of them, from one place to another</td></tr>
+    <tr><td class="number">6</td><th>By id</th><td>The entity with this id</td></tr>
+    <tr><td class="number">7</td><th>By GlobalId</th><td>The entity with this GlobalId</td></tr>
+    <tr><td class="number">8</td><th>Ids</th><td>All ids, part by part</td></tr>
+    <tr><td class="number">9</td><th>Id</th><td>The id of an entity</td></tr>
+    <tr><td class="number">10</td><th>Attribute</th><td>One value of an entity</td></tr>
+    <tr><td class="number">11</td><th>Attributes</th><td>All values of an entity</td></tr>
+    <tr><td class="number">12</td><th>Inverse</th><td>What one inverse attribute has</td></tr>
+    <tr><td class="number">13</td><th>References</th><td>All that refers to an entity, and by which attribute</td></tr>
+    <tr><td class="number">14</td><th>Traverse</th><td>An entity with all that it refers to</td></tr>
+    <tr><td class="number">15</td><th>Text</th><td>An entity as a line of an <code>.ifc</code> or as JSON</td></tr>
+    <tr><td class="number">16</td><th>Header</th><td>What the header of the <code>.ifc</code> has</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="format">The format, byte by byte</h2>
+<p>This is all that is needed to write another reader. It is version 3. While this is an early release, the format can still change.</p>
+<p>All numbers have their lowest byte first. A <b>varint</b> has 7 bits in a byte, the lowest first, and the highest bit says that more come. A <b>step</b> is a varint too: the difference to the value before, or to 0 if there is none, with the sign in the lowest bit.</p>
+<h3>The file</h3>
+<div class="wide"><table class="small">
+  <thead><tr><th>Part</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><th>Start</th><td>8 bytes: <code>ifcdata</code> and the version, 3</td></tr>
+    <tr><th>Blocks</th><td>One after the other, each compressed with raw deflate</td></tr>
+    <tr><th>Directory</th><td>Compressed in the same way</td></tr>
+    <tr><th>End</th><td>16 bytes: the length of the directory and its CRC-32 (<code>u32</code> each), and then the first 8 bytes again</td></tr>
+  </tbody>
+</table></div>
+<h3>The directory</h3>
+<ol>
+  <li>The name of the schema: its length, then its bytes.</li>
+  <li>The count of the lines of the schema, the count of the rows, and the last id.</li>
+  <li>The count of the classes that have rows. Of each class: its line, its first row, and 1 if its ids do not ascend.</li>
+  <li>The count of the blocks. Of each block: its length in the file and its CRC-32 (<code>u32</code>).</li>
+  <li>The five tables. Of each table: the count of its segments. Of each segment: its first key, as the difference to the one before, its block, and its place in that block.</li>
+</ol>
+<p>All of these are varints, except the bytes of the name and the sums. A key has 64 bits: two numbers of 32 bits, the first one above.</p>
+<h3>The tables</h3>
+<p>A block has one segment after the other. Each segment starts with a byte that has the number of its table.</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Table</th><th>Key</th><th>What a segment has</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0</td><th>Row, 0</th><td>Rows of one class. The counts of its rows, of the cells in a row, of the numbers, of the strings, and of the words of the sequences. Then the numbers (<code>f64</code>, or a large integer), the length of each string, the strings as UTF-8, the cells, and the sequences. The cells are column by column, each as a step from the one above it.</td></tr>
+    <tr><td class="number">1</td><th>Row, reference</th><td>What refers to some rows. The count of these rows, how many references each one has, and then all references as steps. A reference is the row that refers and, in the lowest 5 bits, the position of its attribute.</td></tr>
+    <tr><td class="number">2</td><th>Id, row</th><td>Ids with their rows. The count, each id as the difference to the one before, the place of the class of each row in the directory, and then each row as a step from the row after the last one of that class.</td></tr>
+    <tr><td class="number">3</td><th>Hash, row</th><td>The same, with the hash of a GlobalId instead of an id. <code>hash_bytes</code> in <a href="https://github.com/myoualid/bloody-ifc/blob/main/src/store/table.blood"><code>src/store/table.blood</code></a> makes the hash.</td></tr>
+    <tr><td class="number">4</td><th>Row, 0</th><td>The ids of some rows. The count, and then each id as a step from the one before. A row of the header has the id 0.</td></tr>
+  </tbody>
+</table></div>
+<h3>The cells</h3>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">The last 4 bits</th><th>Form</th><th>The other 28 bits</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0, 1</td><th><code>$</code> and <code>*</code></th><td>0</td></tr>
+    <tr><td class="number">2</td><th>Entity</th><td>Its row</td></tr>
+    <tr><td class="number">3, 4, 5</td><th>String, enumeration, binary</th><td>Which string of the segment</td></tr>
+    <tr><td class="number">6, 8</td><th>Real, and an integer of more than 28 bits</th><td>Which number of the segment</td></tr>
+    <tr><td class="number">7</td><th>Integer</th><td>The value, with its sign</td></tr>
+    <tr><td class="number">9</td><th>Logical</th><td>0 false, 1 true, 2 unknown</td></tr>
+    <tr><td class="number">10</td><th>List</th><td>Where its sequence is</td></tr>
+    <tr><td class="number">11</td><th>Value with a type</th><td>Where its sequence is</td></tr>
+    <tr><td class="number">12</td><th>List of numbers</th><td>Where its sequence is</td></tr>
+  </tbody>
+</table></div>
+<h3>The sequences</h3>
+<p>A sequence has a head, and then what is in it. The head is a varint. Its lowest 3 bits say what follows, and the rest is a number:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">The last 3 bits</th><th>Sequence</th><th>The number</th><th>What follows</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0</td><th>List</th><td>How many cells it has</td><td>The cells</td></tr>
+    <tr><td class="number">4</td><th>Value with a type</th><td>The line of the type</td><td>One cell</td></tr>
+    <tr><td class="number">2</td><th>List of integers</th><td>How many there are in all</td><td>How many each inner list has, or 0 if there are none, and then the integers as steps</td></tr>
+    <tr><td class="number">3</td><th>List of reals</th><td>How many there are in all</td><td>How many each inner list has, or 0 if there are none, and then the reals (<code>f64</code>): the first ones of all inner lists, then the second ones, and so on</td></tr>
+  </tbody>
+</table></div>
+<ul style="margin-top:1rem">
+  <li>A cell is a step from the one before. The first cell is a step from the first one of the last sequence that had cells.</li>
+  <li>An integer is a step from the one before. The first one of an inner list is a step from the first one of the inner list before.</li>
+  <li>A place in the sequences counts words of 32 bits: 1 for a head, 1 for a cell or an integer, 2 for a real. A list of numbers has 1 more, for the length of its inner lists.</li>
+  <li>A list is a list of numbers if it has 12 or more, all of them reals or all of them integers of 28 bits, and if its inner lists have the same length.</li>
+</ul>
+<h3>The order of the rows</h3>
+<p>A reader does not need this. It is how the writer decides, and it explains the order of the entities that a page of a class gives.</p>
+<ol>
+  <li>The rows are class by class, in the order of the lines of the schema.</li>
+  <li>A walk goes through the graph. It begins at each entity whose class has a GlobalId, in the order of the <code>.ifc</code>. Then it begins at what nothing refers to, and then at what is left.</li>
+  <li>From an entity, it goes to each reference in the order of the text, and first to all that is below that one. It does not go to a class with a GlobalId, and not to an entity where it was before.</li>
+  <li>What the walk finds belongs to the entity where it began. In a class, the rows are in the order of the class of that entity, and then in the order of the walk.</li>
+</ol>
+<h3>What happens to an .ifc that is not correct</h3>
+<ul>
+  <li>What is not in the schema is not in the store.</li>
+  <li>An attribute that the schema derives is <code>*</code>, also if the <code>.ifc</code> has a value there.</li>
+  <li>A reference to an entity that the file does not have is empty, and a list leaves it out.</li>
+  <li>If two entities have the same id, the last one counts.</li>
+  <li>There is room for 134 million rows.</li>
+</ul>
+
+<h2 id="proof">How we know that it works</h2>
+<p>A test with some example files only proves that these files work. So the tests make their own models from the schema. For each class they make as many entities as it takes for each attribute to have each form that its type allows. The schema also says what each question about them has to give.</p>
+<figure>
+  <ol class="flow">
+    <li><b>The schema</b>IFC2X3, IFC4 and IFC4X3_ADD2, each as a table of its classes.</li>
+    <li><b>A model of all of it</b>7,918, 10,378 and 11,681 entities, and the answers that are correct.</li>
+    <li><b>Four readers</b>JavaScript, the program, C++ and Python get the same questions.</li>
+    <li><b>The same?</b>Each answer has to be the correct one, and each writer has to give the same bytes.</li>
+  </ol>
+</figure>
+<ul>
+  <li><b>Schemas and graphs by chance.</b> They are written with blocks of 1 to 65,536 bytes and a memory of 0 to 1 MB. What comes back is compared with the graph.</li>
+  <li><b>Damage.</b> One byte is changed, or the file is cut. Then the reader has to say that it is damaged.</li>
+  <li><b>Any text.</b> The parts of the grammar come in any order. Each text has to end in a store that can be read, or in an error that says why not.</li>
+  <li><b>A second witness.</b> A script compares any <code>.ifc</code> with what IfcOpenShell says. We did this with 220 models and 8.2 million answers. One thing was different: an inverse of a derived attribute.</li>
+</ul>
+
+<h2 id="build">How it is built and released</h2>
+<figure>
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 290" style="min-width:42rem;display:block" role="img" aria-label="A push to main starts two jobs: one tests and builds the program, the library and the Python package on four systems, the other builds and tests the npm package. The npm package goes to this site. When it is started by hand with publish on, the packages go to npm and to a release.">
+    <defs><marker id="next" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path marker-end="url(#next)" d="M0 0L8 4L0 8z"/></marker></defs>
+    <g class="wall"><rect x="0" y="90" width="124" height="64"/><text x="12" y="112" style="font-weight:600">A push</text><text class="faint" x="12" y="131">to main</text></g>
+    <path marker-end="url(#next)" d="M124 110C150 110 150 58 169 58"/>
+    <path marker-end="url(#next)" d="M124 135C150 135 150 194 169 194"/>
+    <g><rect x="176" y="8" width="226" height="100"/><text x="188" y="30" style="font-weight:600">Program, library, Python</text><text class="faint" x="188" y="49">Windows and Linux x86-64</text><text class="faint" x="188" y="67">Linux and macOS arm64</text><text class="faint" x="188" y="85">tests, then packs</text></g>
+    <g><rect x="176" y="152" width="226" height="82"/><text x="188" y="174" style="font-weight:600">Package for npm</text><text class="faint" x="188" y="193">the module, all its tests</text><text class="faint" x="188" y="211">an app that uses it</text></g>
+    <path marker-end="url(#next)" d="M402 58C428 58 428 110 447 110"/>
+    <path marker-end="url(#next)" d="M402 180C428 180 428 132 447 132"/>
+    <g><rect x="454" y="90" width="124" height="64"/><text x="466" y="112" style="font-weight:600">Publish</text><text class="faint" x="466" y="131">only by hand</text></g>
+    <path marker-end="url(#next)" d="M578 110C604 110 604 40 623 40"/>
+    <path marker-end="url(#next)" d="M578 132H623"/>
+    <path marker-end="url(#next)" d="M402 210C516 210 516 252 623 252"/>
+    <g><rect x="630" y="8" width="130" height="64"/><text x="642" y="30" style="font-weight:600">npm</text><text class="faint" x="642" y="49">the package</text></g>
+    <g><rect x="630" y="100" width="130" height="64"/><text x="642" y="122" style="font-weight:600">A release</text><text class="faint" x="642" y="141">the other files</text></g>
+    <g><rect x="630" y="220" width="130" height="64"/><text x="642" y="242" style="font-weight:600">This site</text><text class="faint" x="642" y="261">and the demo</text></g>
+  </svg></div>
+  <figcaption>All of this is in <a href="https://github.com/myoualid/bloody-ifc/blob/main/.github/workflows/build.yml"><code>.github/workflows/build.yml</code></a>. The jobs that have a right to write only upload what the others made.</figcaption>
+</figure>
+<p>To build it on your own computer you need <a href="https://github.com/anomalyco/blood">Blood</a> 0.0.23, Node, and clang:</p>
+<pre tabindex="0">export BLOOD=path/to/blood
+node build.mjs test native                              <span class="faint"># tests, then makes what is in out/</span>
+node --test tests/native.test.mjs                       <span class="faint"># needs clang++ and python</span>
+pip wheel packages/python --no-deps -w out              <span class="faint"># the package for Python</span>
+LLVM_BIN=path/to/emsdk/upstream/bin node build.mjs wasm <span class="faint"># the module, with the clang of emsdk 4.0.9</span>
+cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span class="faint"># the package for npm</span></pre>
+<div class="wide" style="margin-top:2rem"><table class="small">
+  <thead><tr><th>Folder</th><th>What it has</th></tr></thead>
+  <tbody>
+    <tr><th><code>schema/</code></th><td>The IFC schemas as tables, in the order of step 2. <code>schema.py</code> makes them with IfcOpenShell, and <code>pack.mjs</code> puts them into the core</td></tr>
+    <tr><th><code>src/store/</code></th><td>The core: the format, the schemas and all questions. It does not know what a disk is</td></tr>
+    <tr><th><code>src/native/</code></th><td>The disk of a computer, with the program and the library</td></tr>
+    <tr><th><code>src/wasm/</code></th><td>The WebAssembly module, where the page or Node is the disk</td></tr>
+    <tr><th><code>packages/</code></th><td>The packages for C and C++, Python, and JavaScript</td></tr>
+    <tr><th><code>tests/</code></th><td>The model that comes from the schema, and the test of all languages together</td></tr>
+    <tr><th><code>docs/</code></th><td>This page</td></tr>
+    <tr><th><code>index.html</code></th><td>The <a href="demo/">page to try it</a></td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="limits">What it does not do</h2>
+<ul>
+  <li><b>It cannot change a model.</b> Keep the <code>.ifc</code>, change that, and write the <code>.ifcdata</code> again.</li>
+  <li><b>It makes no shapes.</b> The entities of a shape are all there, but no triangles.</li>
+  <li><b>It knows three schemas:</b> IFC2X3, IFC4 and IFC4X3_ADD2. For another one there is an error.</li>
+</ul>
+<p>It uses the names of IfcOpenShell, but two answers are different on purpose:</p>
+<ul>
+  <li>A traversal with <code>breadth_first</code> gives first what an entity refers to, then what these refer to, and so on. IfcOpenShell has another order, and with a depth it can leave out some.</li>
+  <li>A binary value has its bits in the order of ISO 10303-21, where the bits that do not count come first. IfcOpenShell takes them from the end.</li>
+</ul>
+<p>The license is LGPL-3.0-or-later, the same as that of IfcOpenShell.</p>
+</main>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const thousands = number => Math.round(number).toLocaleString('en');
+
+// what is read of a real file, one question after the other. A block has its number, and this is the size of each in KB
+const SIZES = '14 14 5 5 5 9 12 14 14 9 6 11 16 14 13 16 6 15 13 8 7 5 11 14 12 5 6 11 9 15 15 14 5 5 7 4 4 3 5 8 5 4 4 4 3 4 4 22 25 20 24 22 25 12 17 13 12 12 16 16 103 66 62 122 304 147 276 17 25 66 51 23 107 108 31 14 24 29 22 26 23 23 13 108 21 27 21 22 25 20 13 19 13 10 30 19 27 30 33 25 36 24 26 25 24 15 16 21 18 25 5 22 11 11 6 14 12 22 25 38 14 39 21 13 24 32 29 13 27 8 22 22 21 21 25 21 13 17 40 23 4 23 27 30 24 12 22 22 30 27 25 20 22 20 6 24 15 16 24 13 24 12 25 22 21 20 24 23 14 38 21 13 17 25 5 13 23 34 21 21 14 26 22 21 24 108 6 13 21 22 109 12 25 13 20 13 22 22 8 12 25 25 4 13 21 22 26 25 13 22 12 22 25 22 30 26 22 5 17 24 27 27 25 31 25 26 21 24 16 13 24 20 21 4 26 12 22 26 27 27 12 11 25 23 21 12 28 41 123 304 24 29 20 51 14 25 20 5 22 21 13 22 22 8 23 25 14 25 4 22 13 11 24 23 14 22 24 24 23 16 22 24 24 15 22 24 12 25 5 24 22 4 21 29 14 22 24 23 19 41 22 35 26 38 24 40 41 24 41 13 32 14 38 17 37 35 22 36 39 23 40 38 41 40 40 20 28 30 37 16 24 22 21 37 33 25 13 19 21 11 41 14 35 34 29 18 31 10 16 19 13 8 22 6 23 25 34 22 44 17 14 14 26 38 38 41 5 15 15 15 25 22 12 20 13 18 17 13 17 26 26 26 23 11 24 32 32 24 32 31 21 35 37 33 29 27 32 41 32 32 22 25 25 22 39 15 22 17 25 22 24 30 6 25 36 25 35 24 13 21 45 13 35 28 23 30 29 25 21 5 14 11 25 21 25 25 37 24 40 14 32 33 16 21 24 5 8 28 30 13 49 15 20 25 31 29 33 22 33 24 14 21 24 4 26 45 33 11 20 15 36 21 25 12 29 25 28 32 15 30 27 28 25 37 39 22 25 28 27 25 41 31 16 22 25 6 13 24 38 40 42 34 26 14 21 28 24 24 28 13 5 39 22 13 24 30 13 108 21 27 50 13 27 25 25 32 24 8 28 13 25 27 5 23 24 21 26 28 32 27 29 14 23 25 40 25 23 20 14 21 5 22 25 13 29 30 21 25 12 37 33 14 34 23 25 36 31 13 22 23 37 22 7 5 28 28 27 25 16 36 27 26 26 33 46 14 12 12 21 13 12 4 12 40 37 38 22 24 25 34 14 31 25 29 26 26 26 27 38 42 21 29 21 25 38 23 23 40 14 25 42 34 8 13 12 31 21 6 25 34 24 41 24 13 34 28 21 28 27 11 15 5 11 42 17 24 37 33 42 22 29 12 21 38 33 29 35 24 25 34 34 40 12 32 46 17 27 28 22 12 21 29 25 38 12 6 20 31 26 39 37 24 26 23 12 29 24 22 38 24 29 28 42 29 21 30 30 26 29 33 15 33 30 26 40 28 23 5 24 26 15 21 24 15 7 22 13 13 11 13 11 15 23 25 13 19 14 11 12 23 13 25 14 4 23 14 11 25 15 19 23 14 10 15 12 17 17 13 9 11 14 24 23 13 4 12 5 10 23 11 11 2 24 25 19 11 22 25 22 8 25 22 21 4 12 5 22 9 25 12 10 22 25 5 21 22 7 25 5 22 4 9 12 14 22 25 18 21 18 22 32 17 22 17 32 17 20 32 17 17 21 32 17 22 17 32 22 17 32 17 23 17 32 22 17 17 32 22 17 24 32 17 21 17 32 17 22 17 32 21 17 32 17 22 17 32 22 17 17 32 21 17 32 17 19 17 21 32 17 17 32 19 17 21 32 17 22 17 32 17 22 32 17 21 17 32 17 21 17 32 22 17 32 21 17 17 21 32 17 20 17 32 17 20 32 17 22 17 32 22 22 21 22 22 22 22 22 21 21 21 21 21 21 21 21 15 15 3 18 2 9 21 12 10 12 12 7 9 7 1 1 4 1 1 1 1 2 22 5 1 2 7 4 1 1 22 1 7 1 8 1 10 1 1 22 6 1 1 22 1 8 11 1 2 1 1 20 10 14 1 2 9 8 8 15 3 3 13 11 9 11 6 10 9 5 17 2 12 9 6 9 17 5 10 16 16 5 4 6 1 7 7 2 5 5 5 6 4 3 7 17 12 13 13 7 13 24 3 16 18 11 19 3 6 26 27 25 24 12 1 1 1 1 3 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 7 9 3 3 2 5 4 1 1 1 1 1 1 1 2 1 4 2 10 11 10 6 4 9 9 10 3 3 1 2 1 1 1 1 1 1 1 1 2 2 1 1 1 1 1 1 1 1 5 3 1 9 15 6 1 8 20 18 15 18 18 18 18 17 15 14 14 14 21 20 21 21 20 20 21 21 21 21 1 1 1 1 1 1 1 2 2 3 1 1 1 1 1 1 1 1 6 6 5 5 5 5 5 4 5 5 6 5 5 5 5 5 6 5 5 5 5 5 5 5 5 4 4 5 5 5 5 5 5 5 5 5 5 5 5 5 4 5 5 4 5 5 4 4 4 4 4 4 4 1 2 4 4 5 5 4 4 5 4 5 5 4 4 2 2 1 2 2 2 2 2 2 2 2 1 1 1 2 2 2 2 2 1 1 2 1 1 1 4 4 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 31'.split(' ');
+const TOTAL = 25134880;
+const TABLES = [['Rows', 47, 1022], ['Ids of rows', 0, 47], ['References', 1022, 1157], ['Ids', 1157, 1251], ['GlobalIds', 1251, 1284]];
+const ASKED = [
+  { ask: 'Open the file', parts: 3, bytes: 24791, blocks: [], say: 'The start, the end and the directory. The count of each class is known now.' },
+  { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1262, 756] },
+  { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1119, 45, 740, 737, 714, 761, 351] },
+  { ask: 'What is its type?', bytes: 33642, blocks: [921, 1012] },
+  { ask: 'On which storey is it?', bytes: 31572, blocks: [915, 1010] },
+  { ask: 'What is its shape?', bytes: 67999, blocks: [972, 738, 985, 55, 713], say: '35 entities, down to the last point.' },
+  { ask: 'What are the names of 100 walls?', bytes: 0, blocks: [], say: 'They are in a block that is in memory already.' },
+  { ask: 'And of all 1,440 walls?', bytes: 9408, blocks: [733, 1004] },
+];
+const squares = [];
+const area = (name, count, tip) => {
+  const section = document.createElement('section');
+  section.innerHTML = `<h2><b>${name}</b> ${thousands(count)}</h2><div class="blocks"></div>`;
+  for (let i = 0; i < count; i++) {
+    const square = section.lastChild.appendChild(document.createElement('i'));
+    square.dataset.tip = tip(i);
+  }
+  $('map').append(section);
+  return section.lastChild.children;
+};
+for (const [name, from, to] of TABLES) [...area(name, to - from, i => `${name}, block ${thousands(from + i)}: ${SIZES[from + i]} KB`)].forEach((square, i) => { squares[from + i] = square; });
+const parts = area('Start, directory, end', 3, i => ['Start: 8 bytes', 'Directory: 25 KB', 'End: 16 bytes'][i]);
+$('map').insertAdjacentHTML('beforeend', '<p class="keys"><span>A model of 164 MB. Each square is a block of its .ifcdata.</span><span><i class="key now"></i>Read for this question</span><span><i class="key read"></i>Read before</span><span><i class="key"></i>Not read</span></p>');
+
+function show(step) {
+  for (const one of document.querySelectorAll('.blocks .read, .blocks .now, #asked button')) one.className = '';
+  let sum = 0;
+  ASKED.slice(0, step + 1).forEach(({ parts: some = 0, bytes, blocks }, i) => {
+    const name = i === step ? 'now' : 'read';
+    for (const block of blocks) squares[block].className = name;
+    for (let p = 0; p < some; p++) parts[p].className = name;
+    $('asked').children[i].firstChild.className = name;
+    sum += bytes;
+  });
+  for (const [i, li] of [...$('asked').children].entries()) li.firstChild.ariaCurrent = i === step ? 'step' : null;
+  $('sum').textContent = `${ASKED[step].say ?? ''} Until now ${thousands(sum / 1000)} KB of ${thousands(TOTAL / 1000)} KB were read: ${(100 * sum / TOTAL).toFixed(1)} %.`;
+}
+let playing;
+ASKED.forEach(({ ask, bytes }, i) => {
+  const button = $('asked').appendChild(document.createElement('li')).appendChild(document.createElement('button'));
+  button.innerHTML = `${ask} <span>${thousands(bytes / 1000)} KB</span>`;
+  button.onclick = () => {
+    clearInterval(playing);
+    $('sum').ariaLive = 'polite'; // not while it plays
+    show(i);
+  };
+});
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) show(ASKED.length - 1);
+else {
+  let step = 0;
+  show(0);
+  playing = setInterval(() => {
+    show(++step);
+    if (step === ASKED.length - 1) clearInterval(playing);
+  }, 1100);
+}
+
+/** Buttons of which one is on. */
+const choose = (id, done) => $(id).addEventListener('click', ({ target }) => {
+  const button = target.closest('button');
+  if (!button) return;
+  for (const one of $(id).children) one.ariaPressed = one === button;
+  done(button);
+});
+
+choose('classes', button => {
+  const { from, to } = button.dataset;
+  const on = [...$('rows').children].filter(row => {
+    const line = Number(row.children[1].textContent);
+    return row.classList.toggle('on', line >= from && line <= to);
+  }).map(row => row.children[0].textContent);
+  $('rowsSaid').innerHTML = `<code>by_type("${button.textContent}")</code> is lines ${from} to ${to}, so rows ${on[0]} to ${on.at(-1)}. That is ${on.length} entities, and nothing is read to count them.`;
+});
+
+const STRINGS = ['0000000000000000000010', 'North wall', 'W-01'];
+choose('cells', button => {
+  const value = Number(button.dataset.value);
+  const name = button.firstChild.textContent;
+  $('bits').innerHTML = [...value.toString(2).padStart(32, '0')].map(bit => `<i>${bit}</i>`).join('');
+  $('cellSaid').innerHTML = value ? `<b>${name}</b> is ${value}: form 3, a string, and number ${value >> 4} in the list of strings. That is “${STRINGS[value >> 4]}”.`
+    : `<b>${name}</b> is 0: form 0, no value. That is the <code>$</code> in the text.`;
+});
+
+const EDGES = { 8: 'IfcRelContainedInSpatialStructure', 10: 'IfcRelDefinesByProperties', 11: 'IfcRelDefinesByType' };
+choose('edges', button => {
+  const row = button.dataset.edge;
+  for (const one of $('graph').querySelectorAll('[data-of]')) one.classList.toggle('on', one.dataset.of === row);
+  $('edgeSaid').innerHTML = `<code>wall.${button.textContent}</code> means: from an <code>${EDGES[row]}</code>, by its attribute 4. That is row ${row}.`;
+});
+
+// one language at a time
+const sections = [...$('codes').children];
+const tabs = sections.map((section, i) => {
+  const tab = $('tabs').appendChild(document.createElement('button'));
+  tab.textContent = section.dataset.name;
+  tab.role = 'tab';
+  tab.id = `tab${i}`;
+  section.id = `code${i}`;
+  section.role = 'tabpanel';
+  section.setAttribute('aria-labelledby', tab.id);
+  tab.setAttribute('aria-controls', section.id);
+  tab.onclick = () => open(i);
+  return tab;
+});
+function open(which) {
+  tabs.forEach((tab, i) => {
+    tab.ariaSelected = i === which;
+    tab.tabIndex = i === which ? 0 : -1;
+    sections[i].hidden = i !== which;
+  });
+}
+$('tabs').onkeydown = ({ key }) => {
+  const step = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[key];
+  if (!step) return;
+  const next = (tabs.indexOf(document.activeElement) + step) % tabs.length;
+  open(next);
+  tabs[next].focus();
+};
+open(0);
+
+const tip = event => {
+  const text = event.target.closest?.('[data-tip]')?.dataset.tip;
+  $('tip').hidden = !text;
+  if (!text) return;
+  $('tip').textContent = text;
+  const box = event.target.getBoundingClientRect();
+  $('tip').style.left = `${Math.max(8, Math.min(innerWidth - $('tip').offsetWidth - 8, event.clientX ? event.clientX + 12 : box.left))}px`;
+  $('tip').style.top = `${box.bottom + 8}px`;
+};
+addEventListener('pointerover', tip);
+addEventListener('focusin', tip);
+addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
+</script>
+</body>
+</html>

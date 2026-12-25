@@ -1,0 +1,65 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata_wasm
+
+/// What the host gives: it is the disk. It gives each file a number.
+extern service Host {
+    /// 0 if it could not.
+    fn read(file: u32, from: u64, mut into: [u8]) -> i32 = "ifcdata_host_read";
+    fn write(bytes: [u8]) = "ifcdata_host_write";
+}
+
+layer HostDisk: ifcdata.Disk needs { Host } {
+    fn read(file: u32, from: u64, mut into: [u8]) -> bool { Host.read(file, from, mut into) != 0 }
+    fn write(bytes: [u8]) -> bool {
+        Host.write(bytes)
+        true
+    }
+}
+
+pub fn root() -> u64 { ifcdata.FAMILIES }
+
+// The same functions as in ../native/library.blood. What gives less than 0 did not work, and then the answer is the reason.
+
+/// Makes a reader, that keeps this many bytes of blocks in memory.
+@export("ifcdata_new")
+pub fn export_new(room: u64) -> u64 { std.hot.box_new<ifcdata.Reader>(ifcdata.Reader.new(room)) }
+
+@export("ifcdata_open")
+pub fn export_open(reader: u64, file: u32, size: u64) -> i32 needs { Host } {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    provide { HostDisk } {
+        try {
+            r.open(file, size, .None)?
+            1i32
+        } catch { ifcdata.Refused { why } => r.refuse(why).to_i32() }
+    }
+}
+
+@export("ifcdata_close")
+pub fn export_close(reader: u64, file: u32) { std.hot.with_box_mut<ifcdata.Reader, ()>(reader, { mut r => r.close(file) }) }
+
+/// The answer goes to `out`. It can have more words than `out` has room for: `ifcdata_answer` gives it again.
+@export("ifcdata_ask")
+pub fn export_ask(reader: u64, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8], mut out: [u32]) -> i32 needs { Host } {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    let count = provide { HostDisk } { r.ask(file, question, a, b, c, text) }
+    r.fill(mut out)
+    count
+}
+
+@export("ifcdata_answer")
+pub fn export_answer(reader: u64, mut out: [u32]) {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    r.fill(mut out)
+}
+
+/// Writes the .ifcdata of an .ifc, and gives its size.
+@export("ifcdata_pack")
+pub fn export_pack(reader: u64, file: u32, size: u64) -> i64 needs { Host } {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    provide { HostDisk } { try { ifcdata.write(file, size, .None, ifcdata.BLOCK)?.to_i64() } catch { ifcdata.Refused { why } => r.refuse(why) } }
+}

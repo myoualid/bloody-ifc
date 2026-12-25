@@ -1,0 +1,228 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata_native
+
+const HELP: str = r#"ifcdata pack <file.ifc> [<file.ifcdata>]
+ifcdata unpack <file.ifcdata> [<file.ifc>]
+ifcdata <file.ifcdata> <question>
+
+Questions, and each answer is one line of JSON:
+
+  about                      the schema, the header, and how many entities of each class
+  class <class>              what is above it, and the names of its attributes and inverse attributes
+  count <class>              how many entities it has, with those of the classes below it
+  get <entity>               its attributes
+  get <class>                the attributes of all entities that it has
+  inverse <entity> [<name>]  what refers to it, or only what this inverse attribute has
+  traverse <entity> [<depth>]
+                             the entity and all that it refers to
+
+An entity is #12 or a GlobalId. Without a question, ifcdata reads questions, one on each line, until there are no more.
+Then a question without an answer gives {"error": "the reason"}.
+"#
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        try {
+            if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
+                std.sys.Stdio.write_out(HELP)?
+                return if args.is_empty() { 1 } else { 0 }
+            }
+            if (args[0] == "pack" || args[0] == "unpack") && args.len() >= 2 && args.len() <= 3 {
+                let packs = args[0] == "pack"
+                let to = if args.len() == 3 { args[2].clone() } else { other_name(args[1], if packs { ".ifcdata" } else { ".ifc" }) }
+                let size: u64 = 0
+                if packs { size = pack(std.bytes.of_str(args[1]), std.bytes.of_str(to))? }
+                else {
+                    let s = Session.new(ROOM)
+                    let file = s.open(std.bytes.of_str(args[1]))?
+                    size = s.unpack(file, std.bytes.of_str(to))?
+                }
+                std.sys.Stdio.write_out("$to, $size bytes\n")?
+                return 0
+            }
+            let s = Session.new(ROOM)
+            let file = s.open(std.bytes.of_str(args[0]))?
+            if args.len() > 1 {
+                provide { OnDisk(s.file(file), NONE) } { answer(mut s.reader, file, args[1..])? }
+                return 0
+            }
+            let bytes = std.bytes.Bytes.new()
+            loop {
+                let end = std.bytes.find_byte(bytes.view_of(), 0, bytes.len(), '\n')
+                if end == bytes.len() && std.sys.Stdio.read_in(mut bytes)? > 0 { continue }
+                if bytes.len() == 0 { return 0 }
+                let words: Vec<str> = []
+                let line = bytes.view_range(0, end)
+                let at: u64 = 0
+                while at < end {
+                    let from = at
+                    while at < end && line[at] > ' ' { at += 1 }
+                    if at > from { words.push(std.bytes.to_str(line[from..at]) catch { _ => "" }) }
+                    at += 1
+                }
+                let rest = std.slice.to_vec(bytes.view_range(std.num.min(end + 1, bytes.len()), bytes.len()))
+                bytes.clear()
+                bytes.push_bytes(rest)
+                if words.is_empty() { continue }
+                try { provide { OnDisk(s.file(file), NONE) } { answer(mut s.reader, file, words)? } } catch { ifcdata.Refused { why } => {
+                    let said: Vec<u8> = []
+                    said.push_str("{\"error\":")
+                    ifcdata.say_json(std.bytes.of_str(why), mut said)
+                    said.push_str("}\n")
+                    std.sys.Stdio.write_out(said)?
+                }
+                _ => ? }
+            }
+            0
+        } catch {
+            ifcdata.Refused { why } => {
+                std.sys.Stdio.eprintln("ifcdata: $why")
+                1
+            }
+            std.sys.IoError { .. } => 1
+        }
+    }
+}
+
+/// How many bytes of blocks stay in memory.
+priv const ROOM: u64 = 8388608
+
+/// A path with another ending than the one that it has.
+priv fn other_name(path: str, ending: str) -> str {
+    let dot = path.len()
+    for i in 0..path.len() {
+        if path.byte(i) == '.' { dot = i }
+        if path.byte(i) == '/' || path.byte(i) == '\\' { dot = path.len() }
+    }
+    "${path[0..dot]}$ending"
+}
+
+/// Writes the answer to a question.
+priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.Disk, std.sys.Stdio } fails { ifcdata.Refused, std.sys.IoError } {
+    let question = words[0]
+    let known = if question == "about" { words.len() == 1 }
+        else if question == "class" || question == "count" || question == "get" { words.len() == 2 }
+        else { (question == "inverse" || question == "traverse") && (words.len() == 2 || words.len() == 3) }
+    if !known {
+        let all = ""
+        for word in words { all.push(" $word") }
+        fail ifcdata.Refused { why: "there is no question$all. See ifcdata --help" }
+    }
+    let of = if words.len() > 1 { std.bytes.of_str(words[1]) } else { [] }
+    let last = if words.len() > 2 { std.bytes.of_str(words[2]) } else { [] }
+    let out: Vec<u8> = []
+    let said: Vec<u32> = []
+    let at: u64 = 1 // after the head of the list
+    let class = false // if the word is one, and not an entity
+    if question == "get" && of[0] != '#' { 
+        class = try {
+            r.say(file, ifcdata.ASK_COUNT, 0, 0, 0, of, mut said)?
+            true
+        } catch { ifcdata.Refused { .. } => false }
+    }
+    said.clear()
+    if question == "about" {
+        r.say(file, ifcdata.ASK_ABOUT, 0, 0, 0, [], mut said)?
+        for name in ["{\"schema\":", ",\"entities\":", ",\"last_id\":"] {
+            out.push_str(name)
+            r.value(file, said, mut at, ifcdata.JSON, mut out)?
+        }
+        said.clear()
+        at = 1
+        r.say(file, ifcdata.ASK_HEADER, 0, 0, 0, [], mut said)?
+        for name in ["description", "implementation_level", "name", "time_stamp", "author", "organization", "preprocessor_version", "originating_system", "authorization"] {
+            out.push_str(if at == 1 { ",\"header\":{\"" } else { ",\"" })
+            out.push_str("$name\":")
+            r.value(file, said, mut at, ifcdata.JSON, mut out)?
+        }
+        said.clear()
+        at = 1
+        r.say(file, ifcdata.ASK_TYPES, 0, 0, 0, [], mut said)?
+        while at < said.len() {
+            out.push_str(if at == 1 { "},\"classes\":{" } else { "," })
+            let start = out.len()
+            r.value(file, said, mut at, ifcdata.JSON, mut out)?
+            let count: Vec<u32> = []
+            r.say(file, ifcdata.ASK_COUNT, 1, 0, 0, out.view_of()[start + 1..out.len() - 1], mut count)?
+            out.push_str(":${count[0] >> 4}")
+        }
+        out.push_str("}}")
+    } else if question == "class" {
+        r.say(file, ifcdata.ASK_CLASS, 0, 0, 0, of, mut said)?
+        for name in ["{\"name\":", ",\"is\":", ",\"attributes\":", ",\"inverse\":"] {
+            out.push_str(name)
+            r.value(file, said, mut at, ifcdata.JSON, mut out)?
+        }
+        out.push_byte('}')
+    } else if question == "count" {
+        r.say(file, ifcdata.ASK_COUNT, 0, 0, 0, of, mut said)?
+        at = 0
+        r.value(file, said, mut at, ifcdata.JSON, mut out)?
+    } else if class {
+        r.say(file, ifcdata.ASK_BY_TYPE, 0, 0, 0, of, mut said)?
+        out.push_byte('[')
+        while at < said.len() {
+            if at > 1 { out.push_byte(',') }
+            r.entity(file, said[at] >> 4, ifcdata.JSON, mut out)?
+            at += 2
+            if out.len() >= ifcdata.BLOCK {
+                std.sys.Stdio.write_out(out)?
+                out.clear()
+            }
+        }
+        out.push_byte(']')
+    } else {
+        if of[0] == '#' {
+            let id: u64 = 1
+            r.say(file, ifcdata.ASK_BY_ID, ifcdata.digits(of, mut id).to_u32(), 0, 0, [], mut said)?
+        } else { r.say(file, ifcdata.ASK_BY_GUID, 0, 0, 0, of, mut said)? }
+        let row = said[0] >> 4
+        if question == "get" { r.entity(file, row, ifcdata.JSON, mut out)? }
+        else if question == "traverse" {
+            let digit: u64 = 0
+            let depth = if last.is_empty() { ifcdata.NO_ROW } else { ifcdata.digits(last, mut digit).to_u32() }
+            said.clear()
+            r.say(file, ifcdata.ASK_TRAVERSE, row, depth, 0, [], mut said)?
+            at = 0
+            r.value(file, said, mut at, ifcdata.JSON, mut out)?
+        } else {
+            let names: Vec<u32> = []
+            r.say(file, ifcdata.ASK_CLASS, said[1], 0, 0, [], mut names)?
+            for _ in 0..3 { ifcdata.over(names, mut at) }
+            let wanted: Vec<u32> = []
+            ifcdata.say_text(mut wanted, ifcdata.STRING, last)
+            let count = names[at] >> 4
+            let inverse: u32 = 0
+            at += 1
+            while inverse < count {
+                let from = at
+                ifcdata.over(names, mut at)
+                if std.slice.eq(names.view_of()[from..at], wanted) { break }
+                inverse += 1
+            }
+            said.clear()
+            if last.is_empty() { r.say(file, ifcdata.ASK_REFERENCES, row, 0, 0, [], mut said)? }
+            else if inverse < count { r.say(file, ifcdata.ASK_INVERSE, row, inverse, 0, [], mut said)? }
+            else { fail ifcdata.Refused { why: "${words[1]} has no inverse attribute '${words[2]}'" } }
+            out.push_byte('[')
+            at = 1
+            while at < said.len() {
+                if at > 1 { out.push_byte(',') }
+                let line = said[at + 1]
+                r.value(file, said, mut at, ifcdata.JSON, mut out)?
+                if last.is_empty() {
+                    let s = r.files[file.to_u64()].schema - 1
+                    out.truncate(out.len() - 1)
+                    out.push_str(",\"attribute\":\"")
+                    out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, said[at] >> 4)))
+                    out.push_str("\"}")
+                    at += 1
+                }
+            }
+            out.push_byte(']')
+        }
+    }
+    out.push_byte('\n')
+    std.sys.Stdio.write_out(out)?
+}

@@ -1,0 +1,8 @@
+/// This file was generated with the assistance of an AI coding tool.
+/// The store on the disk of a computer: a library for C, and with it for any language, and a program.
+Package {
+    name: "ifcdata_native"
+    src: "."
+    deps: [Dep { name: "ifcdata", source: .Path { path: "../store" } }]
+    ffi: Ffi { symbols: ["ifcdata_*"] }
+}

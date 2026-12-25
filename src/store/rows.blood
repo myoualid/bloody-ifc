@@ -1,0 +1,317 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// A segment is a part of a table that explains itself: nothing in it refers to a place in another segment. There
+// are four kinds, and each is written with its `pack` and comes back as words with its `unpack`.
+
+/// Rows of one class. The strings, the numbers and the lists that they share are in the segment once.
+pub struct Rows {
+    first: u32
+    count: u32
+    /// Row by row: the attributes.
+    cells: Vec<u32>
+    numbers: Vec<u64>
+    number_index: Index
+    strings: Vec<u8>
+    string_ends: Vec<u32>
+    string_index: Index
+    /// The sequences, one after the other: a head, then its cells or numbers.
+    words: Vec<u32>
+    sequences: Vec<u32>
+    sequence_index: Index
+}
+
+pub fn Rows.new(first: u32) -> Rows {
+    Rows {
+        first, count: 0, cells: [], numbers: [], number_index: Index.new(), strings: [], string_ends: [], string_index: Index.new(),
+        words: [], sequences: [], sequence_index: Index.new(),
+    }
+}
+
+/// Goes on after the last row, empty again.
+pub fn Rows.clear(mut r: Rows) {
+    r.first += r.count
+    r.count = 0
+    r.cells.clear()
+    r.numbers.clear()
+    r.number_index.clear()
+    r.strings.clear()
+    r.string_ends.clear()
+    r.string_index.clear()
+    r.words.clear()
+    r.sequences.clear()
+    r.sequence_index.clear()
+}
+
+/// The bytes that it takes in memory when it is read.
+pub fn Rows.size(r: Rows) -> u64 {
+    4 * (r.cells.len() + r.string_ends.len() + r.words.len()) + 8 * r.numbers.len() + r.strings.len()
+}
+
+/// The number of a string.
+pub fn Rows.string(mut r: Rows, text: [u8]) -> u64 {
+    let hash = hash_bytes(text)
+    let slot = r.string_index.slot(hash, { i => {
+        let from: u64 = if i == 0 { 0 } else { r.string_ends[i - 1].to_u64() }
+        std.bytes.eq(r.strings.view_range(from, r.string_ends[i].to_u64()), text)
+    } })
+    if r.string_index.slots[slot] > 0 { return r.string_index.slots[slot].to_u64() - 1 }
+    r.strings.push_bytes(text)
+    r.string_ends.push(r.strings.len().to_u32())
+    r.string_index.add(slot, hash)
+}
+
+/// The number of a number.
+pub fn Rows.number(mut r: Rows, bits: u64) -> u64 {
+    let hash = mix(0, bits).to_u32()
+    let slot = r.number_index.slot(hash, { i => r.numbers[i] == bits })
+    if r.number_index.slots[slot] > 0 { return r.number_index.slots[slot].to_u64() - 1 }
+    r.numbers.push(bits)
+    r.number_index.add(slot, hash)
+}
+
+/// Where the sequence with these cells is.
+pub fn Rows.sequence(mut r: Rows, head: u32, cells: [u32]) -> u64 {
+    let hash = mix(hash_words(cells).to_u64(), head.to_u64()).to_u32()
+    let slot = r.sequence_index.slot(hash, { i => {
+        let at = r.sequences[i].to_u64()
+        r.words[at] == head && std.slice.eq(r.words.view_of()[at + 1..at + 1 + cells.len()], cells)
+    } })
+    if r.sequence_index.slots[slot] > 0 { return r.sequences[r.sequence_index.slots[slot].to_u64() - 1].to_u64() }
+    let start = r.words.len()
+    let _ = r.sequence_index.add(slot, hash)
+    r.sequences.push(start.to_u32())
+    r.words.push(head)
+    for i in 0..cells.len() { r.words.push(cells[i]) }
+    start
+}
+
+/// Column by column, each cell as the step from the one above it: what is alike is together, and small.
+pub fn Rows.pack(r: Rows, mut out: Vec<u8>) {
+    let count = r.count.to_u64()
+    let width = r.cells.len() / count
+    for part in [count, width, r.numbers.len(), r.string_ends.len(), r.words.len()] { put(mut out, part) }
+    for i in 0..r.numbers.len() { out.push_u64_le(r.numbers[i]) }
+    let before: u32 = 0
+    for i in 0..r.string_ends.len() {
+        put(mut out, (r.string_ends[i] - before).to_u64())
+        before = r.string_ends[i]
+    }
+    out.push_bytes(r.strings)
+    for a in 0..width {
+        before = 0
+        for i in 0..count {
+            put_step(mut out, r.cells[i * width + a], before)
+            before = r.cells[i * width + a]
+        }
+    }
+    // each cell of a sequence from the one before, and the first from the first of the sequence before. The lists in an array
+    // are like sequences, and its reals go column by column
+    let start: u32 = 0
+    let at: u64 = 0
+    while at < r.words.len() {
+        let head = r.words[at]
+        put(mut out, head.rotate_left(3).to_u64()) // so what is not a length has the lowest bits
+        let length = length_of(head)
+        if head & (TYPED_HEAD | ARRAY_HEAD) == ARRAY_HEAD {
+            let each = std.num.max(r.words[at + 1].to_u64(), 1)
+            put(mut out, r.words[at + 1].to_u64())
+            let numbers = head.to_u64() & MOST
+            for i in 0..numbers {
+                if head & REALS != 0 {
+                    let from = at + 2 + 2 * place_of(i, numbers, each)
+                    out.push_u32_le(r.words[from])
+                    out.push_u32_le(r.words[from + 1])
+                } else { put_step(mut out, r.words[at + 2 + i], if i == 0 { 0 } else { r.words[at + 2 + i - (if i % each == 0 { each } else { 1u64 })] }) }
+            }
+        } else {
+            before = start
+            for i in 1..(length + 1) {
+                put_step(mut out, r.words[at + i], before)
+                before = r.words[at + i]
+            }
+            if length > 0 { start = r.words[at + 1] }
+        }
+        at += length + 1
+    }
+}
+
+/// Which number of an array comes at this place if it goes column by column.
+@inline
+priv fn place_of(i: u64, numbers: u64, each: u64) -> u64 { i % (numbers / each) * each + i / (numbers / each) }
+
+// Where the parts of a segment of rows are in its words. The cells come after these.
+pub const COUNT: u64 = 0
+pub const WIDTH: u64 = 1
+pub const NUMBERS: u64 = 2
+pub const STRINGS: u64 = 3
+pub const SEQUENCES: u64 = 4
+pub const CELLS: u64 = 5
+
+pub fn unpack_rows(d: [u8], mut at: u64, mut words: Vec<u32>, mut bytes: Vec<u8>) {
+    let start = words.len()
+    let count = take(d, mut at)
+    let width = take(d, mut at)
+    let numbers = take(d, mut at)
+    let strings = take(d, mut at)
+    let sequences = take(d, mut at)
+    let number_at = start + CELLS + count * width
+    let string_at = number_at + 2 * numbers
+    let sequence_at = string_at + strings + 1
+    for part in [count, width, number_at, string_at, sequence_at] { words.push(part.to_u32()) }
+    grow(mut words, sequence_at + sequences)
+    for i in 0..2 * numbers {
+        words[number_at + i] = word_at(d, at)
+        at += 4
+    }
+    let end = bytes.len()
+    words[string_at] = end.to_u32()
+    for i in 0..strings {
+        end += take(d, mut at)
+        words[string_at + i + 1] = end.to_u32()
+    }
+    let size = end - bytes.len()
+    bytes.push_bytes(d[at..at + size])
+    at += size
+    for a in 0..width {
+        let before: u32 = 0
+        for i in 0..count {
+            before = take_step(d, mut at, before)
+            words[start + CELLS + i * width + a] = before
+        }
+    }
+    let first: u32 = 0
+    let k = sequence_at
+    while k < sequence_at + sequences {
+        let head = take(d, mut at).to_u32().rotate_right(3)
+        words[k] = head
+        let length = length_of(head)
+        if head & (TYPED_HEAD | ARRAY_HEAD) == ARRAY_HEAD {
+            words[k + 1] = take(d, mut at).to_u32()
+            let each = std.num.max(words[k + 1].to_u64(), 1)
+            let numbers = head.to_u64() & MOST
+            for i in 0..numbers {
+                if head & REALS != 0 {
+                    let to = k + 2 + 2 * place_of(i, numbers, each)
+                    words[to] = word_at(d, at)
+                    words[to + 1] = word_at(d, at + 4)
+                    at += 8
+                } else { words[k + 2 + i] = take_step(d, mut at, if i == 0 { 0 } else { words[k + 2 + i - (if i % each == 0 { each } else { 1u64 })] }) }
+            }
+        } else {
+            let before = first
+            for i in 1..(length + 1) {
+                before = take_step(d, mut at, before)
+                if i == 1 { first = before }
+                words[k + i] = before
+            }
+        }
+        k += length + 1
+    }
+}
+
+priv fn grow(mut words: Vec<u32>, size: u64) { while words.len() < size { words.push(0) } }
+
+pub fn word_at(d: [u8], at: u64) -> u32 {
+    d[at].to_u32() | (d[at + 1].to_u32() << 8) | (d[at + 2].to_u32() << 16) | (d[at + 3].to_u32() << 24)
+}
+
+/// What refers to each of some rows. `ends` has where the references to each end.
+pub fn pack_references(ends: [u32], references: [u32], mut out: Vec<u8>) {
+    put(mut out, ends.len())
+    let before: u32 = 0
+    for i in 0..ends.len() {
+        put(mut out, (ends[i] - before).to_u64())
+        before = ends[i]
+    }
+    before = 0
+    for i in 0..references.len() {
+        put_step(mut out, references[i], before)
+        before = references[i]
+    }
+}
+
+/// The count, then where the references to each row start and the last ones end, then the references.
+pub fn unpack_references(d: [u8], mut at: u64, mut words: Vec<u32>) {
+    let count = take(d, mut at)
+    let end = words.len() + count + 2
+    words.push(count.to_u32())
+    words.push(end.to_u32())
+    for _ in 0..count {
+        end += take(d, mut at)
+        words.push(end.to_u32())
+    }
+    let before: u32 = 0
+    while words.len() < end {
+        before = take_step(d, mut at, before)
+        words.push(before)
+    }
+}
+
+/// The ids of some rows.
+pub fn pack_ids(ids: [u32], mut out: Vec<u8>) {
+    put(mut out, ids.len())
+    let before: u32 = 0
+    for i in 0..ids.len() {
+        put_step(mut out, ids[i], before)
+        before = ids[i]
+    }
+}
+
+/// The ids, one after the other.
+pub fn unpack_ids(d: [u8], mut at: u64, mut words: Vec<u32>) {
+    let before: u32 = 0
+    for _ in 0..take(d, mut at) {
+        before = take_step(d, mut at, before)
+        words.push(before)
+    }
+}
+
+/// Keys in their order, each with a row. `runs` has the first row of each class. The next key of a class mostly has
+/// its next row, so a row is its class and the step from the row after the last one.
+pub fn pack_keys(keys: [u32], rows: [u32], runs: [u32], mut out: Vec<u8>) {
+    put(mut out, keys.len())
+    let next = std.slice.to_vec(runs)
+    let before: u32 = 0
+    for i in 0..keys.len() {
+        put(mut out, (keys[i] - before).to_u64())
+        before = keys[i]
+    }
+    for i in 0..keys.len() { put(mut out, run_of(runs, rows[i])) }
+    for i in 0..keys.len() {
+        let run = run_of(runs, rows[i])
+        put_step(mut out, rows[i], next[run])
+        next[run] = rows[i] + 1
+    }
+}
+
+/// The count, then the keys, then the rows.
+pub fn unpack_keys(d: [u8], mut at: u64, runs: [u32], mut words: Vec<u32>) {
+    let start = words.len() + 1
+    let count = take(d, mut at)
+    words.push(count.to_u32())
+    let before: u32 = 0
+    for _ in 0..count {
+        before += take(d, mut at).to_u32()
+        words.push(before)
+    }
+    for _ in 0..count { words.push(take(d, mut at).to_u32()) }
+    let next = std.slice.to_vec(runs)
+    for i in 0..count {
+        let run = words[start + count + i].to_u64()
+        let row = take_step(d, mut at, next[run])
+        next[run] = row + 1
+        words[start + count + i] = row
+    }
+}
+
+/// Which of some ascending numbers is the last one that is not over `value`. The first one is not.
+pub fn run_of(starts: [u32], value: u32) -> u64 {
+    let low: u64 = 0
+    let high = starts.len()
+    while high - low > 1 {
+        let middle = (low + high) / 2
+        if starts[middle] <= value { low = middle } else { high = middle }
+    }
+    low
+}

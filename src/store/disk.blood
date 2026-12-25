@@ -1,0 +1,14 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+/// What is outside: files by number that can be read at any place, and one file that grows at its end.
+pub service Disk {
+    /// Fills `into` with the bytes from `from` on. The file has them. False if they cannot be read.
+    fn read(file: u32, from: u64, mut into: [u8]) -> bool;
+    /// False if they cannot be written.
+    fn write(bytes: [u8]) -> bool;
+}
+
+fn save(bytes: [u8]) needs { Disk } fails { Refused } {
+    if !Disk.write(bytes) { fail Refused { why: "The file cannot be written" } }
+}

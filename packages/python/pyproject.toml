@@ -1,0 +1,24 @@
+# This file was generated with the assistance of an AI coding tool.
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bloody-ifc"
+version = "0.0.1"
+description = "An IFC file as a store on a disk, that gives what is asked for without a read of the rest"
+readme = "README.md"
+license = "LGPL-3.0-or-later"
+license-files = ["COPYING", "COPYING.LESSER", "THIRD-PARTY-NOTICES.md"]
+requires-python = ">=3.9"
+keywords = ["ifc", "bim", "ifcopenshell", "blood", "storage"]
+
+[project.urls]
+Repository = "https://github.com/myoualid/bloody-ifc"
+
+[tool.setuptools]
+packages = ["ifcdata"]
+
+[tool.setuptools.package-data]
+ifcdata = ["*.dll", "*.so", "*.dylib"]

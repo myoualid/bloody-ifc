@@ -1,0 +1,262 @@
+# This file was generated with the assistance of an AI coding tool.
+
+name: Build
+
+# Tests src/, compiles it for each system and for the web, and tests and packs the packages with that.
+#
+# A pull request only builds and packs. A push to main also puts docs/ and the page to try it on GitHub Pages, if the
+# repository is public. For that, Settings > Pages > Source has to be "GitHub Actions".
+#
+# To publish the version in packages/js/package.json, run it by hand on main with "publish" on: the package for npm goes there,
+# and the programs, the libraries and the wheels to a release on GitHub.
+#
+# All jobs that upload take only what is packed, so a job that has a token to write runs no build.
+#
+# Authentication: repository secret EXPERIMENTALIFC, the npm token of the @aeco-dev scope.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish to npm and make a release (branch main only)'
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  BLOOD_URL: https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-x86_64
+            runner: windows-2025
+            blood: 5db3eb5c56217271f373b0000e5e6f8943a2eb22bf043af9d9da8aa95a2869dc
+          - system: linux-x86_64
+            runner: ubuntu-24.04
+            blood: 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+          - system: linux-arm64
+            runner: ubuntu-24.04-arm
+            blood: d91624e00ac7560d213b17b6e0e44bd147710971a15a4fbd6985bf6efb506d7e
+          - system: macos-arm64
+            runner: macos-15
+            blood: f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Blood
+        env:
+          SYSTEM: ${{ matrix.system }}
+          SHA256: ${{ matrix.blood }}
+        run: |
+          cd "$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then ending=zip; else ending=tar.gz; fi
+          curl -fsSL -o "blood.$ending" "$BLOOD_URL-$SYSTEM.$ending"
+          node -e "if (require('crypto').createHash('sha256').update(require('fs').readFileSync(process.argv[1])).digest('hex') !== process.env.SHA256) throw 'blood is not the file that we know'" "blood.$ending"
+          mkdir blood
+          if [ "$RUNNER_OS" = Windows ]; then unzip -q blood.zip -d blood; else tar -xzf blood.tar.gz -C blood; fi
+          blood=$(find "$PWD/blood" -type f \( -name blood -o -name blood.exe \) | head -1)
+          "$blood" --version
+          if [ "$RUNNER_OS" = Windows ]; then blood=$(cygpath -m "$blood"); fi
+          echo "BLOOD=$blood" >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" = Windows ]; then echo PYTHON=python; else echo PYTHON=python3; fi >> "$GITHUB_ENV"
+
+      - name: Test and build the program and the library
+        run: node build.mjs test native
+
+      - name: Test the program, C++ and Python
+        run: node --test tests/native.test.mjs
+
+      - name: Pack
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          mkdir -p "ifcdata-$SYSTEM" packed
+          cp out/*ifcdata* packages/c/ifcdata.h* packages/c/README.md COPYING COPYING.LESSER THIRD-PARTY-NOTICES.md "ifcdata-$SYSTEM/"
+          tar -czf "packed/ifcdata-$SYSTEM.tar.gz" "ifcdata-$SYSTEM"
+          "$PYTHON" -m pip wheel packages/python --no-deps -w packed
+
+      - name: Use the wheel as an app does
+        run: |
+          "$PYTHON" -m pip install --no-index --target app packed/*.whl
+          printf '%s\n' 'ISO-10303-21;' 'HEADER;' "FILE_SCHEMA(('IFC4'));" 'ENDSEC;' 'DATA;' "#1=IFCWALL('0000000000000000000001',\$,'It works',\$,\$,\$,\$,\$,\$);" 'ENDSEC;' 'END-ISO-10303-21;' > app/wall.ifc
+          cd app
+          "$PYTHON" -c "import ifcdata; ifcdata.pack('wall.ifc', 'wall.ifcdata'); print(ifcdata.open('wall.ifcdata').by_type('IfcWall')[0].Name)" | grep 'It works'
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ifcdata-${{ matrix.system }}
+          path: packed/*
+          if-no-files-found: error
+          retention-days: 14
+
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      BLOOD_SHA256: 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
+      EMSDK_VERSION: 4.0.9
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Blood
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o blood.tar.gz "$BLOOD_URL-linux-x86_64.tar.gz"
+          echo "${BLOOD_SHA256}  blood.tar.gz" | sha256sum --check
+          mkdir blood
+          tar -xzf blood.tar.gz -C blood
+          blood/blood --version
+
+      - name: Install emsdk
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+
+      - name: Build the module
+        run: |
+          BLOOD="$RUNNER_TEMP/blood/blood" LLVM_BIN="$RUNNER_TEMP/emsdk/upstream/bin" node ../../build.mjs wasm
+          git diff --quiet -- src/ifcdata.wasm || echo "::notice::ifcdata.wasm is not the one in packages/js/src. The package has the one that was built here."
+
+      - name: Build and test the package
+        run: |
+          npm ci
+          npm test
+
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
+
+      - name: Use the package as an app does
+        run: |
+          mkdir "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          npm init --yes > /dev/null
+          npm install "$RUNNER_TEMP"/package/*.tgz
+          cp "$GITHUB_WORKSPACE/packages/js/tests/package.mjs" .
+          node package.mjs
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+  pages:
+    needs: npm
+    if: github.ref == 'refs/heads/main' && !inputs.publish && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/package
+
+      - name: Put the site together
+        run: |
+          mkdir -p site/demo/packages/js
+          cp docs/* site/
+          cp index.html site/demo/
+          tar -xzf "$RUNNER_TEMP"/package/*.tgz -C site/demo/packages/js --strip-components=1 package/dist
+
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v5.0.1
+        id: deploy
+
+  publish:
+    needs: [native, npm]
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: npm
+          path: ${{ runner.temp }}/package
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.EXPERIMENTALIFC }}
+        run: npm publish --access public "$RUNNER_TEMP"/package/*.tgz
+
+  release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tar -xzOf files/aeco-dev-bloody-ifc-*.tgz package/package.json | jq -r .version)
+          gh release create "v$version" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$version" --generate-notes

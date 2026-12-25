@@ -1,0 +1,119 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// The five families of segments. The key of a family is two numbers of 32 bits, and its segments follow each other
+// in the order of their keys.
+
+/// Row -> what it has. The key is the row and 0.
+pub const ROWS: u64 = 0
+/// Row -> what refers to it. The key is the row and the reference.
+pub const REFERENCES: u64 = 1
+/// Id -> row. The key is the id and the row.
+pub const IDS: u64 = 2
+/// Hash of a GlobalId -> row. The key is the hash and the row.
+pub const KEYS: u64 = 3
+/// Row -> id. The key is the row and 0.
+pub const ROW_IDS: u64 = 4
+pub const FAMILIES: u64 = 5
+
+pub const MAGIC: str = "ifcdata\u{3}"
+/// At the end of a file: how long the directory is, its sum, and the magic again.
+pub const FOOTER: u64 = 16
+
+@inline
+pub fn key(high: u32, low: u32) -> u64 { (high.to_u64() << 32) | low.to_u64() }
+
+pub struct Family {
+    /// The first key of each segment.
+    firsts: Vec<u64>
+    /// The block that it is in, and which one it is there.
+    blocks: Vec<u32>
+    places: Vec<u32>
+}
+
+/// Where everything is. It is all that stays in memory of an open file.
+pub struct Directory {
+    /// The name of the schema and how many lines it has.
+    schema: Vec<u8>
+    schema_lines: u32
+    /// The classes that have rows, the first row of each, and 1 if the ids of its rows do not ascend.
+    lines: Vec<u32>
+    runs: Vec<u32>
+    mixed: Vec<u32>
+    rows: u32
+    last_id: u32
+    families: Vec<Family>
+    /// Where each block starts in the file and the last one ends.
+    starts: Vec<u64>
+    sums: Vec<u32>
+}
+
+pub fn Directory.new() -> Directory {
+    let families: Vec<Family> = []
+    for _ in 0..FAMILIES { families.push(Family { firsts: [], blocks: [], places: [] }) }
+    Directory {
+        schema: [], schema_lines: 0, lines: [], runs: [], mixed: [], rows: 0, last_id: 0, families: move families, starts: [MAGIC.len()], sums: [],
+    }
+}
+
+pub fn Directory.pack(d: Directory, mut out: Vec<u8>) {
+    put(mut out, d.schema.len())
+    out.push_bytes(d.schema)
+    put(mut out, d.schema_lines.to_u64())
+    put(mut out, d.rows.to_u64())
+    put(mut out, d.last_id.to_u64())
+    put(mut out, d.lines.len())
+    for i in 0..d.lines.len() {
+        put(mut out, d.lines[i].to_u64())
+        put(mut out, d.runs[i].to_u64())
+        put(mut out, d.mixed[i].to_u64())
+    }
+    put(mut out, d.sums.len())
+    for i in 0..d.sums.len() {
+        put(mut out, d.starts[i + 1] - d.starts[i])
+        out.push_u32_le(d.sums[i])
+    }
+    for f in 0..FAMILIES {
+        put(mut out, d.families[f].firsts.len())
+        let first: u64 = 0
+        for i in 0..d.families[f].firsts.len() {
+            put(mut out, d.families[f].firsts[i] - first)
+            put(mut out, d.families[f].blocks[i].to_u64())
+            put(mut out, d.families[f].places[i].to_u64())
+            first = d.families[f].firsts[i]
+        }
+    }
+}
+
+pub fn Directory.unpack(b: [u8]) -> Directory {
+    let d = Directory.new()
+    let at: u64 = 0
+    let length = take(b, mut at)
+    d.schema.push_bytes(b[at..at + length])
+    at += length
+    d.schema_lines = take(b, mut at).to_u32()
+    d.rows = take(b, mut at).to_u32()
+    d.last_id = take(b, mut at).to_u32()
+    for _ in 0..take(b, mut at) {
+        d.lines.push(take(b, mut at).to_u32())
+        d.runs.push(take(b, mut at).to_u32())
+        d.mixed.push(take(b, mut at).to_u32())
+    }
+    let start = d.starts[0]
+    for _ in 0..take(b, mut at) {
+        start += take(b, mut at)
+        d.starts.push(start)
+        d.sums.push(word_at(b, at))
+        at += 4
+    }
+    for f in 0..FAMILIES {
+        let first: u64 = 0
+        for _ in 0..take(b, mut at) {
+            first += take(b, mut at)
+            d.families[f].firsts.push(first)
+            d.families[f].blocks.push(take(b, mut at).to_u32())
+            d.families[f].places.push(take(b, mut at).to_u32())
+        }
+    }
+    d
+}
