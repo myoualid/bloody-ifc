@@ -987,6 +987,10 @@
 			-5059
 		]
 	],
+	"free": [
+		-125000,
+		-100000
+	],
 	"groups": [
 		{
 			"id": "48bbf4e2-526b-5348-a80c-d308dcacd685",
@@ -1006,6 +1010,10 @@
 				"path": "S000.ifcview"
 			},
 			"group_id": "48bbf4e2-526b-5348-a80c-d308dcacd685",
+			"place": [
+				0,
+				0
+			],
 			"ifcdata": {
 				"path": "S000.ifcdata",
 				"size": 691964
@@ -1019,6 +1027,10 @@
 				"path": "S001.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				171986.5,
+				33518.5
+			],
 			"ifcdata": {
 				"path": "S001.ifcdata",
 				"size": 362840
@@ -1032,6 +1044,10 @@
 				"path": "S002.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				67808,
+				-52010
+			],
 			"ifcdata": {
 				"path": "S002.ifcdata",
 				"size": 503126
@@ -1045,6 +1061,10 @@
 				"path": "S003.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-135585.5,
+				68647
+			],
 			"ifcdata": {
 				"path": "S003.ifcdata",
 				"size": 478347
@@ -1058,6 +1078,10 @@
 				"path": "S004.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-63132.5,
+				-62726.5
+			],
 			"ifcdata": {
 				"path": "S004.ifcdata",
 				"size": 398789
@@ -1071,6 +1095,10 @@
 				"path": "S005.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				19771.5,
+				143859
+			],
 			"ifcdata": {
 				"path": "S005.ifcdata",
 				"size": 493459
@@ -1084,6 +1112,10 @@
 				"path": "S006.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-136002,
+				-15807.5
+			],
 			"ifcdata": {
 				"path": "S006.ifcdata",
 				"size": 373985
@@ -1097,6 +1129,10 @@
 				"path": "S007.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-62573,
+				157568
+			],
 			"ifcdata": {
 				"path": "S007.ifcdata",
 				"size": 353228
@@ -1110,6 +1146,10 @@
 				"path": "S008.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-156357.5,
+				-102407
+			],
 			"ifcdata": {
 				"path": "S008.ifcdata",
 				"size": 385282
@@ -1123,6 +1163,10 @@
 				"path": "S009.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				135038,
+				141729.5
+			],
 			"ifcdata": {
 				"path": "S009.ifcdata",
 				"size": 353986
@@ -1136,6 +1180,10 @@
 				"path": "S010.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				243762,
+				100089.5
+			],
 			"ifcdata": {
 				"path": "S010.ifcdata",
 				"size": 512542
@@ -1149,6 +1197,10 @@
 				"path": "S011.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				65325,
+				69616.5
+			],
 			"ifcdata": {
 				"path": "S011.ifcdata",
 				"size": 525703
@@ -1162,6 +1214,10 @@
 				"path": "S012.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				156707.5,
+				-33536.5
+			],
 			"ifcdata": {
 				"path": "S012.ifcdata",
 				"size": 482529
@@ -1175,6 +1231,10 @@
 				"path": "S013.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				7414,
+				53795.5
+			],
 			"ifcdata": {
 				"path": "S013.ifcdata",
 				"size": 474313
@@ -1188,6 +1248,10 @@
 				"path": "S014.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				178840.5,
+				93999.5
+			],
 			"ifcdata": {
 				"path": "S014.ifcdata",
 				"size": 513140
@@ -1201,6 +1265,10 @@
 				"path": "S015.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-56554,
+				108740
+			],
 			"ifcdata": {
 				"path": "S015.ifcdata",
 				"size": 517519
@@ -1214,6 +1282,10 @@
 				"path": "S016.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-60354,
+				34476.5
+			],
 			"ifcdata": {
 				"path": "S016.ifcdata",
 				"size": 356552
@@ -1227,6 +1299,10 @@
 				"path": "S017.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				121722.5,
+				33251.5
+			],
 			"ifcdata": {
 				"path": "S017.ifcdata",
 				"size": 495805
@@ -1240,6 +1316,10 @@
 				"path": "S018.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-123722.5,
+				158721.5
+			],
 			"ifcdata": {
 				"path": "S018.ifcdata",
 				"size": 361713
@@ -1253,6 +1333,10 @@
 				"path": "S019.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-186032,
+				110847.5
+			],
 			"ifcdata": {
 				"path": "S019.ifcdata",
 				"size": 362334
@@ -1266,6 +1350,10 @@
 				"path": "S020.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-27285.5,
+				208783.5
+			],
 			"ifcdata": {
 				"path": "S020.ifcdata",
 				"size": 366453
@@ -1279,6 +1367,10 @@
 				"path": "S021.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				223812.5,
+				46258
+			],
 			"ifcdata": {
 				"path": "S021.ifcdata",
 				"size": 448192
@@ -1292,6 +1384,10 @@
 				"path": "S022.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				96769,
+				173255
+			],
 			"ifcdata": {
 				"path": "S022.ifcdata",
 				"size": 394680
@@ -1305,6 +1401,10 @@
 				"path": "S023.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				35082,
+				203522
+			],
 			"ifcdata": {
 				"path": "S023.ifcdata",
 				"size": 537459
@@ -1318,6 +1418,10 @@
 				"path": "S024.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-88722.5,
+				-101239
+			],
 			"ifcdata": {
 				"path": "S024.ifcdata",
 				"size": 428890
@@ -1331,6 +1435,10 @@
 				"path": "S025.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-108873,
+				120890
+			],
 			"ifcdata": {
 				"path": "S025.ifcdata",
 				"size": 519967
@@ -1344,6 +1452,10 @@
 				"path": "S026.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-129873,
+				-158042
+			],
 			"ifcdata": {
 				"path": "S026.ifcdata",
 				"size": 465393
@@ -1357,6 +1469,10 @@
 				"path": "S027.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-105825.5,
+				21595.5
+			],
 			"ifcdata": {
 				"path": "S027.ifcdata",
 				"size": 483888
@@ -1370,6 +1486,10 @@
 				"path": "S028.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-9415,
+				108840.5
+			],
 			"ifcdata": {
 				"path": "S028.ifcdata",
 				"size": 540848
@@ -1383,6 +1503,10 @@
 				"path": "S029.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				125507.5,
+				82706
+			],
 			"ifcdata": {
 				"path": "S029.ifcdata",
 				"size": 406319
@@ -1396,6 +1520,10 @@
 				"path": "S030.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-2373,
+				-61281.5
+			],
 			"ifcdata": {
 				"path": "S030.ifcdata",
 				"size": 489792
@@ -1409,6 +1537,10 @@
 				"path": "S031.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				183460.5,
+				-12383
+			],
 			"ifcdata": {
 				"path": "S031.ifcdata",
 				"size": 352393
@@ -1422,6 +1554,10 @@
 				"path": "S032.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-72288.5,
+				193948.5
+			],
 			"ifcdata": {
 				"path": "S032.ifcdata",
 				"size": 491503
@@ -1435,6 +1571,10 @@
 				"path": "S033.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-27373,
+				-88965.5
+			],
 			"ifcdata": {
 				"path": "S033.ifcdata",
 				"size": 337092
@@ -1448,6 +1588,10 @@
 				"path": "S034.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-127396.5,
+				-65747
+			],
 			"ifcdata": {
 				"path": "S034.ifcdata",
 				"size": 372139
@@ -1461,6 +1605,10 @@
 				"path": "S035.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				92741,
+				-81061
+			],
 			"ifcdata": {
 				"path": "S035.ifcdata",
 				"size": 347081
@@ -1474,6 +1622,10 @@
 				"path": "S036.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-17708,
+				152557.5
+			],
 			"ifcdata": {
 				"path": "S036.ifcdata",
 				"size": 365605
@@ -1487,6 +1639,10 @@
 				"path": "S037.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-163653.5,
+				40560.5
+			],
 			"ifcdata": {
 				"path": "S037.ifcdata",
 				"size": 528668
@@ -1500,6 +1656,10 @@
 				"path": "S038.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				245902,
+				9048.5
+			],
 			"ifcdata": {
 				"path": "S038.ifcdata",
 				"size": 336517
@@ -1513,6 +1673,10 @@
 				"path": "S039.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-75012,
+				-5958
+			],
 			"ifcdata": {
 				"path": "S039.ifcdata",
 				"size": 440292
@@ -1526,6 +1690,10 @@
 				"path": "S040.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				77914,
+				132944.5
+			],
 			"ifcdata": {
 				"path": "S040.ifcdata",
 				"size": 466151
@@ -1539,6 +1707,10 @@
 				"path": "S041.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				25669,
+				-37118
+			],
 			"ifcdata": {
 				"path": "S041.ifcdata",
 				"size": 350944
@@ -1552,6 +1724,10 @@
 				"path": "S042.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				199165,
+				-43666
+			],
 			"ifcdata": {
 				"path": "S042.ifcdata",
 				"size": 428544
@@ -1565,6 +1741,10 @@
 				"path": "S043.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				91209,
+				17502.5
+			],
 			"ifcdata": {
 				"path": "S043.ifcdata",
 				"size": 384051
@@ -1578,6 +1758,10 @@
 				"path": "S044.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-38272.5,
+				78543.5
+			],
 			"ifcdata": {
 				"path": "S044.ifcdata",
 				"size": 408955
@@ -1591,6 +1775,10 @@
 				"path": "S045.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-50129,
+				7481
+			],
 			"ifcdata": {
 				"path": "S045.ifcdata",
 				"size": 340265
@@ -1604,6 +1792,10 @@
 				"path": "S046.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-181683,
+				-159815.5
+			],
 			"ifcdata": {
 				"path": "S046.ifcdata",
 				"size": 365201
@@ -1617,6 +1809,10 @@
 				"path": "S047.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-96992.5,
+				174038.5
+			],
 			"ifcdata": {
 				"path": "S047.ifcdata",
 				"size": 443625
@@ -1630,6 +1826,10 @@
 				"path": "S048.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				107188.5,
+				-46057
+			],
 			"ifcdata": {
 				"path": "S048.ifcdata",
 				"size": 355124
@@ -1643,6 +1843,10 @@
 				"path": "S049.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				212004,
+				137122.5
+			],
 			"ifcdata": {
 				"path": "S049.ifcdata",
 				"size": 392604
@@ -1656,6 +1860,10 @@
 				"path": "S050.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				24616.5,
+				21810
+			],
 			"ifcdata": {
 				"path": "S050.ifcdata",
 				"size": 486040
@@ -1669,6 +1877,10 @@
 				"path": "S051.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-215406.5,
+				69306.5
+			],
 			"ifcdata": {
 				"path": "S051.ifcdata",
 				"size": 512098
@@ -1682,6 +1894,10 @@
 				"path": "S052.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-177827,
+				74227
+			],
 			"ifcdata": {
 				"path": "S052.ifcdata",
 				"size": 420991
@@ -1695,6 +1911,10 @@
 				"path": "S053.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-151614,
+				102121
+			],
 			"ifcdata": {
 				"path": "S053.ifcdata",
 				"size": 447983
@@ -1708,6 +1928,10 @@
 				"path": "S054.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-106131,
+				-129932
+			],
 			"ifcdata": {
 				"path": "S054.ifcdata",
 				"size": 413085
@@ -1721,6 +1945,10 @@
 				"path": "S055.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-55534,
+				-111195
+			],
 			"ifcdata": {
 				"path": "S055.ifcdata",
 				"size": 405179
@@ -1734,6 +1962,10 @@
 				"path": "S056.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				212025.5,
+				100985
+			],
 			"ifcdata": {
 				"path": "S056.ifcdata",
 				"size": 354496
@@ -1747,6 +1979,10 @@
 				"path": "S057.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				210947,
+				759.5
+			],
 			"ifcdata": {
 				"path": "S057.ifcdata",
 				"size": 424046
@@ -1760,6 +1996,10 @@
 				"path": "S058.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-169903.5,
+				152370.5
+			],
 			"ifcdata": {
 				"path": "S058.ifcdata",
 				"size": 509869
@@ -1773,6 +2013,10 @@
 				"path": "S059.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-188233.5,
+				-78002.5
+			],
 			"ifcdata": {
 				"path": "S059.ifcdata",
 				"size": 520401
@@ -1786,6 +2030,10 @@
 				"path": "S060.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				106001.5,
+				128557.5
+			],
 			"ifcdata": {
 				"path": "S060.ifcdata",
 				"size": 449199
@@ -1799,6 +2047,10 @@
 				"path": "S061.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				40470,
+				44627
+			],
 			"ifcdata": {
 				"path": "S061.ifcdata",
 				"size": 371191
@@ -1812,6 +2064,10 @@
 				"path": "S062.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				31677,
+				79272
+			],
 			"ifcdata": {
 				"path": "S062.ifcdata",
 				"size": 378005
@@ -1825,6 +2081,10 @@
 				"path": "S063.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-30307.5,
+				-54932.5
+			],
 			"ifcdata": {
 				"path": "S063.ifcdata",
 				"size": 347930
@@ -1838,6 +2098,10 @@
 				"path": "S064.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				265794,
+				123906.5
+			],
 			"ifcdata": {
 				"path": "S064.ifcdata",
 				"size": 383639
@@ -1851,6 +2115,10 @@
 				"path": "S065.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-194474.5,
+				-43240
+			],
 			"ifcdata": {
 				"path": "S065.ifcdata",
 				"size": 348796
@@ -1864,6 +2132,10 @@
 				"path": "S066.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-151533.5,
+				-40971
+			],
 			"ifcdata": {
 				"path": "S066.ifcdata",
 				"size": 389088
@@ -1877,6 +2149,10 @@
 				"path": "S067.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-28348,
+				-17467
+			],
 			"ifcdata": {
 				"path": "S067.ifcdata",
 				"size": 481292
@@ -1890,6 +2166,10 @@
 				"path": "S068.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-163616.5,
+				-1159.5
+			],
 			"ifcdata": {
 				"path": "S068.ifcdata",
 				"size": 541117
@@ -1903,6 +2183,10 @@
 				"path": "S069.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-29834.5,
+				33687.5
+			],
 			"ifcdata": {
 				"path": "S069.ifcdata",
 				"size": 543512
@@ -1916,6 +2200,10 @@
 				"path": "S070.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				53734.5,
+				-11345.5
+			],
 			"ifcdata": {
 				"path": "S070.ifcdata",
 				"size": 422949
@@ -1929,6 +2217,10 @@
 				"path": "S071.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-127979,
+				184749
+			],
 			"ifcdata": {
 				"path": "S071.ifcdata",
 				"size": 448021
@@ -1942,6 +2234,10 @@
 				"path": "S072.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				165883,
+				128741.5
+			],
 			"ifcdata": {
 				"path": "S072.ifcdata",
 				"size": 435564
@@ -1955,6 +2251,10 @@
 				"path": "S073.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-78661,
+				80339.5
+			],
 			"ifcdata": {
 				"path": "S073.ifcdata",
 				"size": 364672
@@ -1968,6 +2268,10 @@
 				"path": "S074.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				100357.5,
+				-15349
+			],
 			"ifcdata": {
 				"path": "S074.ifcdata",
 				"size": 500018
@@ -1981,6 +2285,10 @@
 				"path": "S075.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-161261.5,
+				-75912.5
+			],
 			"ifcdata": {
 				"path": "S075.ifcdata",
 				"size": 482743
@@ -1994,6 +2302,10 @@
 				"path": "S076.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				267510,
+				20897.5
+			],
 			"ifcdata": {
 				"path": "S076.ifcdata",
 				"size": 381896
@@ -2007,6 +2319,10 @@
 				"path": "S077.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				87953.5,
+				89520
+			],
 			"ifcdata": {
 				"path": "S077.ifcdata",
 				"size": 350305
@@ -2020,6 +2336,10 @@
 				"path": "S078.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-129247,
+				8601.5
+			],
 			"ifcdata": {
 				"path": "S078.ifcdata",
 				"size": 491498
@@ -2033,6 +2353,10 @@
 				"path": "S079.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				3323,
+				184131.5
+			],
 			"ifcdata": {
 				"path": "S079.ifcdata",
 				"size": 537079
@@ -2046,6 +2370,10 @@
 				"path": "S080.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				27019.5,
+				-8199
+			],
 			"ifcdata": {
 				"path": "S080.ifcdata",
 				"size": 482204
@@ -2059,6 +2387,10 @@
 				"path": "S081.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-99765.5,
+				-63629
+			],
 			"ifcdata": {
 				"path": "S081.ifcdata",
 				"size": 504260
@@ -2072,6 +2404,10 @@
 				"path": "S082.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				45556,
+				-70058.5
+			],
 			"ifcdata": {
 				"path": "S082.ifcdata",
 				"size": 520686
@@ -2085,6 +2421,10 @@
 				"path": "S083.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-42169,
+				178517.5
+			],
 			"ifcdata": {
 				"path": "S083.ifcdata",
 				"size": 357624
@@ -2098,6 +2438,10 @@
 				"path": "S084.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				80495,
+				-20781
+			],
 			"ifcdata": {
 				"path": "S084.ifcdata",
 				"size": 521905
@@ -2111,6 +2455,10 @@
 				"path": "S085.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				238972,
+				75763.5
+			],
 			"ifcdata": {
 				"path": "S085.ifcdata",
 				"size": 505478
@@ -2124,6 +2472,10 @@
 				"path": "S086.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				142937.5,
+				-67916
+			],
 			"ifcdata": {
 				"path": "S086.ifcdata",
 				"size": 532878
@@ -2137,6 +2489,10 @@
 				"path": "S087.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				238710.5,
+				136095
+			],
 			"ifcdata": {
 				"path": "S087.ifcdata",
 				"size": 524231
@@ -2150,6 +2506,10 @@
 				"path": "S088.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-122713.5,
+				-38706.5
+			],
 			"ifcdata": {
 				"path": "S088.ifcdata",
 				"size": 537578
@@ -2163,6 +2523,10 @@
 				"path": "S089.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-165578,
+				-134664
+			],
 			"ifcdata": {
 				"path": "S089.ifcdata",
 				"size": 346384
@@ -2176,6 +2540,10 @@
 				"path": "S090.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-105096.5,
+				-15397
+			],
 			"ifcdata": {
 				"path": "S090.ifcdata",
 				"size": 480678
@@ -2189,6 +2557,10 @@
 				"path": "S091.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				128253.5,
+				-29546
+			],
 			"ifcdata": {
 				"path": "S091.ifcdata",
 				"size": 482320
@@ -2202,6 +2574,10 @@
 				"path": "S092.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				133623,
+				107480
+			],
 			"ifcdata": {
 				"path": "S092.ifcdata",
 				"size": 383847
@@ -2215,6 +2591,10 @@
 				"path": "S093.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-55354,
+				-29942.5
+			],
 			"ifcdata": {
 				"path": "S093.ifcdata",
 				"size": 356950
@@ -2228,6 +2608,10 @@
 				"path": "S094.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				11439,
+				-80443.5
+			],
 			"ifcdata": {
 				"path": "S094.ifcdata",
 				"size": 385472
@@ -2241,6 +2625,10 @@
 				"path": "S095.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				183009.5,
+				11192.5
+			],
 			"ifcdata": {
 				"path": "S095.ifcdata",
 				"size": 357151
@@ -2254,6 +2642,10 @@
 				"path": "S096.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				186103,
+				66163.5
+			],
 			"ifcdata": {
 				"path": "S096.ifcdata",
 				"size": 450451
@@ -2267,6 +2659,10 @@
 				"path": "S097.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-85873.5,
+				126383.5
+			],
 			"ifcdata": {
 				"path": "S097.ifcdata",
 				"size": 472366
@@ -2280,6 +2676,10 @@
 				"path": "S098.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-122383.5,
+				42830.5
+			],
 			"ifcdata": {
 				"path": "S098.ifcdata",
 				"size": 455979
@@ -2293,6 +2693,10 @@
 				"path": "S099.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-146569,
+				24641
+			],
 			"ifcdata": {
 				"path": "S099.ifcdata",
 				"size": 468652
@@ -2306,6 +2710,10 @@
 				"path": "S100.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-71705,
+				-141294
+			],
 			"ifcdata": {
 				"path": "S100.ifcdata",
 				"size": 471195
@@ -2319,6 +2727,10 @@
 				"path": "S101.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				93830,
+				46589
+			],
 			"ifcdata": {
 				"path": "S101.ifcdata",
 				"size": 330822
@@ -2332,6 +2744,10 @@
 				"path": "S102.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				3747.5,
+				219150
+			],
 			"ifcdata": {
 				"path": "S102.ifcdata",
 				"size": 382338
@@ -2345,6 +2761,10 @@
 				"path": "S103.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				74810,
+				181241.5
+			],
 			"ifcdata": {
 				"path": "S103.ifcdata",
 				"size": 518305
@@ -2358,6 +2778,10 @@
 				"path": "S104.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				197471.5,
+				37673
+			],
 			"ifcdata": {
 				"path": "S104.ifcdata",
 				"size": 365655
@@ -2371,6 +2795,10 @@
 				"path": "S105.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-76673,
+				50655
+			],
 			"ifcdata": {
 				"path": "S105.ifcdata",
 				"size": 369341
@@ -2384,6 +2812,10 @@
 				"path": "S106.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				57309.5,
+				160934
+			],
 			"ifcdata": {
 				"path": "S106.ifcdata",
 				"size": 443422
@@ -2397,6 +2829,10 @@
 				"path": "S107.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-25507,
+				57091.5
+			],
 			"ifcdata": {
 				"path": "S107.ifcdata",
 				"size": 545840
@@ -2410,6 +2846,10 @@
 				"path": "S108.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-81536.5,
+				-27188.5
+			],
 			"ifcdata": {
 				"path": "S108.ifcdata",
 				"size": 467232
@@ -2423,6 +2863,10 @@
 				"path": "S109.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-225270.5,
+				112014
+			],
 			"ifcdata": {
 				"path": "S109.ifcdata",
 				"size": 375186
@@ -2436,6 +2880,10 @@
 				"path": "S110.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-42346.5,
+				-72846.5
+			],
 			"ifcdata": {
 				"path": "S110.ifcdata",
 				"size": 456125
@@ -2449,6 +2897,10 @@
 				"path": "S111.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				161096,
+				-278.5
+			],
 			"ifcdata": {
 				"path": "S111.ifcdata",
 				"size": 365439
@@ -2462,6 +2914,10 @@
 				"path": "S112.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				146164,
+				66676.5
+			],
 			"ifcdata": {
 				"path": "S112.ifcdata",
 				"size": 459129
@@ -2475,6 +2931,10 @@
 				"path": "S113.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				231905,
+				-15232
+			],
 			"ifcdata": {
 				"path": "S113.ifcdata",
 				"size": 477923
@@ -2488,6 +2948,10 @@
 				"path": "S114.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-45750,
+				146392
+			],
 			"ifcdata": {
 				"path": "S114.ifcdata",
 				"size": 383268
@@ -2501,6 +2965,10 @@
 				"path": "S115.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				37973,
+				114972
+			],
 			"ifcdata": {
 				"path": "S115.ifcdata",
 				"size": 365401
@@ -2514,6 +2982,10 @@
 				"path": "S116.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				114781.5,
+				106984
+			],
 			"ifcdata": {
 				"path": "S116.ifcdata",
 				"size": 461627
@@ -2527,6 +2999,10 @@
 				"path": "S117.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-179475.5,
+				-22056
+			],
 			"ifcdata": {
 				"path": "S117.ifcdata",
 				"size": 381544
@@ -2540,6 +3016,10 @@
 				"path": "S118.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				178065.5,
+				154528
+			],
 			"ifcdata": {
 				"path": "S118.ifcdata",
 				"size": 327359
@@ -2553,6 +3033,10 @@
 				"path": "S119.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				86009,
+				205853
+			],
 			"ifcdata": {
 				"path": "S119.ifcdata",
 				"size": 396498
@@ -2566,6 +3050,10 @@
 				"path": "S120.ifcview"
 			},
 			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"place": [
+				-201534,
+				87512.5
+			],
 			"ifcdata": {
 				"path": "S120.ifcdata",
 				"size": 394501

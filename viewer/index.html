@@ -48,12 +48,28 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   #ways { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
   #ways h2 { font-size: 1rem; font-weight: 600; margin-bottom: .3rem; }
 
-  #stage { position: relative; min-height: 0; background: var(--sky); }
+  #stage { position: relative; min-height: 0; background: var(--sky); container-type: size; }
   #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   #moves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #home { position: absolute; left: 1rem; top: 1rem; }
-  #map { position: absolute; right: 1rem; bottom: 1rem; width: clamp(7rem, 26%, 12.5rem); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 3px; background: var(--sky); cursor: pointer; }
-  #state { position: absolute; left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); padding: .3rem .65rem; background: var(--paper); border-radius: 3px; }
+  #mini { position: absolute; right: 1rem; bottom: 1rem; margin: 0; width: min(clamp(7rem, 26cqw, 12.5rem) * var(--zoom, 1), 100cqw - 2rem, 100cqh - 2rem); aspect-ratio: 1; }
+  #map { display: block; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 3px; background: var(--sky); cursor: pointer; }
+  #mini div { position: absolute; right: .3rem; bottom: .3rem; display: flex; gap: .25rem; opacity: 0; transition: opacity .15s; }
+  #mini:is(:hover, :focus-within) div { opacity: 1; }
+  @media (hover: none) { #mini div { opacity: 1; } }
+  #mini button, .x { width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; }
+  #news { position: absolute; left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); display: grid; gap: .5rem; justify-items: start; }
+  #jobs { width: 26rem; max-width: 100%; padding: .5rem .65rem .6rem; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; }
+  #jobs li { overflow-wrap: anywhere; color: var(--faint); }
+  #jobs b { font-weight: 600; color: var(--ink); }
+  #jobs ul { margin: 0; padding: 0; list-style: none; }
+  #bar { display: flex; gap: 2px; margin-bottom: .4rem; }
+  #bar i { flex: 1; height: 9px; background: var(--never); }
+  #bar .done { background: var(--read); }
+  #bar .now { background: var(--now); animation: blink 1s steps(2, jump-none) infinite; }
+  @keyframes blink { to { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #bar .now { animation: none; } }
+  #state { padding: .3rem .65rem; background: var(--paper); border-radius: 3px; }
   #state:empty { display: none; }
   #state { white-space: pre-line; }
   #state.bad { color: var(--bad); }
@@ -66,6 +82,10 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   th, td { text-align: left; vertical-align: top; font-weight: 400; padding: .25rem .6rem .25rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
   th { color: var(--faint); width: 42%; }
   td.number { text-align: right; white-space: nowrap; padding-right: 0; }
+  td.end { width: 1.6rem; padding: 0; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+  #panel .x { width: 1.6rem; border: 0; background: none; color: var(--faint); text-decoration: none; text-align: center; font-size: 1.1rem; }
+  #panel .x:hover { color: var(--bad); }
   td button { border: 0; background: none; padding: 0; color: var(--link); text-align: left; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
   td button[aria-pressed=true] { background: none; color: var(--ink); font-weight: 600; text-decoration-color: var(--now); text-decoration-thickness: 3px; }
   form { display: grid; gap: .6rem; }
@@ -99,12 +119,12 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
 <header>
   <nav id="ways" aria-label="What to do">
     <div><h2>1. Once</h2><div class="row"><button data-way="make">Make the files</button></div></div>
-    <div><h2>2. Each time you work</h2><div class="row"><button data-way="look">Look</button><button data-way="ask">Ask</button><button data-way="play">Follow the work</button><button data-way="change">Change</button></div></div>
+    <div><h2>2. Each time you work</h2><div class="row"><button data-way="look" aria-pressed="true">Look</button><button data-way="ask">Ask</button><button data-way="play">Follow the work</button><button data-way="change">Change</button></div></div>
     <div><h2>3. When you share it</h2><div class="row"><button data-way="share">Write the .ifc</button></div></div>
-    <div><h2>Your own models</h2><div class="row"><label class="pick">Open files<input type="file" id="own" accept=".ifc,.ifcview,.ifcdata" multiple></label><button id="back" hidden>Back to the 120 sites</button></div></div>
+    <div><h2>Your own models</h2><div class="row"><label class="pick">Open files<input type="file" id="own" accept=".ifc,.ifcview,.ifcdata" multiple></label><button id="back" hidden></button></div></div>
   </nav>
 </header>
-<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><canvas id="map" role="img" aria-label="Where the sites are, and where you are" title="Click a site to go there"></canvas><button id="home">All sites</button><p id="state" role="status">Loads the viewer</p></div>
+<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are" title="Click a model to go there"></canvas><div><button id="smaller" aria-label="Smaller map" title="Smaller map">&minus;</button><button id="larger" aria-label="Larger map" title="Larger map">+</button></div></figure><button id="home">See all</button><div id="news"><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
 <section id="panel" aria-live="polite"></section>
 <footer>
   <div><h2>.ifcview</h2><canvas id="viewMap"></canvas><p id="viewUse"></p></div>
@@ -147,6 +167,7 @@ function sourceOf(input, size) {
   };
 }
 
+/** Starts IfcOpenShell for shapes. Nothing of it is loaded before a file needs it. */
 async function startEngine(schema) {
   engine ??= (async () => {
     const { init, File, EntityInstance, schemaByName, Iterator, Settings } = await bring('engine');
@@ -155,7 +176,7 @@ async function startEngine(schema) {
     return { runtime, File, Iterator, Settings };
   })();
   const { runtime, ...rest } = await engine;
-  for (const [type, name] of [['schema', schema], ['mapping', schema], ['kernel', 'manifold']]) await runtime.loadPlugin(type, name);
+  for (const [type, name] of [['kernel', 'manifold'], ...(schema ? [['schema', schema], ['mapping', schema]] : [])]) await runtime.loadPlugin(type, name);
   return rest;
 }
 
@@ -233,6 +254,10 @@ async function georefOf(from) {
   }
   return { hasCoordinateOperation: true, matrix: [...matrix.toFloat64Array()], projectLengthToMeters: metres, mapUnitToMeters };
 }
+
+/** Says what the question that is answered now is doing, and how much of it is done. */
+const tell = (step, part) => postMessage({ number, step, part });
+const mega = bytes => (bytes < 1e5 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 
 const day = text => Math.round(Date.parse(`${text.slice(0, 10)}T00:00Z`) / 864e5);
 
@@ -351,37 +376,61 @@ const DO = {
     return { ifc: new Blob([ifc]), ifcdata: ifcdataNow, took, end: end.length, lines: next.length, removed: old.filter(line => !has.has(line)), added: next.filter(line => !had.has(line)) };
   },
 
-  /** Step 1: the shapes and the .ifcdata of an .ifc. Without one, it takes the .ifc that is in the .ifcdata. */
-  async make(ifc) {
+  /** The .ifc with all changes. */
+  text: () => new Blob([file.toIfc()]),
+
+  /** The page does not need the changes of this file any more. */
+  forget() {
+    now.changed = false;
+  },
+
+  /** Gets the engine before there is a file for it: a person is about to give one. */
+  async warm() {
+    await startEngine();
+  },
+
+  /** Step 1: the .ifcdata of an .ifc. */
+  async pack(ifc) {
+    tell(`Packs ${mega(ifc.size)} of STEP text into a graph on disk`, 0);
+    const start = performance.now();
+    const data = await ifcdata.write(new Uint8Array(await ifc.arrayBuffer()));
+    return { data: new Blob([data]), took: performance.now() - start };
+  },
+
+  /** Step 1 too: the shapes of an .ifc. Another worker packs it in the meantime. */
+  async shapes(ifc) {
     const times = {};
     let last = performance.now();
     const lap = name => {
       times[name] = performance.now() - last;
       last = performance.now();
     };
-    const bytes = ifc ? new Uint8Array(await ifc.arrayBuffer()) : file.toIfc();
-    lap('write');
-    const data = await ifcdata.write(bytes);
-    lap('pack');
-    const packed = await ifcdata.open(data);
-    const schema = packed.schemaIdentifier().toLowerCase();
+    const bytes = new Uint8Array(await ifc.arrayBuffer());
+    const top = new TextDecoder().decode(bytes.subarray(0, 1e5));
+    const head = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(`${top.slice(0, top.search(/ENDSEC\s*;/))}ENDSEC;DATA;ENDSEC;END-ISO-10303-21;`)));
+    const name = head.schemaIdentifier();
+    head.destroy();
+    const schema = name.toLowerCase();
+    tell(`Gets IfcOpenShell: 2 MB of WebAssembly, for ${name}`, 0.02);
     const { File, ...rest } = await startEngine(schema);
-    const georef = await georefOf(packed);
-    packed.destroy();
     lap('start');
-    const model = File.open(bytes, ifc?.name ?? 'model.ifc', { readonly: true });
+    tell(`Parses ${mega(ifc.size)} of ${name}`, 0.1);
+    const model = File.open(bytes, ifc.name ?? 'model.ifc', { readonly: true });
+    const georef = await georefOf(model);
     lap('open');
     const names = ['IfcElement', schema === 'ifc2x3' ? 'IfcSpatialStructureElement' : 'IfcSpatialElement', ...(schema === 'ifc4x3_add2' ? [] : ['IfcProxy'])];
     const wanted = names.flatMap(name => model.byType(name)).filter(one => !one.isA('IfcFeatureElement'));
     const missing = new Set(wanted.filter(one => one.Representation?.Representations.some(some => some.RepresentationIdentifier === 'Body')).map(one => one.id()));
+    const work = `Turns ${wanted.length.toLocaleString('en')} elements into triangles`;
+    tell(work, 0.35);
     shapesOf(rest, model, wanted.map(one => one.id()), (shapes, progress) => {
       for (const { id } of shapes) missing.delete(id);
-      postMessage({ number, shapes, progress });
+      postMessage({ number, shapes });
+      tell(`${work}: ${Math.round(progress)}%`, 0.35 + 0.6 * progress / 100);
     });
     lap('shapes');
     model.dispose();
-    if (now) now.changed = false; // the new .ifcdata has the changes
-    return { data: new Blob([data]), length: bytes.length, georef, times, missing: missing.size };
+    return { georef, times, missing: missing.size };
   },
 };
 
@@ -442,17 +491,23 @@ const dayOf = text => Math.round(Date.parse(`${text}T00:00Z`) / 864e5);
 const date = (day, month = 'short') => new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' });
 
 let keys = 0; // each .ifcdata has a number, and a new one of the same site has another
-let { models, coast, home_view: HOME } = await (await fetch('models/company.ifcfed')).json();
-let sites = models.map(({ display_name: name, source, ifcdata }) => ({
-  id: source.path.replace('.ifcview', ''), name, view: `models/${source.path}`, input: new URL(`models/${ifcdata.path}`, location.href).href, size: ifcdata.size, key: ++keys, objects: new Map(), out: 0,
+const { models, coast, free } = await (await fetch('models/company.ifcfed')).json();
+const company = models.map(({ display_name: name, source, ifcdata, place }) => ({
+  id: source.path.replace('.ifcview', ''), name, own: false, view: `models/${source.path}`, input: new URL(`models/${ifcdata.path}`, location.href).href, size: ifcdata.size, key: ++keys, middle: [...place, 0], objects: new Map(), out: 0, reads: [],
 }));
-let [depot, ...building] = sites; // the depot is the first one
-let own = false; // the files of a person are in the view, and not the company. Then a site is one of these files
-const word = () => (own ? 'file' : 'site');
-const byId = new Map(sites.map(site => [site.id, site]));
+const [depot] = company; // the depot is the first one
+const byId = new Map(company.map(site => [site.id, site]));
+let sites = [...company]; // all models that are in the view: sites of the company, and own files of a person
+const own = () => sites.filter(site => site.own);
+const land = () => (own().length < sites.length ? coast : []); // the country is there as long as one of its sites is
+const building = () => sites.filter(site => !site.own && site !== depot);
+/** What a question is about: the own file that was chosen, or the sites of the company, or all own files when the company is not there. */
+const scope = () => (here?.own ? [here] : building().length ? building() : own());
 let machines = new Map(); // by number: { number, kind, at, hires: [{ site, from, to }] }
 let shapes = new Map(); // all of all sites, by the number that the viewer gives them
 let day = dayOf('2027-11-29');
+let ownDay = 0; // an own file has its own time
+let followed = []; // the models of "Follow the work"
 let way = 'look';
 let here = null; // the site that was chosen last
 let chosen = null; // the element that was clicked last
@@ -464,67 +519,96 @@ const workerCode = URL.createObjectURL(new Blob([
   `const IFCOPENSHELL = ${JSON.stringify(new URL('ifcopenshell', location.href).href)};\n`,
   $('worker').textContent,
 ], { type: 'text/javascript' }));
-let workers = [];
 const CELLS = 600; // in the map of all .ifcdata files. Each cell is 0 never read, 1 read, 2 read by the last question
-const use = { modules: new Map() };
-/** Starts to count what is read of the files that are in the view. */
-function countReads() {
-  Object.assign(use, { total: 0, read: 0, sites: new Set(), cells: new Uint8Array(CELLS), memory: [] });
-  for (const site of sites) {
-    site.start = use.total;
-    use.total += site.size;
-  }
-}
+const use = { turn: 0, memory: new Map(), modules: new Map() };
 const asked = new Map();
 let number = 0;
-const post = (all, site, what, args, onShapes) => new Promise((resolve, reject) => {
-  if (!asked.size) { // the last question has its answer
-    Object.assign(use, { reads: 0, bytes: 0, start: performance.now() });
-    use.cells.forEach((cell, i) => { if (cell === 2) use.cells[i] = 1; });
+function newWorker() {
+  const worker = new Worker(workerCode, { type: 'module' });
+  worker.onerror = () => fail('The code of this page did not load. Look if there is a network, and load the page again.');
+  worker.onmessage = ({ data }) => {
+    const { site, resolve, reject, onPart } = asked.get(data.number);
+    if (!data.places) return onPart(data);
+    asked.delete(data.number);
+    use.engine ||= data.engine;
+    for (const [name, bytes] of data.modules) use.modules.set(name, bytes);
+    const loaded = [...use.modules.values()].reduce((sum, bytes) => sum + bytes, 0);
+    $('codeUse').textContent = use.engine ? `The functions and the engine, for shapes: ${size(loaded)}.` : loaded ? `Only its functions: ${size(loaded)}. The engine is not loaded.` : 'Nothing of it is loaded.';
+    drawMap('codeMap', [loaded ? 1 : 0, use.engine ? 1 : 0].flatMap((cell, i) => Array(i ? 32 : 4).fill(cell)));
+    if (data.error) return reject(new Error(data.error));
+    if (site) {
+      site.reads.push(...data.places.map(place => [...place, use.turn]));
+      use.memory.set(worker, data.memory);
+      use.took = performance.now() - use.start;
+      showReads();
+    }
+    resolve(data.answer);
+  };
+  return worker;
+}
+const MOST = Math.min(6, navigator.hardwareConcurrency);
+const workers = Array.from({ length: MOST }, newWorker); // these answer questions about the .ifcdata files
+company.forEach((site, i) => (site.worker = workers[i % MOST]));
+
+/** Says what was read of the .ifcdata files that are in the view. */
+function showReads() {
+  const reads = sites.flatMap(site => site.reads);
+  const last = reads.filter(([, , turn]) => turn === use.turn);
+  const [total, all, now] = [sites.map(site => [0, site.size]), reads, last].map(some => some.reduce((sum, [, length]) => sum + length, 0));
+  $('dataUse').textContent = `${size(all)} of ${size(total)} was read, in ${counted(sites.filter(site => site.reads.length).length, 'file')} of ${sites.length}. Last answer: ${last.length ? `${counted(last.length, 'read')}, ${size(now)}` : 'from memory'}, ${time(use.took)}. Memory: ${size([...use.memory.values()].reduce((sum, bytes) => sum + bytes, 0))}.`;
+  const cells = new Uint8Array(CELLS);
+  let start = 0;
+  for (const site of sites) {
+    for (const [at, length, turn] of site.reads) for (let i = Math.floor((start + at) / total * CELLS); i < (start + at + length) / total * CELLS; i++) cells[i] = Math.max(cells[i], turn === use.turn ? 2 : 1);
+    start += site.size;
   }
-  asked.set(++number, { site, resolve, reject, onShapes });
+  drawMap('dataMap', cells);
+}
+
+const post = (all, site, what, args) => new Promise((resolve, reject) => {
+  if (![...asked.values()].some(one => one.site)) { // the last question has its answer
+    use.turn++;
+    use.start = performance.now();
+  }
+  asked.set(++number, { site, resolve, reject });
   site.worker.postMessage({ number, all, what, site: { key: site.key, input: site.input, size: site.size }, args });
 });
 const ask = (site, what, ...args) => post(false, site, what, args);
-/** Asks all building sites the same thing. They answer one by one. */
-const askAll = (what, each) => Promise.all(building.map(async site => each(site, await post(true, site, what, []))));
+/** Asks some models the same thing. They answer one by one. */
+const askAll = (some, what, each) => Promise.all(some.map(async site => each(site, await post(true, site, what, []))));
 
-/** Starts new workers, that know no file, and gives each site one of them. */
-function startWorkers() {
-  for (const worker of workers) worker.terminate();
-  asked.clear();
-  Object.assign(use, { modules: new Map(), engine: false });
-  workers = Array.from({ length: Math.min(6, navigator.hardwareConcurrency) }, () => new Worker(workerCode, { type: 'module' }));
-  for (const worker of workers) {
-    worker.onerror = () => fail('The code of this page did not load. Look if there is a network, and load the page again.');
-    worker.onmessage = ({ data }) => {
-      const { site, resolve, reject, onShapes } = asked.get(data.number);
-      if (data.shapes) return onShapes(data);
-      asked.delete(data.number);
-      if (data.error) return reject(new Error(data.error));
-      for (const [at, length] of data.places) {
-        use.reads++;
-        use.bytes += length;
-        use.read += length;
-        use.sites.add(site);
-        use.cells.fill(2, Math.floor((site.start + at) / use.total * CELLS), Math.ceil((site.start + at + length) / use.total * CELLS));
-      }
-      use.memory[workers.indexOf(worker)] = data.memory;
-      use.engine ||= data.engine;
-      for (const [name, bytes] of data.modules) use.modules.set(name, bytes);
-      const took = time(performance.now() - use.start);
-      $('dataUse').textContent = `${size(use.read)} of ${size(use.total)} was read, in ${counted(use.sites.size, 'file')} of ${sites.length}. Last answer: ${use.reads ? `${counted(use.reads, 'read')}, ${size(use.bytes)}` : 'from memory'}, ${took}. Memory: ${size(use.memory.reduce((sum, bytes) => sum + (bytes ?? 0), 0))}.`;
-      drawMap('dataMap', use.cells);
-      const loaded = [...use.modules.values()].reduce((sum, bytes) => sum + bytes, 0);
-      $('codeUse').textContent = use.engine ? `The functions and the engine, for shapes: ${size(loaded)}.` : loaded ? `Only its functions: ${size(loaded)}. The engine is not loaded.` : 'Nothing of it is loaded.';
-      drawMap('codeMap', [loaded ? 1 : 0, use.engine ? 1 : 0].flatMap((cell, i) => Array(i ? 32 : 4).fill(cell)));
-      resolve(data.answer);
-    };
+// An .ifc needs other workers, the makers. They come when a person is about to give a file, and go when all is made:
+// so the start of the page does not wait for the engine, and its memory is free again.
+const makers = { idle: [], waiting: [], busy: 0 };
+const giveNow = (maker, what, args, onPart) => new Promise((resolve, reject) => {
+  asked.set(++number, { resolve, reject, onPart });
+  maker.postMessage({ number, what, site: {}, args });
+});
+function warm(count) {
+  while (makers.idle.length + makers.busy < Math.min(MOST, count)) {
+    const maker = newWorker();
+    makers.idle.push(maker);
+    giveNow(maker, 'warm', []).catch(() => {}); // the file itself says what goes wrong
   }
 }
-startWorkers();
-sites.forEach((site, i) => (site.worker = workers[i % workers.length]));
-countReads();
+/** Gives an .ifc to a maker, as soon as one is free. */
+const giveMaker = (what, ifc, onPart) => new Promise((resolve, reject) => {
+  makers.waiting.push({ what, ifc, onPart, resolve, reject });
+  nextMaker();
+});
+function nextMaker() {
+  while (makers.waiting.length && makers.busy < MOST) {
+    const { what, ifc, onPart, resolve, reject } = makers.waiting.shift();
+    const maker = makers.idle.shift() ?? newWorker();
+    makers.busy++;
+    giveNow(maker, what, [ifc], onPart).then(resolve, reject).finally(() => {
+      makers.busy--;
+      makers.idle.push(maker);
+      if (makers.busy || makers.waiting.length) return nextMaker();
+      for (const one of makers.idle.splice(0)) one.terminate();
+    });
+  }
+}
 
 const maps = {};
 function drawMap(id, cells) {
@@ -544,7 +628,10 @@ function drawMap(id, cells) {
   }
 }
 const drawMaps = () => Object.entries(maps).forEach(([id, cells]) => drawMap(id, cells));
-new ResizeObserver(drawMaps).observe(document.body);
+new ResizeObserver(() => {
+  drawMaps();
+  draw();
+}).observe(document.body);
 
 function say(text) {
   $('state').className = '';
@@ -553,6 +640,23 @@ function say(text) {
 function fail(text) {
   $('state').className = 'bad';
   $('state').textContent = text;
+}
+
+const jobs = new Set(); // what is on its way: { name, weight, step, part }
+/** Shows a job until its part is 1. Gives back how the job says what it does. */
+function newJob(name, weight) {
+  const job = { name, weight, step: '', part: 0 };
+  jobs.add(job);
+  return (step, part) => {
+    Object.assign(job, { step, part });
+    const all = [...jobs];
+    if (all.every(one => one.part === 1)) jobs.clear();
+    $('jobs').hidden = !jobs.size;
+    const done = all.reduce((sum, one) => sum + one.part * one.weight, 0) / all.reduce((sum, one) => sum + one.weight, 0);
+    $('bar').ariaValueNow = Math.round(done * 100);
+    $('bar').replaceChildren(...Array.from({ length: 32 }, (_, i) => make('i', { className: i < Math.floor(done * 32) ? 'done' : i === Math.floor(done * 32) ? 'now' : '' })));
+    $('jobs').querySelector('ul').replaceChildren(...all.filter(one => one.step && one.part < 1).map(one => make('li', {}, make('b', {}, one.name), ` ${one.step}`)));
+  };
 }
 
 /** Does something that a person asked for. It says what goes wrong, and only one thing runs at a time. */
@@ -578,7 +682,8 @@ const run = work => async event => {
 /* ---- The viewer ---- */
 
 const arrives = new Map(); // what to do when a file is in the view, by its number
-const viewer = await (async () => {
+let viewer; // not there at the start
+const viewerReady = (async () => {
   if (!navigator.gpu) throw new Error('This browser cannot draw the models, because it has no WebGPU. A current Chrome, Edge or Safari has it.');
   const script = name => new Promise((resolve, reject) => {
     document.head.append(make('script', { src: `${VIEWER}/${name}`, crossOrigin: 'anonymous', onload: resolve, onerror: () => reject(new Error('The viewer did not load. Look if there is a network, and load the page again.')) }));
@@ -590,53 +695,66 @@ const viewer = await (async () => {
   // After each file, this version of the viewer lists all elements of all files again. With 121 files that takes seconds, so
   // here it only says that the file is there, and readObjects gets the list once.
   inside.__ifcvOnModelLoaded = sourceId => arrives.get(sourceId)?.();
-  return one;
-})().catch(error => {
-  fail(error.message);
-  throw error;
-});
+  viewer = one;
+  paint();
+  viewer.setAmbientOcclusion({ enabled: true, intensity: 1 });
+  viewer.setDetail({ ...viewer.getDetail(), minRadius: 1, movingMinRadius: 3 }); // in pixels: a machine is small when the whole depot is in view
+  setZero([0, 0, 0]);
+  aim(seen);
+  viewer.onFrame(everyFrame);
+  viewer.onUserNavigate(() => cancelAnimationFrame(flight));
+  viewer.onSelect(run(async one => {
+    chosen = shapes.get(one?.objectId) ?? null;
+    here = chosen?.site ?? here;
+    if (way !== 'play') await WAYS[way]();
+  }));
+})();
 const paint = () => {
-  viewer.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--sky').trim());
+  viewer?.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--sky').trim());
   drawMaps();
 };
-paint();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   paint();
   draw();
 });
-viewer.setAmbientOcclusion({ enabled: true, intensity: 1 });
-viewer.setDetail({ ...viewer.getDetail(), minRadius: 1, movingMinRadius: 3 }); // in pixels: a machine is small when the whole depot is in view
 
 // The numbers of the viewer are exact near its zero, and not hundreds of kilometres from it. So its zero goes with the camera.
 // All places on this page are places on the map, in metres.
 let zero;
 const setZero = place => viewer.setFalseOrigin({ xyz: zero = place });
-setZero([0, 0, 0]);
+let seen = { target: [0, 0, 0], distance: 1, yaw: 270, pitch: 60 }; // what the camera sees, also when there is no viewer yet
+const angles = ({ yaw, pitch }) => [yaw, pitch].flatMap(angle => [Math.sin(angle * Math.PI / 180), Math.cos(angle * Math.PI / 180)]);
 const camera = () => {
-  const { target, eye, ...rest } = viewer.getCamera();
-  return { ...rest, target: target.map((value, i) => value + zero[i]), eye: eye.map((value, i) => value + zero[i]) };
+  if (viewer) {
+    const { target, distance, yaw, pitch } = viewer.getCamera();
+    seen = { target: target.map((value, i) => value + zero[i]), distance, yaw, pitch };
+  }
+  const [sy, cy, sp, cp] = angles(seen);
+  return { ...seen, eye: [cp * cy, cp * sy, sp].map((value, i) => seen.target[i] + value * seen.distance) };
 };
-const aim = ({ target, ...rest }) => viewer.setCamera({ ...rest, target: target.map((value, i) => value - zero[i]) });
+const aim = to => {
+  seen = to;
+  viewer?.setCamera({ ...to, target: to.target.map((value, i) => value - zero[i]) });
+};
 
 let known = ''; // what the last frame has
-let seen = ''; // where the camera was then
-viewer.onFrame(() => {
+let drawn = ''; // where the camera was then
+function everyFrame() {
   const now = camera();
   if (now.distance < 2e4 && Math.hypot(...now.target.map((value, i) => value - zero[i])) > 2e4) { // too far to see it happen
     setZero(now.target.map(Math.round));
     aim(now);
   }
-  if (seen !== (seen = JSON.stringify(now))) draw();
+  if (drawn !== (drawn = JSON.stringify(now))) draw();
   const { loaded, needed, total } = viewer.bytes();
   const next = `${loaded} ${needed} ${total} ${shapes.size}`;
   if (!total || known === next) return;
   known = next;
   $('viewUse').textContent = `This view needs ${size(needed)} of ${size(total)}, and has ${size(loaded)}. ${shapes.size ? `${sites.length === 1 ? 'The file has' : `The ${sites.length} files have`} ${counted(shapes.size, 'shape')}.` : ''}`;
   drawMap('viewMap', Array.from({ length: 80 }, (_, i) => Number(i < loaded / total * 80)));
-});
+}
 
 let flight = 0;
-viewer.onUserNavigate(() => cancelAnimationFrame(flight));
 function fly(to) {
   cancelAnimationFrame(flight);
   const from = camera();
@@ -657,27 +775,41 @@ function fly(to) {
   step();
 }
 const narrow = () => Math.max(1, 1.25 * $('canvas').clientHeight / $('canvas').clientWidth); // on a phone, the width decides
-const goHome = () => fly({ ...HOME, distance: HOME.distance * narrow() });
+let home; // where "See all" goes
+let ground; // what the minimap shows: { middle, reach }
+/** All that is in the view: the country, and each own file. */
+function fit() {
+  const points = [...land(), ...own().flatMap(({ middle: [x, y], far }) => [-far, far].flatMap(gap => [[x + gap, y], [x, y + gap]]))];
+  if (!points.length) return;
+  const middle = [0, 1].map(axis => (Math.min(...points.map(point => point[axis])) + Math.max(...points.map(point => point[axis]))) / 2);
+  const reach = Math.max(...points.map(point => Math.hypot(point[0] - middle[0], point[1] - middle[1])));
+  ground = { middle, reach };
+  home = land().length ? { target: [middle[0], middle[1] - 0.13 * reach, 0], distance: 1.9 * reach, yaw: 270, pitch: 60 } : { ...frame([...shapes.values()]), yaw: 305, pitch: 32 };
+}
+const homeView = () => ({ ...home, distance: home.distance * narrow() });
+const goHome = () => fly(homeView());
 
 /** Reads what the viewer has. An element that has a new shape keeps what is known about it. */
 async function readObjects() {
+  const rows = await viewer.getObjects();
   const of = new Map(sites.map(site => [site.sourceId, site]));
-  const old = new Map(sites.map(site => [site, site.objects]));
-  for (const site of sites) site.objects = new Map();
+  const next = new Map(sites.map(site => [site, new Map()]));
   shapes = new Map();
   const inTheWay = [];
-  for (const row of await viewer.getObjects()) {
+  for (const row of rows) {
     const site = of.get(row.sourceId);
-    if (!own && HIDE.test(row.name)) inTheWay.push(row.objectId);
+    if (!site) continue; // it is on its way: it comes into the list when all of it is there
+    if (!site.own && HIDE.test(row.name)) inTheWay.push(row.objectId);
     else {
-      const one = { machine: machines.get(row.name?.match(/\b[A-Z]{2}-\d{3}\b/)?.[0]), look: 1, ...old.get(site).get(row.guid), ...row, site };
-      site.objects.set(row.guid, one);
+      const one = { look: 1, ...site.objects.get(row.guid), machine: site.own ? undefined : machines.get(row.name.match(/\b[A-Z]{2}-\d{3}\b/)?.[0]), ...row, site };
+      next.get(site).set(row.guid, one);
       shapes.set(row.objectId, one);
     }
   }
-  if (own) for (const { objects } of sites) { // the rooms hide what is in them, but some files have only rooms
-    const rooms = [...objects.values()].filter(one => one.type === 'IfcSpace');
-    if (rooms.length < objects.size) for (const { guid, objectId } of rooms) {
+  for (const [site, objects] of next) {
+    site.objects = objects;
+    const rooms = site.own ? [...objects.values()].filter(one => one.type === 'IfcSpace') : [];
+    if (rooms.length < objects.size) for (const { guid, objectId } of rooms) { // they hide what is in them, but some files have only rooms
       objects.delete(guid);
       shapes.delete(objectId);
       inTheWay.push(objectId);
@@ -689,17 +821,19 @@ async function readObjects() {
 /** Where the camera has to be to see these elements. */
 function frame(some) {
   viewer.setSelection(some.map(one => one.objectId));
+  const before = camera();
   viewer.frameSelection();
   viewer.setSelection([]);
   const { target, distance } = camera();
+  aim(before);
   return { target, distance };
 }
 
 let picked = null; // what was chosen in a list
-/** How many machines each site has on this day, how many shapes a file has, or how many of what was chosen. */
+/** How many machines each site has on this day, or how many of what was chosen in a list. */
 function count() {
   for (const site of sites) site.out = 0;
-  const all = picked ? new Map(picked.map(one => [one.machine ?? one, one.site])) : own ? [...shapes.values()].map(one => [one, one.site]) : [...machines.values()].map(one => [one, byId.get(hireOf(one)?.site) ?? depot]);
+  const all = picked ? new Map(picked.map(one => [one.machine ?? one, one.site])) : [...machines.values()].map(one => [one, byId.get(hireOf(one)?.site) ?? depot]);
   for (const [, site] of all) site.out++;
   draw();
 }
@@ -716,17 +850,18 @@ function only(some) {
   viewer.setColor([...ids], BUSY);
 }
 
-/** Shows each element as it is on this day: 0 not there, 1 there, 2 worked on. A machine is on one site or in the depot. Own files are whole, but not when their work is shown. */
+/** Shows each element as it is on this day: 0 not there, 1 there, 2 worked on. A machine is on one site or in the depot. An own file is whole, but not when its work is followed. */
 function show(some = sites) {
   const next = [[], [], []];
   for (const site of some) for (const one of site.objects.values()) {
     const { machine, made, used, gone } = one;
-    const works = [made, gone].some(work => work && work[0] <= day && day <= work[1]);
+    const at = site.own ? ownDay : day;
+    const works = [made, gone].some(work => work && work[0] <= at && at <= work[1]);
     let there;
-    if (own && way !== 'play') there = true;
+    if (site.own && !(way === 'play' && followed.includes(site))) there = true;
     else if (machine) there = site === depot ? !hireOf(machine) : hireOf(machine)?.site === site.id;
-    else there = !(made ?? used ?? gone) || (day >= ((made ?? used)?.[0] ?? 0) && day <= (gone?.[1] ?? (made ? Infinity : used[1])));
-    const look = !there ? 0 : works && way === 'play' ? 2 : 1;
+    else there = !(made ?? used ?? gone) || (at >= ((made ?? used)?.[0] ?? 0) && at <= (gone?.[1] ?? (made ? Infinity : used[1])));
+    const look = !there ? 0 : works && way === 'play' && followed.includes(site) ? 2 : 1;
     if (one.look !== look) next[look].push(one.objectId);
     one.look = look;
   }
@@ -738,20 +873,8 @@ function show(some = sites) {
 }
 const hireOf = machine => machine.hires.find(({ from, to }) => from <= day && day <= to);
 
-viewer.onSelect(run(async one => {
-  chosen = shapes.get(one?.objectId) ?? null;
-  here = chosen?.site ?? here;
-  if (way !== 'play') await WAYS[way]();
-}));
-
 /* ---- The country: what is seen from far, and the minimap ---- */
 
-/** What the minimap shows, so that all of these places are in it. */
-function around(points) {
-  const middle = [0, 1].map(axis => (Math.min(...points.map(point => point[axis])) + Math.max(...points.map(point => point[axis]))) / 2);
-  return { middle, reach: Math.max(...points.map(point => Math.hypot(point[0] - middle[0], point[1] - middle[1]))) };
-}
-let ground = around(coast);
 const EYE = new Path2D('M0 0 L-9 -19 A21 21 0 0 1 9 -19 Z'), NORTH = new Path2D('M0 -20 L5 -11.5 H-5 Z');
 let hover = null; // the site at the pointer
 
@@ -776,15 +899,17 @@ function drawCountry(context, land, at, large, names) {
   context.strokeStyle = line;
   context.stroke();
   const marks = [];
-  for (const site of sites.toReversed()) { // the depot is on top
-    const spot = site.middle && at(site.middle);
-    if (!spot) continue; // not loaded yet, or behind the camera
+  for (const site of sites.toSorted((a, b) => a.own - b.own || (a === depot) - (b === depot))) { // the depot and own files are on top
+    if (!site.middle) continue; // it has just come into the view
+    const spot = at(site.middle);
+    if (!spot) continue; // behind the camera
     const { x, y } = spot;
-    const r = Math.min(18, 2 + Math.sqrt(site.out)) * large;
+    const r = (site.own ? 9 : Math.min(18, 2 + Math.sqrt(site.out))) * large;
     marks.push({ site, x, y, r });
-    context.fillStyle = site === here || (picked && site.out) ? BUSY : site === depot ? ink : !picked && (own || runs(site)) ? read : never;
+    context.fillStyle = site === here || (picked && site.out) ? BUSY : site === depot ? ink : !picked && (site.own || runs(site)) ? read : never;
     context.beginPath();
     if (site === depot) context.rect(x - r, y - r, 2 * r, 2 * r);
+    else if (site.own) context.roundRect(x - r, y - r, 2 * r, 2 * r, [0, r, r, r]); // a pin
     else context.arc(x, y, r, 0, 7);
     context.fill();
   }
@@ -795,9 +920,9 @@ function drawCountry(context, land, at, large, names) {
   context.strokeStyle = paper;
   context.fillStyle = ink;
   const written = []; // a name is left out where another one is
-  for (const { site, x, y, r } of marks.toSorted((a, b) => (b.site === hover) - (a.site === hover) || b.y - a.y)) {
-    if (site !== hover && !(names && x > 0 && x < width && y > 0 && y < height)) continue;
-    const text = own ? site.name : `${site.name}, ${site.out}`;
+  for (const { site, x, y, r } of marks.toSorted((a, b) => (b.site === hover) - (a.site === hover) || b.site.own - a.site.own || b.y - a.y)) {
+    if (site !== hover && !((names || site.own) && x > 0 && x < width && y > 0 && y < height)) continue;
+    const text = site.own ? site.name : `${site.name}, ${site.out}`;
     const half = context.measureText(text).width / 2 + 4;
     const [left, base] = [Math.max(half, Math.min(width - half, x)), y - r - 6 > 14 ? y - r - 6 : y + r + 16];
     if (written.some(one => Math.abs(one.left - left) < one.half + half && Math.abs(one.base - base) < 18)) continue;
@@ -812,21 +937,28 @@ const moves = []; // the way of each machine that leaves the depot or comes back
 const marks = { moves: [], map: [] }; // of the two canvases
 let drawing = 0;
 function draw() {
+  if (!ground) return; // the first numbers are not there yet
   cancelAnimationFrame(drawing);
-  const { eye, target, distance, yaw } = camera();
-  const project = place => viewer.projectWorld(place.map((value, i) => value - zero[i]));
-
+  const now = camera();
+  const { eye, distance, yaw } = now;
   const context = clear($('moves'));
+  const { clientWidth: width, clientHeight: height } = $('moves');
+  // How far a place is in front of the camera, and where it is on the screen. The view of the camera is 45 degrees high
+  const [sy, cy, sp, cp] = angles(now);
+  const [ahead, right, up] = [[-cp * cy, -cp * sy, -sp], [-sy, cy, 0], [-sp * cy, -sp * sy, cp]].map(axis => place => axis.reduce((sum, value, i) => sum + value * ((place[i] ?? 0) - eye[i]), 0));
+  const depth = place => ahead(place) - distance / 100;
+  const lens = height / 2 / Math.tan(Math.PI / 8);
+  const project = place => (depth(place) > 0 ? { x: width / 2 + right(place) / ahead(place) * lens, y: height / 2 - up(place) / ahead(place) * lens } : null);
+
   const near = 3000, far = 30000; // the country goes away on the way down: the shapes are behind this canvas
   context.globalAlpha = Math.max(0, Math.min(1, Math.log(distance / near) / Math.log(far / near)));
   marks.moves = [];
   if (context.globalAlpha) {
-    const depth = point => point.reduce((sum, value, i) => sum + (value - eye[i]) * (target[i] - eye[i]), 0) / distance - distance / 100;
-    const land = coast.map(point => [...point, 0]).flatMap((point, i, all) => { // cut where it goes behind the camera
+    const ground = land().map(point => [...point, 0]).flatMap((point, i, all) => { // cut where it goes behind the camera
       const next = all[(i + 1) % all.length], [a, b] = [depth(point), depth(next)];
-      return [...(a > 0 ? [point] : []), ...(a > 0 !== b > 0 ? [point.map((value, j) => value + (next[j] - value) * a / (a - b))] : [])];
+      return [...(a > 0 ? [point] : []), ...(a > 0 !== b > 0 ? [point.map((value, j) => value + (next[j] - value) * (a - 1e-6 * distance) / (a - b))] : [])];
     });
-    marks.moves = drawCountry(context, land.map(project).filter(Boolean), project, Math.min(1, $('moves').clientWidth / 800), own || distance < 2.5e5);
+    marks.moves = drawCountry(context, ground.map(project).filter(Boolean), project, Math.min(1, width / 800), distance < 2.5e5);
   }
 
   context.strokeStyle = context.fillStyle = BUSY;
@@ -861,7 +993,7 @@ function draw() {
     const [east, north] = [(x - middle[0]) * scale, (y - middle[1]) * scale];
     return { x: wide / 2 - east * sin + north * cos, y: wide / 2 + east * cos + north * sin };
   };
-  marks.map = drawCountry(map, coast.map(at), at, wide / 440, false);
+  marks.map = drawCountry(map, land().map(at), at, Math.min(1, wide / 440), wide > 300);
   const you = at(eye);
   const put = (shape, x, y, turn) => {
     map.save();
@@ -877,9 +1009,11 @@ function draw() {
   put(NORTH, wide - 22, 24, Math.atan2(cos, -sin));
   map.fillText('N', wide - 22, 29);
   const bar = 10 ** Math.floor(Math.log10(reach)); // in metres
-  map.strokeRect(10, wide - 9, bar * scale, 0);
   map.textAlign = 'left';
-  map.fillText(bar < 1000 ? `${bar} m` : `${bar / 1000} km`, 10, wide - 14);
+  if (wide > 110) {
+    map.strokeRect(10, wide - 9, bar * scale, 0);
+    map.fillText(bar < 1000 ? `${bar} m` : `${bar / 1000} km`, 10, wide - 14);
+  }
 
   drawing = moves.length && requestAnimationFrame(draw);
 }
@@ -903,6 +1037,16 @@ for (const [id, list, most] of [['canvas', 'moves', 8], ['map', 'map', 60]]) {
   });
 }
 
+const ZOOMS = [0.4, 0.65, 1, 1.6, 2.5]; // how large the minimap can be
+let zoom = 2;
+for (const [id, step] of [['smaller', -1], ['larger', 1]]) $(id).onclick = () => {
+  zoom += step;
+  $('mini').style.setProperty('--zoom', ZOOMS[zoom]);
+  $('smaller').disabled = !zoom;
+  $('larger').disabled = zoom === ZOOMS.length - 1;
+  draw();
+};
+
 /* ---- What can be done ---- */
 
 const panel = (...inside) => $('panel').replaceChildren(...inside.flat(Infinity).filter(Boolean));
@@ -910,13 +1054,42 @@ const table = rows => make('table', {}, make('tbody', {}, rows.map(([name, value
 
 /** A list. A click on a line shows only its members, or goes to its site. */
 function list(lines) {
-  const buttons = lines.map(({ name, members, site }) => (site ? make('button', { onclick: run(() => visit(site)) }, name) : make('button', { ariaPressed: 'false', onclick: event => {
-    const on = buttons.find(button => button.ariaPressed === 'true');
-    if (on) on.ariaPressed = 'false';
-    if (event.target !== on) event.target.ariaPressed = 'true';
-    only(event.target === on ? null : members);
-  } }, name)));
-  return make('table', {}, make('tbody', {}, lines.map(({ value }, i) => make('tr', {}, make('td', {}, buttons[i]), make('td', { className: 'number' }, value)))));
+  const buttons = lines.map(({ name, members, site }) => {
+    if (site) return sites.includes(site) ? make('button', { onclick: run(() => visit(site)) }, name) : name;
+    return make('button', { ariaPressed: 'false', onclick: event => {
+      const on = buttons.find(button => button.ariaPressed === 'true');
+      if (on) on.ariaPressed = 'false';
+      if (event.target !== on) event.target.ariaPressed = 'true';
+      only(event.target === on ? null : members);
+    } }, name);
+  });
+  return make('table', {}, make('tbody', {}, lines.map(({ value, name, site, canGo }, i) => make('tr', {}, make('td', {}, buttons[i]), make('td', { className: 'number' }, value), canGo ? make('td', { className: 'end' }, make('button', { className: 'x', ariaLabel: `Take ${name} out of the view`, title: 'Take it out of the view', onclick: run(() => takeOut([site])) }, '×')) : null))));
+}
+
+/** Takes models out of the view. Their files stay as they are. */
+async function takeOut(some) {
+  for (const site of some) {
+    viewer.removeModel(site.sourceId);
+    for (const { objectId } of site.objects.values()) shapes.delete(objectId);
+    if (site.changed) await ask(site, 'forget');
+    Object.assign(site, { sourceId: undefined, objects: new Map(), changed: false, reads: [] });
+  }
+  sites = sites.filter(site => !some.includes(site));
+  if (some.includes(chosen?.site)) chosen = null;
+  const gone = some.includes(here);
+  if (gone) here = null;
+  fit();
+  showReads();
+  showBack();
+  if (gone || !land().length) goHome();
+  const { scrollTop } = $('panel');
+  await go(way);
+  $('panel').scrollTop = scrollTop;
+}
+function showBack() {
+  const count = company.filter(site => !sites.includes(site)).length;
+  $('back').hidden = !count;
+  $('back').textContent = `Bring back ${counted(count, 'site')}`;
 }
 
 async function visit(site) {
@@ -930,36 +1103,51 @@ async function visit(site) {
 $('home').onclick = run(() => visit(null));
 
 const runs = site => site.first <= day && day <= site.last;
-const siteList = () => list(own ? sites.map(site => ({ name: site.name, site, value: counted(site.objects.size, 'shape') })) : [{ name: depot.name, site: depot, value: counted([...machines.values()].filter(one => !hireOf(one)).length, 'machine') }, ...[...building].sort((a, b) => runs(b) - runs(a) || a.name.localeCompare(b.name)).map(site => ({ name: site.name, site, value: day < site.first ? `starts ${date(site.first)}` : day > site.last ? 'finished' : `until ${date(site.last)}` }))]);
-const chooseSite = text => panel(make('h3', {}, `Choose a ${word()}`), make('p', {}, text), siteList());
+/** All models, first the files of the person. */
+function siteList(canGo) {
+  const part = (name, some, value) => some.length > 0 && [
+    make('div', { className: 'head' }, make('h4', {}, name), canGo && some.length > 1 ? make('button', { onclick: run(() => takeOut(some)) }, 'Take all out') : ''),
+    list(some.map(site => ({ name: site.name, site, value: value(site), canGo }))),
+  ];
+  const ofCompany = sites.filter(site => !site.own).sort((a, b) => (b === depot) - (a === depot) || runs(b) - runs(a) || a.name.localeCompare(b.name));
+  return [
+    part('Your files', own(), site => counted(site.objects.size, 'shape')),
+    part('The company', ofCompany, site => (site === depot ? counted([...machines.values()].filter(one => !hireOf(one)).length, 'machine') : day < site.first ? `starts ${date(site.first)}` : day > site.last ? 'finished' : `until ${date(site.last)}`)),
+  ];
+}
+const chooseSite = text => panel(make('h3', {}, 'Choose a model'), make('p', {}, text), siteList());
 const title = (name, below) => make('div', {}, make('h3', {}, name), make('p', { className: 'faint' }, below));
 
 let player = 0; // the timer of "Follow the work"
 const WAYS = {
   look() {
-    if (own) {
-      if (!here) return panel(title(counted(sites.length, 'file'), counted(shapes.size, 'shape')), siteList());
-      const classes = [...Map.groupBy(here.objects.values(), one => one.type)].sort(([, a], [, b]) => b.length - a.length);
-      return panel(
-        chosen ? title(chosen.name || chosen.type, `${chosen.type}, ${chosen.guid}`) : null,
-        title(here.name, counted(here.objects.size, 'shape')),
-        list(classes.map(([name, members]) => ({ name, members, value: thousands(members.length) }))),
-      );
-    }
     const out = [...machines.values()].filter(hireOf);
+    const head = chosen ? title(chosen.name || chosen.type, `${chosen.type}, ${chosen.guid}`) : null;
+    const end = here ? make('button', { onclick: run(() => takeOut([here])) }, 'Take it out of the view') : null;
+    if (!sites.length) return panel(make('h3', {}, 'Nothing is in the view'), make('p', {}, 'Drop your own .ifc files on this page, or bring back the sites.'));
     if (!here) return panel(
-      make('h3', {}, date(day, 'long')),
-      make('p', {}, `${building.filter(runs).length} of ${building.length} building sites run on this day. ${thousands(out.length)} of ${thousands(machines.size)} machines are out. The other ${thousands(machines.size - out.length)} are in the depot, in the middle.`),
-      make('p', { className: 'faint' }, 'A mark is as large as the number of machines that are there. Click a mark, or its place on the small map, to go to the site. Drop your own .ifc files on this page to see them here.'),
-      siteList(),
+      land().length ? [
+        make('h3', {}, date(day, 'long')),
+        make('p', {}, `${building().filter(runs).length} of ${counted(building().length, 'building site')} run on this day. ${thousands(out.length)} of ${thousands(machines.size)} machines are out. The other ${thousands(machines.size - out.length)} are in the depot.`),
+        make('p', { className: 'faint' }, 'A mark is as large as the number of machines that are there. Click a mark, or its place on the small map, to go to the site. Drop your own .ifc files on this page to see them here too.'),
+      ] : title(counted(sites.length, 'file'), counted(shapes.size, 'shape')),
+      siteList(true),
+    );
+    if (here.own) return panel(
+      head,
+      title(here.name, counted(here.objects.size, 'shape')),
+      here.placed ? null : make('p', { className: 'faint' }, 'This .ifc does not say where it is on the map. So it stands on free land in this country, and the other files that do not say it stand there too.'),
+      list([...Map.groupBy(here.objects.values(), one => one.type)].sort(([, a], [, b]) => b.length - a.length).map(([name, members]) => ({ name, members, value: thousands(members.length) }))),
+      end,
     );
     const members = [...here.objects.values()].filter(one => one.machine && one.look);
     const kinds = Map.groupBy(new Set(members.map(one => one.machine)), one => one.kind);
     panel(
-      chosen ? title(chosen.name || chosen.type, `${chosen.type}, ${chosen.guid}`) : null,
+      head,
       title(here.name, here === depot ? `What is not on a site on ${date(day)}` : `${date(here.first)} to ${date(here.last)}`),
       make('p', {}, `${thousands(here.objects.size)} shapes. ${kinds.size ? `The machines on ${date(day)}:` : `No machine is here on ${date(day)}.`}`),
       list([...kinds].map(([kind, some]) => ({ name: kind, members: members.filter(one => some.includes(one.machine)), value: some.length > 2 ? some.length : some.map(one => one.number).join(', ') }))),
+      end,
     );
   },
 
@@ -975,27 +1163,29 @@ const WAYS = {
         fail(error.message);
       }
     } }, text);
-    const questions = [make('h4', {}, building.length > 1 ? `Ask all ${building.length} ${word()}s` : 'Ask the whole file'), make('div', { className: 'row' },
-      own ? '' : question('Where are the machines?', () => {
+    const some = scope();
+    const mine = some[0]?.own; // own files, and not the sites
+    const questions = some.length > 0 && [make('h4', {}, some.length > 1 ? `Ask all ${some.length} ${mine ? 'files' : 'sites'}` : `Ask the whole ${mine ? 'file' : 'site'}`), make('div', { className: 'row' },
+      mine ? '' : question('Where are the machines?', () => {
         const kinds = [...Map.groupBy(machines.values(), one => one.kind)].map(([kind, some]) => ({ kind, out: some.filter(hireOf).length, all: some.length, members: [...shapes.values()].filter(one => one.machine?.kind === kind && one.look) }));
         return [make('p', {}, `Only the .ifcdata of the depot knows it. On sites, and all, on ${date(day)}:`), list(kinds.map(({ kind, out, all, members }) => ({ name: kind, members, value: `${out} of ${all}` })))];
       }),
-      own ? '' : question('How much is built?', async () => {
-        await work;
-        const lines = building.filter(runs).map(site => {
+      mine ? '' : question('How much is built?', async () => {
+        await Promise.all(some.map(site => site.work));
+        const lines = some.filter(runs).map(site => {
           const made = [...site.objects.values()].filter(one => one.made && !one.machine && !one.gone);
           return { name: site.name, site, part: made.filter(one => one.made[1] <= day).length / made.length };
         });
         return [make('p', {}, `How much of the building stands on ${date(day)}, from the programme of each site that runs:`), list(lines.sort((a, b) => a.part - b.part).map(({ part, ...line }) => ({ ...line, value: `${Math.round(part * 100)}%` })))];
       }),
       question('How much volume?', async () => {
-        await work;
+        await Promise.all(some.map(site => site.work));
         const sums = new Map();
         let count = 0;
-        await askAll('sums', (site, some) => {
+        await askAll(some, 'sums', (site, answers) => {
           count++;
-          if (last === 'How much volume?') answer.textContent = `${count} of ${building.length} ${word()}s have answered`;
-          for (const { name, elements } of some) {
+          if (last === 'How much volume?') answer.textContent = `${count} of ${some.length} have answered`;
+          for (const { name, elements } of answers) {
             const sum = sums.get(name) ?? sums.set(name, { name, volume: 0, built: 0, members: [] }).get(name);
             for (const [guid, volume] of elements) {
               const one = site.objects.get(guid);
@@ -1006,9 +1196,9 @@ const WAYS = {
           }
         });
         if (!sums.size) return [make('p', {}, 'No element here has a volume in its quantities.')];
-        return [make('p', {}, own ? 'The sums of the volumes that the elements have in their quantities:' : `Built on ${date(day)}, and in all, in m³:`), list([...sums.values()].map(({ volume, built, ...line }) => ({ ...line, value: `${own ? '' : `${thousands(Math.round(built))} of `}${thousands(Math.round(volume))}` })))];
+        return [make('p', {}, mine ? 'The sums of the volumes that the elements have in their quantities:' : `Built on ${date(day)}, and in all, in m³:`), list([...sums.values()].map(({ volume, built, ...line }) => ({ ...line, value: `${mine ? '' : `${thousands(Math.round(built))} of `}${thousands(Math.round(volume))}` })))];
       }))];
-    if (!chosen) return panel(make('h3', {}, `Click something ${own ? 'in the model' : 'on a site'}`), make('p', {}, `Only the .ifcdata of that ${word()} answers, and it reads only what the question needs.`), questions, answer);
+    if (!chosen) return panel(make('h3', {}, 'Click something in a model'), make('p', {}, 'Only the .ifcdata of that model answers, and it reads only what the question needs.'), questions, answer);
     say(`Asks ${chosen.site.name}`);
     const { name, isA, id, facts, tasks, sets } = await ask(chosen.site, 'about', chosen.guid);
     const { machine } = chosen;
@@ -1023,50 +1213,55 @@ const WAYS = {
   },
 
   async play() {
-    if (own) await work;
-    const dated = building.filter(site => site.first <= site.last); // an own file can be without dates
-    if (!dated.length) return panel(make('h3', {}, 'There is no work to follow'), make('p', {}, 'These files have no tasks with dates for their elements. An .ifc can have them as IfcTask, for example from Bonsai.'));
-    const first = Math.min(...dated.map(site => site.first)), last = Math.max(...dated.map(site => site.last));
-    day = Math.max(first, Math.min(last, day));
+    const some = scope();
+    const mine = some[0]?.own;
+    if (mine) await Promise.all(some.map(site => site.work));
+    followed = some.filter(site => site.first <= site.last); // an own file can be without dates
+    if (!followed.length) return panel(make('h3', {}, 'There is no work to follow'), make('p', {}, 'No task here has dates and elements. An .ifc can have them as IfcTask, for example from Bonsai.'));
+    const first = Math.min(...followed.map(site => site.first)), last = Math.max(...followed.map(site => site.last));
+    let now = Math.max(first, Math.min(last, mine ? ownDay : day));
     const heading = make('h3'), text = make('p'), moved = make('ul'), done = make('ul');
-    const bar = make('input', { type: 'range', min: first, max: last, value: day, ariaLabel: 'Day', oninput: () => step(Number(bar.value)) });
+    const bar = make('input', { type: 'range', min: first, max: last, value: now, ariaLabel: 'Day', oninput: () => step(Number(bar.value)) });
     const step = next => {
-      const [from, to] = [day, next];
-      day = next;
-      bar.value = day;
+      const [from, to] = [now, next];
+      now = next;
+      if (mine) ownDay = now;
+      else day = now;
+      bar.value = now;
       show();
       const names = [];
-      if (to >= from) for (const { number, kind, at, hires } of machines.values()) for (const hire of hires) for (const [when, out] of [[hire.from, true], [hire.to, false]]) {
+      if (to >= from && !mine) for (const { number, kind, at, hires } of machines.values()) for (const hire of hires) for (const [when, out] of [[hire.from, true], [hire.to, false]]) {
         if (!(when > from && when <= to) && !(from === to && when === to)) continue;
         const site = byId.get(hire.site);
+        if (!sites.includes(site)) continue;
         names.push(`${kind} ${number} ${out ? 'to' : 'back from'} ${site.name}`);
         if (from !== to && moves.length < 200) moves.push({ from: out ? at : site.middle, to: out ? site.middle : at, start: performance.now() });
       }
       draw();
-      const doing = building.flatMap(site => (site.tasks ?? []).filter(([, from, to]) => from <= day && day <= to).map(([name]) => `${site.name}: ${name}`));
-      heading.textContent = date(day, 'long');
-      text.textContent = `${own ? '' : `${counted(building.filter(runs).length, 'site')}, ${thousands([...machines.values()].filter(hireOf).length)} machines out, `}${counted(doing.length, 'task')}.`;
+      const doing = followed.flatMap(site => (site.tasks ?? []).filter(([, from, to]) => from <= now && now <= to).map(([name]) => `${site.name}: ${name}`));
+      heading.textContent = date(now, 'long');
+      text.textContent = `${mine ? '' : `${counted(followed.filter(runs).length, 'site')}, ${thousands([...machines.values()].filter(hireOf).length)} machines out, `}${counted(doing.length, 'task')}.`;
       moved.replaceChildren(...names.slice(0, 6).map(name => make('li', {}, name)), ...(names.length > 6 ? [make('li', {}, `and ${names.length - 6} more`)] : []));
       done.replaceChildren(...doing.filter((_, i) => i % Math.ceil(doing.length / 10) === 0).map(name => make('li', {}, name)));
     };
-    const pace = own ? Math.ceil((last - first) / 300) : 3; // days in a step
+    const pace = mine ? Math.ceil((last - first) / 300) : 3; // days in a step
     const play = make('button', { className: 'main', onclick: () => {
       if (player) return stop();
-      if (day >= last) step(first);
+      if (now >= last) step(first);
       play.textContent = 'Stop';
-      player = setInterval(() => (day >= last ? stop() : step(Math.min(last, day + pace))), 110);
+      player = setInterval(() => (now >= last ? stop() : step(Math.min(last, now + pace))), 110);
     } }, 'Play');
     const stop = () => {
       clearInterval(player);
       player = 0;
       play.textContent = 'Play';
     };
-    panel(make('div', { className: 'row' }, play), bar, heading, text, own ? null : [make('h4', {}, 'Machines on the move'), moved], make('h4', {}, 'Some of the tasks'), done, make('p', { className: 'faint' }, 'All dates are from the .ifcdata files. The viewer only shows and hides what is in the .ifcview files. Yellow is what is worked on.'));
-    step(day);
+    panel(make('div', { className: 'row' }, play), bar, heading, text, mine ? null : [make('h4', {}, 'Machines on the move'), moved], make('h4', {}, 'Some of the tasks'), done, make('p', { className: 'faint' }, 'All dates are from the .ifcdata files. The viewer only shows and hides what is in the .ifcview files. Yellow is what is worked on.'));
+    step(now);
   },
 
   async change(done) {
-    if (!chosen) return panel(make('h3', {}, 'Click what you want to change'), make('p', {}, `A new name needs only the .ifcdata of that ${word()}. A new shape needs the engine of IfcOpenShell too, which is loaded then.`));
+    if (!chosen) return panel(make('h3', {}, 'Click what you want to change'), make('p', {}, 'A new name needs only the .ifcdata of that model. A new shape needs the engine of IfcOpenShell too, which is loaded then.'));
     const { site, guid } = chosen;
     const { name, isA, id, height } = await ask(site, 'about', guid);
     const field = (label, props) => {
@@ -1082,6 +1277,7 @@ const WAYS = {
         const higher = heightField && Number(heightField.value) !== height ? Number(heightField.value) : 0;
         if (higher || Number(upField.value)) say('Loads the engine, and makes the new shape');
         const { shapes: made, text, took } = await ask(site, 'change', guid, { name: nameField.value, height: higher, up: Number(upField.value) });
+        site.changed = true;
         site.objects.get(guid).name = nameField.value;
         if (made.length) {
           const old = site.objects.get(guid).objectId;
@@ -1094,7 +1290,7 @@ const WAYS = {
           chosen = site.objects.get(guid);
           viewer.setSelection([chosen.objectId]);
         }
-        await WAYS.change(made.length ? `The engine got an .ifc of ${size(text)} with only this element, and made its shape in ${time(took)}. All else stayed as it is, in this ${word()} and in the others.` : `The new name is in the .ifcdata of ${site.name}. No shape was made.`);
+        await WAYS.change(made.length ? `The engine got an .ifc of ${size(text)} with only this element, and made its shape in ${time(took)}. All else stayed as it is, in this model and in the others.` : `The new name is in the .ifcdata of ${site.name}. No shape was made.`);
       }) }, nameLine, heightLine, upLine, make('button', { className: 'main' }, 'Change it')),
       typeof done === 'string' ? make('p', {}, done) : null,
     );
@@ -1116,47 +1312,59 @@ const WAYS = {
   },
 
   make() {
-    if (!here) return chooseSite(own ? 'IfcOpenShell makes two files from each .ifc. A new .ifc changes nothing for the others.' : 'IfcOpenShell makes the two files of a site from its .ifc. Each site has its own files, so a new .ifc of one site changes nothing for the others.');
+    if (!here) return chooseSite('IfcOpenShell makes the two files of a model from its .ifc. Each model has its own files, so a new .ifc of one changes nothing for the others.');
     panel(
       title('From one .ifc to two files', here.name),
-      make('p', {}, 'IfcOpenShell opens the .ifc and makes all shapes, and the viewer saves them as an .ifcview. The core sorts all data into an .ifcdata.'),
-      make('p', {}, `This is the only step that needs the whole .ifc. All of it happens in your browser, and only for this ${word()}.`),
+      make('p', {}, 'IfcOpenShell opens the .ifc and makes all shapes, and the viewer saves them as an .ifcview. In the meantime, the core sorts all data into an .ifcdata.'),
+      make('p', {}, 'This is the only step that needs the whole .ifc. All of it happens in your browser, and only for this model.'),
       make('button', { className: 'main', onclick: run(async () => {
-        say(`Writes the .ifc of this ${word()}`);
-        const made = await makeFiles(here, null, progress => say(`Makes the shapes: ${Math.round(progress)}%`));
+        const site = here;
+        const made = await makeFiles(site, await ask(site, 'text'));
         await readObjects();
-        for (const one of here.objects.values()) one.look = 1; // the viewer shows all of a new file
-        show([here]);
+        for (const one of site.objects.values()) one.look = 1; // the viewer shows all of a new file
+        show([site]);
         await showMade([made]);
-      }) }, `Make them for this ${word()}`),
+      }) }, 'Make them for this model'),
     );
   },
 };
 
-/** Makes the two files of a site from an .ifc, or from the .ifc that is in its .ifcdata, and puts them into the view. */
-async function makeFiles(site, ifc, onProgress) {
-  const { sourceId, sessionModelId } = viewer.streamBegin({ name: site.name });
-  let count = 0;
-  let made;
-  try {
-    made = await post(false, site, 'make', [ifc], ({ shapes, progress }) => {
-      count += shapes.length;
-      viewer.streamShapes(sessionModelId, shapes);
-      onProgress(progress);
-    });
-    if (!count) throw new Error('No shape came out of it. This page has only the small kernel, Manifold.');
-  } catch (error) {
-    viewer.streamCancel(sessionModelId);
-    throw error;
-  }
+/** Makes the two files of a model from an .ifc, and puts them into the view. */
+async function makeFiles(site, ifc) {
   const start = performance.now();
-  const ifcview = new Blob([await viewer.streamEnd(sessionModelId, { georef: made.georef, sidecar: true })]);
-  const saved = performance.now() - start;
-  viewer.removeModel(sourceId);
+  const next = { own: site.own }; // the new model in the view
+  let count = 0;
+  const tellPack = newJob(site.name, ifc.size * 0.3), tellShapes = newJob(site.name, ifc.size * 0.7);
+  const [packed, drawn] = await Promise.allSettled([
+    giveMaker('pack', ifc, ({ step, part }) => tellPack(step, part)).finally(() => tellPack('', 1)),
+    (async () => {
+      const { sourceId, sessionModelId } = viewer.streamBegin({ name: site.name });
+      const made = await giveMaker('shapes', ifc, ({ shapes, step, part }) => {
+        if (step) return tellShapes(step, part);
+        count += shapes.length;
+        viewer.streamShapes(sessionModelId, shapes);
+      }).catch(error => {
+        viewer.streamCancel(sessionModelId);
+        throw error;
+      });
+      tellShapes(`Saves ${counted(count, 'shape')} as an .ifcview`, 0.97);
+      const ifcview = count && new File([await viewer.streamEnd(sessionModelId, { georef: made.georef, sidecar: true })], `${site.id}.ifcview`);
+      viewer.removeModel(sourceId);
+      if (!count) throw new Error('No shape came out of it. This page has only the small kernel, Manifold.');
+      await load(next, () => viewer.addFile(ifcview));
+      return { ...made, ifcview };
+    })().finally(() => tellShapes('', 1)),
+  ]);
+  const bad = [packed, drawn].find(one => one.reason);
+  if (bad) {
+    if (next.sourceId !== undefined) viewer.removeModel(next.sourceId);
+    throw bad.reason;
+  }
+  const { data, took } = packed.value;
+  if (site.changed) await ask(site, 'forget');
   if (site.sourceId !== undefined) viewer.removeModel(site.sourceId);
-  await load(site, () => viewer.addFile(new File([ifcview], `${site.id}.ifcview`)));
-  Object.assign(site, { input: made.data, size: made.data.size, key: ++keys });
-  return { ...made, site, count, ifcview, saved };
+  Object.assign(site, { ...next, changed: false, file: drawn.value.ifcview, input: data, size: data.size, key: ++keys, reads: [] });
+  return { ...drawn.value, site, count, data, packed: took, length: ifc.size, all: performance.now() - start };
 }
 
 /** Says what became of each .ifc, with the files to save. */
@@ -1164,14 +1372,14 @@ async function showMade(made) {
   const sum = value => made.reduce((all, one) => all + value(one), 0);
   const link = (site, blob, type, text) => make('a', { className: 'save', href: URL.createObjectURL(blob), download: `${site.id}.${type}` }, text);
   const missing = sum(one => one.missing);
-  const [{ site, count, ifcview, data, saved, times }] = made;
+  const [{ site, count, ifcview, data, packed, all, times }] = made;
   const start = performance.now();
   if (made.length === 1) await ask(site, 'about', site.objects.keys().next().value);
   panel(
     title(`${size(sum(one => one.length))} became ${size(sum(one => one.ifcview.size + one.data.size))}`, made.length === 1 ? site.name : `${made.length} files`),
     made.length === 1 ? [
-      make('h4', {}, 'With the .ifc, once'),
-      table([['Load IfcOpenShell', times.start < 1 ? 'It was there' : time(times.start)], ['Open the .ifc', time(times.open)], [`Make ${counted(count, 'shape')}`, time(times.shapes)], ['Save the .ifcview', time(saved)], ['Make the .ifcdata', time(times.pack)]]),
+      make('h4', {}, `With the .ifc, once: ${time(all)}`),
+      table([['Start IfcOpenShell', time(times.start)], ['Open the .ifc', time(times.open)], [`Make ${counted(count, 'shape')}`, time(times.shapes)], ['Make the .ifcdata, in the meantime', time(packed)]]),
       make('h4', {}, 'With the two files, each time'),
       table([['Open the .ifcdata, and ask about an element', time(performance.now() - start)]]),
       make('p', {}, link(site, ifcview, 'ifcview', `Save ${site.id}.ifcview (${size(ifcview.size)})`)), make('p', {}, link(site, data, 'ifcdata', `Save ${site.id}.ifcdata (${size(data.size)})`)),
@@ -1180,71 +1388,53 @@ async function showMade(made) {
       list(made.map(({ site, ifcview, data }) => ({ name: site.name, site, value: [link(site, ifcview, 'ifcview', '.ifcview'), ' ', link(site, data, 'ifcdata', '.ifcdata')] }))),
     ],
     missing ? make('p', {}, `${counted(missing, 'element')} got no shape. This page has only the small kernel, Manifold. The package of IfcOpenShell also has OpenCASCADE, which can make more shapes.`) : null,
-    made.length === 1 ? make('p', {}, `This ${word()} on the screen comes from these two files now.`) : null,
+    made.length === 1 ? make('p', {}, 'This model on the screen comes from these two files now.') : null,
   );
 }
 
-/** Opens the files that a person gives. The first ones take the place of the company, and the next ones come with them. */
+/** Opens the files that a person gives, and adds them to the view. The page can be used in the meantime. */
 async function openFiles(files) {
   const byName = Map.groupBy(files.filter(({ name }) => /\.(ifc|ifcview|ifcdata)$/i.test(name)), ({ name }) => name.replace(/\.\w+$/, ''));
-  if (!byName.size) throw new Error('This page opens .ifc, .ifcview and .ifcdata files');
-  if (!own) {
-    own = true;
-    startWorkers();
-    viewer.clearScene();
-    setZero([0, 0, 0]); // or the viewer chooses one
-    sites = building = [];
-    depot = null;
-    coast = [];
-    machines = new Map();
-    moves.length = 0;
-    shapes = new Map();
-    $('home').textContent = 'All files';
-    $('back').hidden = false;
-  }
-  here = chosen = null;
-  await go('make');
-  say(`Reads ${counted(byName.size, 'file')}`);
-  const progress = new Map([...byName.keys()].map(id => [id, 0]));
-  const made = [], failed = [];
-  await Promise.all([...byName].map(async ([id, some], i) => {
+  if (!byName.size) return fail('This page opens .ifc, .ifcview and .ifcdata files');
+  const opened = [], made = [], failed = [];
+  await Promise.all([...byName].map(async ([id, some]) => {
     const [ifc, ifcview, ifcdata] = ['ifc', 'ifcview', 'ifcdata'].map(type => some.find(({ name }) => name.toLowerCase().endsWith(`.${type}`)));
-    const site = { id, name: id, input: ifcdata, size: ifcdata?.size, key: ++keys, objects: new Map(), worker: workers[(sites.length + i) % workers.length] };
-    const onProgress = part => {
-      progress.set(id, part);
-      say(`Makes the shapes${progress.size > 1 ? ` of ${progress.size} files` : ''}: ${Math.round([...progress.values()].reduce((sum, one) => sum + one) / progress.size)}%`);
-    };
+    const site = { id, name: id, own: true, file: ifcview, input: ifcdata, size: ifcdata?.size, key: ++keys, worker: workers[keys % MOST], objects: new Map(), out: 0, reads: [] };
     try {
+      if (!ifc && !ifcdata) throw new Error('It has only shapes. Open its .ifcdata or its .ifc with it.');
+      await viewerReady;
       if (ifcview && ifcdata) await load(site, () => viewer.addFile(ifcview));
-      else if (ifc || ifcdata) made.push(await makeFiles(site, ifc, onProgress));
-      else throw new Error('It has only shapes. Open its .ifcdata or its .ifc with it.');
-      const old = sites.findIndex(one => one.id === id);
-      if (old >= 0) viewer.removeModel(sites.splice(old, 1)[0].sourceId);
-      sites.push(site);
+      else made.push(await makeFiles(site, ifc ?? await ask(site, 'text')));
+      opened.push(site);
     } catch (error) {
       console.error(error);
       failed.push(`${id}: ${error.message}`);
     }
-    onProgress(100);
   }));
-  if (sites.length) {
-    await readObjects();
-    for (const site of sites) ({ target: site.middle, distance: site.far } = frame([...site.objects.values()]));
-    HOME = { ...frame([...shapes.values()]), yaw: 305, pitch: 32 };
-    ground = around(sites.flatMap(({ middle: [x, y], far }) => [-far, far].flatMap(gap => [[x + gap, y], [x, y + gap]])));
-    aim({ ...HOME, distance: HOME.distance * narrow() });
-    countReads();
-    readWork();
-    if (sites.length === 1) [here] = sites;
-    if (made.length) await showMade(made);
-    else await go('look');
-    count();
-  }
-  if (failed.length) fail(failed.join('\n'));
+  while (busy) await busy; // now all of them come into the view at once
+  await run(async () => {
+    if (opened.length) {
+      const old = own().filter(site => byName.has(site.id) && opened.some(({ id }) => id === site.id)); // a file with the same name is a new version of it
+      if (old.length) await takeOut(old);
+      sites.push(...opened);
+      await readObjects();
+      for (const site of opened) putOnMap(site);
+      fit();
+      readWork(opened);
+      here = opened.length === 1 ? opened[0] : null;
+      chosen = null;
+      const { target, distance } = frame(opened.flatMap(site => [...site.objects.values()]));
+      fly({ target, distance: distance * 0.75 * narrow(), yaw: 305, pitch: 32 });
+      await go(made.length ? 'make' : 'look');
+      if (made.length) await showMade(made);
+    }
+    if (failed.length) fail(failed.join('\n'));
+  })();
 }
 
 async function go(next) {
   if (player) $('panel').querySelector('.main').click();
+  $('state').textContent = '';
   only(null);
   way = next;
   show();
@@ -1254,67 +1444,95 @@ async function go(next) {
 }
 for (const button of document.querySelectorAll('[data-way]')) button.onclick = run(() => go(button.dataset.way));
 
-const take = async files => {
-  while (busy) await busy; // the company comes first, if it is still on its way
-  await run(() => openFiles(files))();
-};
 $('own').onchange = () => {
-  take([...$('own').files]);
+  openFiles([...$('own').files]);
   $('own').value = '';
 };
-$('back').onclick = () => location.reload();
-addEventListener('dragover', event => {
-  event.preventDefault();
+$('own').parentElement.onpointerenter = () => warm(2);
+$('own').onfocus = () => warm(2);
+$('back').onclick = run(openCompany);
+addEventListener('dragenter', ({ dataTransfer }) => {
+  if (!dataTransfer.types.includes('Files')) return;
   document.body.classList.add('over');
+  warm(2 * dataTransfer.items.length); // the engine loads while the person looks where to drop: nothing of it before
 });
+addEventListener('dragover', event => event.preventDefault());
 addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('over'); });
 addEventListener('drop', event => {
   event.preventDefault();
   document.body.classList.remove('over');
-  take([...event.dataTransfer.files]);
+  openFiles([...event.dataTransfer.files]);
 });
 
 /* ---- The start ---- */
 
-let work; // is done when all sites have said what they build, and when
-function readWork() {
-  work = askAll('work', (site, { tasks, spans }) => {
+/** Asks models what they build, and when. */
+function readWork(some) {
+  for (const site of some) if (site !== depot) site.work = (async () => {
+    const { tasks, spans } = await post(true, site, 'work', []);
     site.tasks = tasks;
-    if (own) [site.first, site.last] = [Math.min(...tasks.map(([, from]) => from)), Math.max(...tasks.map(([, , to]) => to))];
+    if (site.own) [site.first, site.last] = [Math.min(...tasks.map(([, from]) => from)), Math.max(...tasks.map(([, , to]) => to))];
     for (const [guid, span] of spans) if (site.objects.has(guid)) Object.assign(site.objects.get(guid), span);
     show([site]);
-  });
+  })();
 }
 
-/** Puts one site into the view. The viewer moves it to its place on the map. */
+/** Puts a model into the view. The viewer moves it to its place on the map. */
 async function load(site, add) {
   site.sourceId = await add();
   await new Promise(resolve => arrives.set(site.sourceId, resolve));
+  if (!site.own) return;
+  const { hasCoordinateOperation, matrix } = viewer.getModelGeoref(site.sourceId);
+  site.placed = hasCoordinateOperation && Math.hypot(matrix[12], matrix[13]) > 0; // some files have an empty place on the map
+  if (!site.placed) viewer.setModelTransform(site.sourceId, { b: [...free, 0] });
+}
+
+/** Finds out where a model is, and how far away one sees all of it. */
+function putOnMap(site) {
+  ({ target: site.middle, distance: site.far } = frame([...site.objects.values()]));
+}
+
+/** Puts the sites of the company into the view that are not there. */
+async function openCompany() {
+  const tell = newJob('The company', 1);
+  const some = company.filter(site => site.sourceId === undefined);
+  const before = camera();
+  const first = some.length === sites.length || !sites.length; // then the viewer goes to the first file
+  sites = [...company, ...own()];
+  tell('Loads the viewer, 0.5 MB of WebAssembly', 0.1);
+  await viewerReady;
+  let there = 0;
+  await Promise.all(some.map(async site => {
+    await load(site, () => (site.file ? viewer.addFile(site.file) : viewer.addUrl(new URL(site.view, location.href).href)));
+    if (first) aim(before);
+    there++;
+    tell(`Opens ${there} of ${some.length} .ifcview files, only the head of each`, 0.2 + 0.7 * there / some.length);
+  }));
+  await readObjects();
+  for (const site of some) putOnMap(site);
+  fit();
+  readWork(some);
+  showBack();
+  tell('', 1);
+  await go('look'); // now the page can be used, and the programmes are read in the meantime
 }
 
 $('dataUse').textContent = 'Not opened yet.';
 $('codeUse').textContent = 'Nothing of it is loaded.';
-drawMap('dataMap', use.cells);
+drawMap('viewMap', Array(80).fill(0));
 drawMap('codeMap', Array(36).fill(0));
 await run(async () => {
-  const fleet = ask(depot, 'hires');
-  let there = 0;
-  await Promise.all(sites.map(async site => {
-    await load(site, () => viewer.addUrl(new URL(site.view, location.href).href));
-    site.middle = viewer.getModelGeoref(site.sourceId).matrix.slice(12, 15);
-    aim({ ...HOME, distance: HOME.distance * narrow() }); // the viewer goes to the first file
-    say(`${++there} of ${sites.length} sites are there`);
-  }));
-  machines = new Map((await fleet).map(one => [one.number, one]));
-  await readObjects();
-  for (const site of sites) {
-    ({ target: site.middle, distance: site.far } = frame([...site.objects.values()]));
+  // The .ifcdata of the depot knows where all machines go. So the country and its numbers are there before the viewer
+  machines = new Map((await ask(depot, 'hires')).map(one => [one.number, one]));
+  for (const site of company) {
     const hires = [...machines.values()].flatMap(one => one.hires).filter(hire => hire.site === site.id);
     [site.first, site.last] = [Math.min(...hires.map(({ from }) => from)), Math.max(...hires.map(({ to }) => to))];
   }
-  aim({ ...HOME, distance: HOME.distance * narrow() });
-  await go('look');
-  readWork(); // the view is ready, and the page can be used in the meantime
+  fit();
+  aim(homeView());
+  count();
+  WAYS.look();
+  await openCompany();
 })();
 </script>
 </body>
