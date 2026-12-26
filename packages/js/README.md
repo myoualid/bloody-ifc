@@ -2,6 +2,10 @@
 
 # @aeco-dev/bloody-ifc
 
+> **bloody-ifc is the data part of Bloody IFC, a community build of [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell).** It is not an official release. This is its package for TypeScript and JavaScript. IfcOpenShell v0.9.0 does not have the `.ifcdata` format, and no PR has been opened upstream, because this is a project of its own.
+>
+> [What it adds](https://github.com/myoualid/bloody-ifc#readme), and the [core](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#bloody-ifc) and the [viewer](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#bloody-ifc) of Bloody IFC.
+
 An `.ifcdata` is an IFC file as a store on a disk. It opens at once, reads only what is asked for, and can be changed. This is the package for
 TypeScript and JavaScript, in a browser and in Node. [How it works](https://myoualid.github.io/bloody-ifc/) has the format, the
 process and the numbers, and there is a [page to try it](https://myoualid.github.io/bloody-ifc/demo/).

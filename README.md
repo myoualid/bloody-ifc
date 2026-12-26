@@ -2,6 +2,17 @@
 
 # bloody-ifc
 
+> **bloody-ifc is the data part of Bloody IFC, a community build of [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell).** It is not an official release. The other parts are the [core](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#bloody-ifc) for C++, Python and TypeScript, and the [viewer](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#bloody-ifc).
+>
+> IfcOpenShell v0.9.0 has nothing of what is here. It adds:
+>
+> - the `.ifcdata` format, a store on the disk that opens at once and reads only what is asked for;
+> - one core with the same questions and changes for a shell, C, C++, Python and TypeScript;
+> - the relations of a model as a graph, to follow from one entity to the next;
+> - files that `ifcopenshell.util` and `ifcopenshell.api` can work on.
+>
+> It is a project of its own, so no PR has been opened upstream.
+
 An `.ifcdata` is an IFC file as a store on a disk. It has all that the `.ifc` has: each entity, attribute, relation and
 shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes. You can
 change it and save it, and IfcOpenShell can make shapes from a part of it.
