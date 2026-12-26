@@ -52,13 +52,21 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   #moves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #home { position: absolute; left: 1rem; top: 1rem; }
-  #mini { position: absolute; right: 1rem; bottom: 1rem; margin: 0; width: min(clamp(7rem, 26cqw, 12.5rem) * var(--zoom, 1), 100cqw - 2rem, 100cqh - 2rem); aspect-ratio: 1; }
-  #map { display: block; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 3px; background: var(--sky); cursor: pointer; }
-  #mini div { position: absolute; right: .3rem; bottom: .3rem; display: flex; gap: .25rem; opacity: 0; transition: opacity .15s; }
-  #mini:is(:hover, :focus-within) div { opacity: 1; }
-  @media (hover: none) { #mini div { opacity: 1; } }
+  #mini { position: absolute; right: 1rem; bottom: 1rem; margin: 0; width: clamp(7rem, 26cqw, 12.5rem); aspect-ratio: 1; }
+  #mini.full { inset: 0; width: auto; aspect-ratio: auto; }
+  #mini.full ~ #home { display: none; }
+  #map { display: block; width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 3px; background: var(--sky); cursor: grab; touch-action: none; }
+  .full #map { border: 0; border-radius: 0; }
+  #mini div { position: absolute; display: flex; gap: .25rem; opacity: 0; transition: opacity .15s; }
+  #mini div:first-of-type { left: .3rem; top: .3rem; }
+  #mini div:last-of-type { right: .3rem; bottom: .3rem; }
+  #mini:is(:hover, :focus-within, .full) div { opacity: 1; }
+  @media (hover: none) { #mini div:first-of-type { opacity: 1; } }
   #mini button, .x { width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; }
-  #news { position: absolute; left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); display: grid; gap: .5rem; justify-items: start; }
+  #mini svg { width: 14px; height: 14px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  #mini.full #full svg:first-child, #mini:not(.full) #full svg:last-child { display: none; }
+  #showMap { position: absolute; right: 1rem; bottom: 1rem; }
+  #news { position: absolute; left: 1rem; bottom: 1rem; max-width: calc(100% - 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; justify-items: start; }
   #jobs { width: 26rem; max-width: 100%; padding: .5rem .65rem .6rem; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; }
   #jobs li { overflow-wrap: anywhere; color: var(--faint); }
   #jobs b { font-weight: 600; color: var(--ink); }
@@ -124,7 +132,7 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
     <div><h2>Your own models</h2><div class="row"><label class="pick">Open files<input type="file" id="own" accept=".ifc,.ifcview,.ifcdata" multiple></label><button id="back" hidden></button></div></div>
   </nav>
 </header>
-<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are" title="Click a model to go there"></canvas><div><button id="smaller" aria-label="Smaller map" title="Smaller map">&minus;</button><button id="larger" aria-label="Larger map" title="Larger map">+</button></div></figure><button id="home">See all</button><div id="news"><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
+<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are"></canvas><div><button id="close" aria-label="Minimise the map" title="Minimise the map"><svg viewBox="0 0 14 14"><path d="M2 11.5H12"/></svg></button><button id="full" aria-label="Maximise the map" title="Maximise the map"><svg viewBox="0 0 14 14"><path d="M2 5V2H5M9 2H12V5M12 9V12H9M5 12H2V9"/></svg><svg viewBox="0 0 14 14"><path d="M5 2V5H2M12 5H9V2M9 12V9H12M2 9H5V12"/></svg></button></div><div><button id="zoomOut" aria-label="Zoom out of the map" title="Zoom out">&minus;</button><button id="zoomIn" aria-label="Zoom into the map" title="Zoom in">+</button></div></figure><button id="showMap" hidden>Map</button><button id="home">See all</button><div id="news"><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
 <section id="panel" aria-live="polite"></section>
 <footer>
   <div><h2>.ifcview</h2><canvas id="viewMap"></canvas><p id="viewUse"></p></div>
@@ -757,6 +765,8 @@ function everyFrame() {
 let flight = 0;
 function fly(to) {
   cancelAnimationFrame(flight);
+  mapView.middle = to.target.slice(0, 2);
+  if ($('mini').classList.contains('full')) sizeMap('small'); // to see the way
   const from = camera();
   const start = performance.now();
   const far = Math.hypot(...to.target.map((value, i) => value - from.target[i]));
@@ -787,7 +797,10 @@ function fit() {
   home = land().length ? { target: [middle[0], middle[1] - 0.13 * reach, 0], distance: 1.9 * reach, yaw: 270, pitch: 60 } : { ...frame([...shapes.values()]), yaw: 305, pitch: 32 };
 }
 const homeView = () => ({ ...home, distance: home.distance * narrow() });
-const goHome = () => fly(homeView());
+function goHome() {
+  mapView.zoom = 1;
+  fly(homeView());
+}
 
 /** Reads what the viewer has. An element that has a new shape keeps what is known about it. */
 async function readObjects() {
@@ -935,6 +948,7 @@ function drawCountry(context, land, at, large, names) {
 
 const moves = []; // the way of each machine that leaves the depot or comes back, for a moment
 const marks = { moves: [], map: [] }; // of the two canvases
+const mapView = { zoom: 1, middle: [0, 0], scale: 1, sin: 0, cos: 1 }; // what the minimap shows: a zoom of 1 is all of it
 let drawing = 0;
 function draw() {
   if (!ground) return; // the first numbers are not there yet
@@ -983,17 +997,24 @@ function draw() {
     context.fill();
   }
 
-  // The minimap turns with the view: what is ahead is up.
+  drawing = moves.length && requestAnimationFrame(draw);
+  if ($('mini').hidden) return;
+
+  // The minimap turns with the view: what is ahead is up. Its middle cannot leave the land
   const map = clear($('map'));
-  const wide = $('map').clientWidth;
+  const { clientWidth: wide, clientHeight: high } = $('map');
   const { middle, reach } = ground;
-  const scale = (wide / 2 - 10) / reach;
+  const half = (Math.min(wide, high) / 2 - 10) * mapView.zoom;
+  const scale = half / reach;
   const [sin, cos] = [Math.sin, Math.cos].map(f => f(yaw * Math.PI / 180));
+  const gap = mapView.middle.map((value, i) => value - middle[i]);
+  const less = Math.min(1, reach * (1 - 1 / mapView.zoom) / (Math.hypot(...gap) || 1));
+  Object.assign(mapView, { scale, sin, cos, middle: middle.map((value, i) => value + gap[i] * less) });
   const at = ([x, y]) => {
-    const [east, north] = [(x - middle[0]) * scale, (y - middle[1]) * scale];
-    return { x: wide / 2 - east * sin + north * cos, y: wide / 2 + east * cos + north * sin };
+    const [east, north] = [(x - mapView.middle[0]) * scale, (y - mapView.middle[1]) * scale];
+    return { x: wide / 2 - east * sin + north * cos, y: high / 2 + east * cos + north * sin };
   };
-  marks.map = drawCountry(map, land().map(at), at, Math.min(1, wide / 440), wide > 300);
+  marks.map = drawCountry(map, land().map(at), at, Math.min(1, half / 210), half > 140);
   const you = at(eye);
   const put = (shape, x, y, turn) => {
     map.save();
@@ -1003,19 +1024,19 @@ function draw() {
     map.restore();
   };
   map.fillStyle = `${BUSY}aa`;
-  put(EYE, Math.max(10, Math.min(wide - 10, you.x)), Math.max(22, Math.min(wide - 4, you.y)), 0);
-  map.fillStyle = map.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink');
-  map.lineWidth = 1;
+  put(EYE, Math.max(10, Math.min(wide - 10, you.x)), Math.max(22, Math.min(high - 4, you.y)), 0);
+  map.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink');
   put(NORTH, wide - 22, 24, Math.atan2(cos, -sin));
   map.fillText('N', wide - 22, 29);
-  const bar = 10 ** Math.floor(Math.log10(reach)); // in metres
-  map.textAlign = 'left';
   if (wide > 110) {
-    map.strokeRect(10, wide - 9, bar * scale, 0);
-    map.fillText(bar < 1000 ? `${bar} m` : `${bar / 1000} km`, 10, wide - 14);
+    const bar = 10 ** Math.floor(Math.log10(reach / mapView.zoom)); // in metres
+    const text = bar < 1000 ? `${bar} m` : `${bar / 1000} km`;
+    map.textAlign = 'left';
+    map.strokeText(text, 10, high - 14);
+    map.fillText(text, 10, high - 14);
+    map.fillRect(10, high - 9, bar * scale, 1.5);
   }
-
-  drawing = moves.length && requestAnimationFrame(draw);
+  $('zoomOut').disabled = mapView.zoom === 1;
 }
 
 // A click on a mark goes to its site, in the minimap to the nearest one. The marks in the view are above the canvas of the viewer.
@@ -1037,15 +1058,48 @@ for (const [id, list, most] of [['canvas', 'moves', 8], ['map', 'map', 60]]) {
   });
 }
 
-const ZOOMS = [0.4, 0.65, 1, 1.6, 2.5]; // how large the minimap can be
-let zoom = 2;
-for (const [id, step] of [['smaller', -1], ['larger', 1]]) $(id).onclick = () => {
-  zoom += step;
-  $('mini').style.setProperty('--zoom', ZOOMS[zoom]);
-  $('smaller').disabled = !zoom;
-  $('larger').disabled = zoom === ZOOMS.length - 1;
+/** Makes the minimap 'small', 'full' or 'closed'. */
+function sizeMap(size) {
+  $('mini').hidden = size === 'closed';
+  $('showMap').hidden = size !== 'closed';
+  $('mini').classList.toggle('full', size === 'full');
+  $('full').ariaLabel = $('full').title = size === 'full' ? 'Make the map small again' : 'Maximise the map';
   draw();
-};
+}
+$('close').onclick = () => sizeMap('closed');
+$('showMap').onclick = () => sizeMap('small');
+$('full').onclick = () => sizeMap($('mini').classList.contains('full') ? 'small' : 'full');
+addEventListener('keydown', ({ key }) => { if (key === 'Escape' && $('mini').classList.contains('full')) sizeMap('small'); });
+
+/** Moves the minimap by some pixels. */
+function moveMap(x, y) {
+  const { middle: [east, north], scale, sin, cos } = mapView;
+  mapView.middle = [east + (y * cos - x * sin) / scale, north + (x * cos + y * sin) / scale];
+}
+/** Zooms the minimap. What is at x, y stays there, in pixels from the middle. */
+function zoomMap(factor, x = 0, y = 0) {
+  const zoom = Math.max(1, Math.min(ground.reach / 200, mapView.zoom * factor));
+  moveMap(x * (1 - mapView.zoom / zoom), y * (1 - mapView.zoom / zoom));
+  mapView.zoom = zoom;
+  draw();
+}
+$('zoomIn').onclick = () => zoomMap(2);
+$('zoomOut').onclick = () => zoomMap(0.5);
+$('map').addEventListener('wheel', event => {
+  event.preventDefault();
+  zoomMap(Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.002)), event.offsetX - $('map').clientWidth / 2, event.offsetY - $('map').clientHeight / 2);
+}, { passive: false });
+let grip = null; // where the pointer holds the minimap
+$('map').addEventListener('pointerdown', event => {
+  grip = event;
+  $('map').setPointerCapture(event.pointerId);
+});
+$('map').addEventListener('pointermove', event => {
+  if (!event.buttons || !grip) return;
+  moveMap(grip.x - event.x, grip.y - event.y);
+  grip = event;
+  draw();
+});
 
 /* ---- What can be done ---- */
 
