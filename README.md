@@ -23,6 +23,7 @@ change it and save it, and IfcOpenShell can make shapes from a part of it.
 is in memory and what is on the disk.
 **[See it at work](https://myoualid.github.io/bloody-ifc/demo/viewer/)** with a viewer, an `.ifcview` and as little of IfcOpenShell as
 possible: see 120 building sites at once, ask them, follow two years of work, change something, and write the `.ifc` again.
+Or drop your own `.ifc` files on it.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
 
 ## What it is for

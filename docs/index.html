@@ -353,14 +353,15 @@
   <a class="example" id="start" href="demo/viewer/"><picture><source srcset="example-dark.webp" media="(prefers-color-scheme: dark)"><img src="example.webp" width="1440" height="1056" loading="lazy" alt="A map of an invented country with 120 marks, one for each building site, and a square for the depot in the middle. Lines show the machines that go to a site or come back in one week. In the corner is a small map with north, a scale and the place of the camera."></picture><b>Start the example</b></a>
   <figcaption>It loads about 18 MB, and needs a browser with WebGPU, such as a current Chrome, Edge or Safari. <a href="demo/viewer/">Open it on a page of its own</a>.</figcaption>
 </figure>
-<p>As <code>.ifc</code>, these 121 models have 774 MB. No step here needs all of that. Each button is a different way to work, and each one needs only a part:</p>
+<p><b>Put your own models into it.</b> Drop one <code>.ifc</code> on the example, or many at once, or choose them with “Open files”. They take the place of the 120 sites, and all buttons work with them. The page makes the <code>.ifcview</code> and the <code>.ifcdata</code> of each model, and you can save them. An <code>.ifc</code> of 84 MB is on the screen after 8 seconds, and becomes two files of 12 MB together. The next time you drop these two, and no shape has to be made. All of it stays on your computer.</p>
+<p>As <code>.ifc</code>, the 121 models of the company have 774 MB. No step here needs all of that. Each button is a different way to work, and each one needs only a part:</p>
 <div class="wide"><table class="small">
   <thead><tr><th>What you do</th><th><code>.ifcview</code>, 34 MB in 121 files</th><th><code>.ifcdata</code>, 53 MB in 121 files</th><th>IfcOpenShell</th></tr></thead>
   <tbody>
     <tr><th>Make the files of a site</th><td>The viewer writes it</td><td>Our core writes it</td><td>The engine makes 709 shapes in 0.6 seconds</td></tr>
     <tr><th>Look</th><td>No shapes for the whole country, about 0.3 MB for one site</td><td>22 reads, 198 KB of the depot, to know where each machine is</td><td>Nothing</td></tr>
     <tr><th>Follow the work of all sites</th><td>Shows and hides its shapes</td><td>1,531 reads, 13.6 MB, for 120 programmes</td><td>Nothing</td></tr>
-    <tr><th>Ask about an element</th><td>Knows which one you clicked</td><td>13 reads, 150 KB of one site</td><td>Its functions, 48 KB</td></tr>
+    <tr><th>Ask about an element</th><td>Knows which one you clicked</td><td>13 reads, 150 KB of one site</td><td>Its functions, 50 KB</td></tr>
     <tr><th>Ask all sites for their volume</th><td>Not needed</td><td>1,306 reads, 10.6 MB, in 2.6 seconds</td><td>The same functions</td></tr>
     <tr><th>Change a name</th><td>Stays as it is</td><td>Keeps the change</td><td>The same functions</td></tr>
     <tr><th>Move a wall</th><td>Gets one new shape</td><td>Gives an <code>.ifc</code> of 18 KB with only this wall</td><td>The engine makes one shape in 0.03 seconds</td></tr>
@@ -375,7 +376,7 @@
   <li><b>What you click goes first.</b> While all sites work on a question, a click on one element still gets its answer in a quarter of a second.</li>
 </ul>
 <p>The files find each other with plain IFC. Each site has its place on the map in its own file, as an <code>IfcMapConversion</code>. A graphics card counts too roughly for that: 250 km from zero, its smallest step is 2 cm. So the zero of the viewer goes with you, and each site is exact. The depot is a model too. It has one <code>IfcTask</code> for each hire: which machine, on which site, from which day to which day. A machine has the same number in all files, so on each day it is in exactly one place. <code>company.ifcfed</code> is the list of all files, and it has the coast.</p>
-<p>The engine is loaded only when a shape is needed. It is 1.8 MB here, because it takes one schema and only the small geometry kernel, Manifold. That makes all shapes of these sites. The package of IfcOpenShell also has OpenCASCADE, which knows more kinds of shapes and has 7.3 MB.</p>
+<p>The engine is loaded only when a shape is needed. It is 1.8 MB here, because it takes one schema and only the small geometry kernel, Manifold. That makes all shapes of these sites. In your own models it can leave some out, and then the page says how many. The package of IfcOpenShell also has OpenCASCADE, which knows more kinds of shapes and has 7.3 MB.</p>
 <p>The models and these parts of IfcOpenShell are in <a href="https://github.com/myoualid/bloody-ifc/tree/main/viewer"><code>viewer/</code></a>, next to the page. Only the viewer comes from npm.</p>
 
 <h3 id="files">The three files</h3>
