@@ -323,6 +323,9 @@ describe('an .ifcdata beside IfcOpenShell', () => {
 
 it('the models of the example in viewer/ open with this version', async () => {
   const models = new URL('../../../viewer/models/', import.meta.url);
+  for (const { source, ifcdata } of JSON.parse(readFileSync(new URL('company.ifcfed', models), 'utf8')).models) {
+    for (const { path, size } of [source, ifcdata]) assert.equal(readFileSync(new URL(path, models)).length, size, path);
+  }
   for (const name of readdirSync(models).filter(name => name.endsWith('.ifcdata'))) {
     const file = await ifcdata.open(readFileSync(new URL(name, models)));
     assert.ok(file.byType('IfcTask').length > 20, name);

@@ -501,9 +501,15 @@ const dayOf = text => Math.round(Date.parse(`${text}T00:00Z`) / 864e5);
 const date = (day, month = 'short') => new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' });
 
 let keys = 0; // each .ifcdata has a number, and a new one of the same site has another
+/** A file on the server that the viewer reads in parts. Its size is known, because a server that packs files gives the packed size. */
+const inParts = (address, size) => ({ size, slice: (from, to) => ({ arrayBuffer: async () => {
+  const answer = await fetch(address, { headers: { Range: `bytes=${from}-${to - 1}` } });
+  if (answer.status !== 206) throw new Error(`The server did not give a part of ${address}: ${answer.status}`);
+  return answer.arrayBuffer();
+} }) });
 const { models, coast, free } = await (await fetch('models/company.ifcfed')).json();
 const company = models.map(({ display_name: name, source, ifcdata, place }) => ({
-  id: source.path.replace('.ifcview', ''), name, own: false, view: `models/${source.path}`, input: new URL(`models/${ifcdata.path}`, location.href).href, size: ifcdata.size, key: ++keys, middle: [...place, 0], objects: new Map(), out: 0, reads: [],
+  id: source.path.replace('.ifcview', ''), name, own: false, view: inParts(new URL(`models/${source.path}`, location.href).href, source.size), input: new URL(`models/${ifcdata.path}`, location.href).href, size: ifcdata.size, key: ++keys, middle: [...place, 0], objects: new Map(), out: 0, reads: [],
 }));
 const [depot] = company; // the depot is the first one
 const byId = new Map(company.map(site => [site.id, site]));
@@ -1560,7 +1566,7 @@ async function openCompany() {
   await viewerReady;
   let there = 0;
   await Promise.all(some.map(async site => {
-    await load(site, () => (site.file ? viewer.addFile(site.file) : viewer.addUrl(new URL(site.view, location.href).href)));
+    await load(site, () => viewer.addFile(site.file ?? site.view));
     if (first) aim(before);
     there++;
     tell(`Opens ${there} of ${some.length} .ifcview files, only the head of each`, 0.2 + 0.7 * there / some.length);
