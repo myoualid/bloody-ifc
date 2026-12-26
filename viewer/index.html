@@ -46,6 +46,7 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   header { grid-column: 1 / -1; background: var(--steel); border-bottom: 1px solid var(--line); padding: .75rem 1rem; }
   .row { display: flex; flex-wrap: wrap; gap: .4rem; }
   #ways { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
+  #docs { margin-left: auto; }
   #ways h2 { font-size: 1rem; font-weight: 600; margin-bottom: .3rem; }
 
   #stage { position: relative; min-height: 0; background: var(--sky); container-type: size; }
@@ -130,6 +131,7 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
     <div><h2>2. Each time you work</h2><div class="row"><button data-way="look" aria-pressed="true">Look</button><button data-way="ask">Ask</button><button data-way="play">Follow the work</button><button data-way="change">Change</button></div></div>
     <div><h2>3. When you share it</h2><div class="row"><button data-way="share">Write the .ifc</button></div></div>
     <div><h2>Your own models</h2><div class="row"><label class="pick">Open files<input type="file" id="own" accept=".ifc,.ifcview,.ifcdata" multiple></label><button id="back" hidden></button></div></div>
+    <a id="docs" class="save" href="https://myoualid.github.io/bloody-ifc/" hidden>How an .ifcdata works</a>
   </nav>
 </header>
 <div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are"></canvas><div><button id="close" aria-label="Minimise the map" title="Minimise the map"><svg viewBox="0 0 14 14"><path d="M2 11.5H12"/></svg></button><button id="full" aria-label="Maximise the map" title="Maximise the map"><svg viewBox="0 0 14 14"><path d="M2 5V2H5M9 2H12V5M12 9V12H9M5 12H2V9"/></svg><svg viewBox="0 0 14 14"><path d="M5 2V5H2M12 5H9V2M9 12V9H12M2 9H5V12"/></svg></button></div><div><button id="zoomOut" aria-label="Zoom out of the map" title="Zoom out">&minus;</button><button id="zoomIn" aria-label="Zoom into the map" title="Zoom in">+</button></div></figure><button id="showMap" hidden>Map</button><button id="home">See all</button><div id="news"><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
@@ -1505,6 +1507,7 @@ $('own').onchange = () => {
 $('own').parentElement.onpointerenter = () => warm(2);
 $('own').onfocus = () => warm(2);
 $('back').onclick = run(openCompany);
+$('docs').hidden = self !== top; // the docs show this page in a frame
 addEventListener('dragenter', ({ dataTransfer }) => {
   if (!dataTransfer.types.includes('Files')) return;
   document.body.classList.add('over');

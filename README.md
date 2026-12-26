@@ -2,7 +2,9 @@
 
 # bloody-ifc
 
-> **bloody-ifc is the data part of Bloody IFC, a community build of [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell).** It is not an official release. The other parts are the [core](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#bloody-ifc) for C++, Python and TypeScript, and the [viewer](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#bloody-ifc).
+[![One small house in three files. The .ifc is how it is written: 1,069 lines of text, in any order. The .ifcview is what you see: 19 shapes, in 25 places. The .ifcdata is what it knows: 1,069 objects, and all links between them.](docs/banner.webp)](https://myoualid.github.io/bloody-ifc/)
+
+> **Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** It is part of the HorsePower Pack, together with [IfcOpenShell C++ Core (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#horsepower), [IfcOpenShell JS (HorsePower)](https://www.npmjs.com/package/@aeco-dev/ifcopenshell) and [IfcViewer (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#ifcviewer-horsepower). The pack is made by the community for [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell), and it is not an official release.
 >
 > IfcOpenShell v0.9.0 has nothing of what is here. It adds:
 >
@@ -25,6 +27,7 @@ is in memory and what is on the disk.
 possible: see 120 building sites at once, ask them, follow two years of work, change something, and write the `.ifc` again.
 Or drop your own `.ifc` files on it.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
+**[Read the white paper](https://myoualid.github.io/bloody-ifc/whitepaper/)**: what IFC really is, and how `.ifcdata`, `.ifcview` and USD can share the work.
 
 ## What it is for
 
@@ -81,7 +84,7 @@ The largest model that we measured has 164 MB and 766,998 entities:
 | Read to open it | 25 KB in 3 reads, 2 ms | all of it, 2.9 s |
 | Memory of the module after that | 1.9 MB | 687 MB |
 
-This is the first release, and the format can still change: keep the `.ifc` of each `.ifcdata`.
+These are early versions, and the format can still change: keep the `.ifc` of each `.ifcdata`.
 
 ## Build it
 
@@ -94,6 +97,7 @@ This is the first release, and the format can still change: keep the `.ifc` of e
 | `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
 | `docs/` | the page that explains it |
 | `index.html` | the page to try it |
+| `whitepaper/` | the white paper, and the small house that it measures |
 | `viewer/` | the example with the viewer, its 121 models, and the parts of IfcOpenShell that it needs |
 
 It takes Blood 0.0.23, Node, and clang:
