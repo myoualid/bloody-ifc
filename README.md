@@ -12,6 +12,16 @@ change it and save it, and IfcOpenShell can make shapes from a part of it.
 is in memory and what is on the disk.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
 
+## What it is for
+
+The `.ifc` stays the file that you keep and give to others. The `.ifcdata` is made from it and lies beside it, so that a program
+can work with the model fast. You can delete it and make it again. This is the same idea as the `.ifcview` of the IfcOpenShell
+viewer, but an `.ifcview` has triangles to look at, and an `.ifcdata` has all data. So a program can also change it, and write
+the `.ifc` again. [What each file is for](https://myoualid.github.io/bloody-ifc/#role) has the details.
+
+IfcOpenShell reads an `.ifc` into objects in memory, and its functions work with these objects. An `.ifcdata` takes their place.
+[The stack](https://myoualid.github.io/bloody-ifc/#stack) shows each layer, from your code down to the disk.
+
 ## Use it
 
 There is one core, in [Blood](https://github.com/anomalyco/blood), and it knows the format and the IFC schemas. It is compiled

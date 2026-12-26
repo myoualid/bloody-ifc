@@ -209,7 +209,7 @@
 <header class="top">
   <h1>How an .ifcdata works</h1>
   <div class="lead">
-    <p>An <b>.ifcdata</b> is a whole IFC file as a store on a disk. A model of 164 MB opens in 2 milliseconds, and each question reads only the parts that have the answer. You can also change it, and IfcOpenShell can make shapes from it.</p>
+    <p>An <b>.ifcdata</b> is a whole IFC file as a store on a disk. A model of 164 MB opens in 2 milliseconds, and each question reads only the parts that have the answer. You can also change it, and IfcOpenShell can make shapes from it. It is made from the <b>.ifc</b>, and the .ifc stays the file that you keep.</p>
   </div>
   <p class="ways"><a href="demo/">Try it with your own model</a> <a href="https://github.com/myoualid/bloody-ifc">Source code</a> <a href="https://github.com/myoualid/bloody-ifc/releases">Downloads</a></p>
   <div class="live">
@@ -233,6 +233,12 @@
 <nav aria-label="On this page">
   <ul>
     <li><a href="#idea">The idea</a></li>
+    <li><a href="#role">What each file is for</a>
+      <ul>
+        <li><a href="#source">Which one is the source</a></li>
+        <li><a href="#back">What the way back keeps</a></li>
+      </ul>
+    </li>
     <li><a href="#process">From a wall to bytes</a>
       <ul>
         <li><a href="#text">1. A line of text</a></li>
@@ -246,14 +252,28 @@
     <li><a href="#write">How it is written</a></li>
     <li><a href="#question">How a question is answered</a></li>
     <li><a href="#change">How it is changed</a></li>
-    <li><a href="#ifcopenshell">With IfcOpenShell</a></li>
+    <li><a href="#ifcopenshell">With IfcOpenShell</a>
+      <ul>
+        <li><a href="#inside">How IfcOpenShell works</a></li>
+        <li><a href="#instead">What changes</a></li>
+        <li><a href="#shapes">Shapes from a part</a></li>
+      </ul>
+    </li>
     <li><a href="#numbers">The numbers</a></li>
+    <li><a href="#stack">The stack</a>
+      <ul>
+        <li><a href="#layers">One question, five layers</a></li>
+        <li><a href="#disk">What a disk can be</a></li>
+        <li><a href="#tools">What it is made with</a></li>
+      </ul>
+    </li>
     <li><a href="#languages">One core for all languages</a></li>
     <li><a href="#questions">The questions and changes</a></li>
     <li><a href="#format">The format, byte by byte</a></li>
     <li><a href="#proof">How we know that it works</a></li>
     <li><a href="#build">How it is built and released</a></li>
     <li><a href="#limits">What it does not do</a></li>
+    <li><a href="#terms">Words on this page</a></li>
   </ul>
 </nav>
 
@@ -272,6 +292,68 @@
   </tbody>
 </table></div>
 <p style="margin-top:1rem">An IFC file is read far more often than it is changed. So this order is made for reading, and a change does not touch it: a change goes behind it.</p>
+<p>Some words here have a special meaning, such as entity, block or kernel. They are explained <a href="#terms">at the end of this page</a>.</p>
+
+<h2 id="role">What each file is for</h2>
+<p>An <code>.ifcdata</code> does not replace the <code>.ifc</code>. The <code>.ifc</code> is the file that you keep and give to others, because every IFC program can read it. The <code>.ifcdata</code> is made from it, and lies beside it, so that a program can work with the model fast. You can delete it and make it again.</p>
+<p>If you know the <code>.ifcview</code> of the IfcOpenShell viewer, this is the same idea with another content. An <code>.ifcview</code> has what you see. An <code>.ifcdata</code> has what the model knows.</p>
+<figure>
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 316" style="min-width:42rem;display:block" role="img" aria-label="The .ifc is packed into an .ifcdata, and an .ifcdata can be written as an .ifc again. IfcOpenShell makes shapes from the .ifc, or from a part of the .ifcdata, and they go into an .ifcview. There is no way back from an .ifcview.">
+    <defs><marker id="to" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <g><rect x="0" y="24" width="220" height="82"/><text x="12" y="46" style="font-weight:600">.ifc</text><text class="faint" x="12" y="65">a text, for every program</text><text class="faint" x="12" y="83">the file that you keep</text></g>
+    <g class="wall"><rect x="540" y="24" width="220" height="82"/><text x="552" y="46" style="font-weight:600">.ifcdata</text><text class="faint" x="552" y="65">all data, in blocks</text><text class="faint" x="552" y="83">to ask and to change</text></g>
+    <path marker-end="url(#to)" d="M220 48H533"/>
+    <text class="faint" x="380" y="40" text-anchor="middle">pack: 1.6 seconds</text>
+    <path marker-end="url(#to)" d="M540 82H227"/>
+    <text class="faint" x="380" y="102" text-anchor="middle">write it again: 1.3 seconds</text>
+    <g><rect x="270" y="210" width="220" height="82"/><text x="282" y="232" style="font-weight:600">IfcOpenShell</text><text class="faint" x="282" y="251">its kernel makes</text><text class="faint" x="282" y="269">the shapes</text></g>
+    <g><rect x="540" y="210" width="220" height="82"/><text x="552" y="232" style="font-weight:600">.ifcview</text><text class="faint" x="552" y="251">triangles and names</text><text class="faint" x="552" y="269">to look at</text></g>
+    <path marker-end="url(#to)" d="M110 106V251H263"/>
+    <text class="faint" x="122" y="196" text-anchor="start">all of it</text>
+    <path marker-end="url(#to)" d="M650 106V158H380V203"/>
+    <text class="faint" x="638" y="150" text-anchor="end">only a part</text>
+    <path marker-end="url(#to)" d="M490 251H533"/>
+  </svg></div>
+  <figcaption>The arrows to and from the <code>.ifcdata</code> need no IfcOpenShell. The times are those of the model of 164 MB. From an <code>.ifcview</code> there is no way back.</figcaption>
+</figure>
+<div class="wide"><table class="small">
+  <thead><tr><th></th><th><code>.ifc</code></th><th><code>.ifcdata</code></th><th><code>.ifcview</code></th></tr></thead>
+  <tbody>
+    <tr><th>What it is</th><td>The model as a text, an ISO standard</td><td>The same model, sorted into blocks</td><td>Triangles, with the name, class and GlobalId of each element</td></tr>
+    <tr><th>It is good to</th><td>keep, and give to others</td><td>ask questions, and change</td><td>look at</td></tr>
+    <tr><th>Properties and relations</th><td>All</td><td>All</td><td>None</td></tr>
+    <tr><th>Can it be an <code>.ifc</code> again?</th><td>It is one</td><td>Yes, with all data</td><td>No</td></tr>
+    <tr><th>To open it, a program reads</th><td>All of it</td><td>The directory: 25 KB of 25 MB</td><td>Its lists, and then the triangles part by part</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="source">Which one is the source?</h3>
+<p>The <code>.ifc</code>, until you change the <code>.ifcdata</code>. There are two ways to work, and a program has to choose one:</p>
+<ul>
+  <li><b>As a cache.</b> The program makes the <code>.ifcdata</code> when it needs one, asks it, and never changes it. The <code>.ifc</code> is always the source. When there is a new <code>.ifc</code>, the program makes a new <code>.ifcdata</code>. This is right for a viewer or a report.</li>
+  <li><b>As a working copy.</b> The program changes the <code>.ifcdata</code> and saves it, which takes milliseconds. From the first save on, the <code>.ifcdata</code> is newer than the <code>.ifc</code>. When the work is done, the program writes the <code>.ifc</code> again. This is right for an editor.</li>
+</ul>
+<p>An <code>.ifcdata</code> does not know from which <code>.ifc</code> it came. So a cache needs a name that says it. A sum of the content is a good name, because another content has another sum:</p>
+<pre tabindex="0">import hashlib, os, ifcdata
+
+def open_cache(ifc):
+    with open(ifc, "rb") as text:
+        mark = hashlib.sha256(text.read()).hexdigest()[:16]
+    data = f"{ifc}.{mark}.ifcdata"
+    if not os.path.exists(data):
+        ifcdata.pack(ifc, data + ".part")   <span class="faint"># a name for a file that is not complete yet</span>
+        os.replace(data + ".part", data)
+    return ifcdata.open(data)</pre>
+
+<h3 id="back">What the way back keeps</h3>
+<p>Pack an <code>.ifc</code> and write it again, and it has the same entities with the same ids, classes and values, and the same header. These things are different:</p>
+<ul>
+  <li>Comments and empty space are gone.</li>
+  <li>The lines are in the order of their ids.</li>
+  <li>The same number can be written in another way: <code>0.0001</code> becomes <code>1.E-04</code>.</li>
+  <li>What was wrong in the <code>.ifc</code> is not there, such as a reference to an entity that does not exist. <a href="#wrong">This list</a> has all of these cases.</li>
+</ul>
+<p>If you pack and write the new <code>.ifc</code> once more, it gives the same bytes.</p>
 
 <h2 id="process">From a wall to bytes</h2>
 <p>The next six steps follow one wall of a very small model into the file. All numbers are the real ones of that model.</p>
@@ -517,7 +599,51 @@
 </ul>
 
 <h2 id="ifcopenshell">With IfcOpenShell</h2>
-<p>The data model is all there: the classes, attributes and relations come from the schema, and the values come from the file. The packages for Python and TypeScript also use the names of IfcOpenShell. So a function that is written for a file of IfcOpenShell can get an <code>.ifcdata</code>, and it does not see the difference.</p>
+<p>IfcOpenShell does not work with the text of an <code>.ifc</code> either. It reads the text once, and then works with objects in its memory. An <code>.ifcdata</code> takes the place of these objects, and most functions of IfcOpenShell do not see the difference.</p>
+
+<h3 id="inside">How IfcOpenShell works with an .ifc</h3>
+<figure>
+  <ol class="flow">
+    <li><b>Read</b>A parser in C++ goes through the text, from the first line to the last one.</li>
+    <li><b>Data model</b>Each line is now an object in memory, with a class and values. A reference is a link to another object.</li>
+    <li><b>Lists</b>They find an object by its id, its class or its GlobalId, and all that refers to it.</li>
+    <li><b>Functions</b>They ask for a name, follow a link, or set a value. They never see the text.</li>
+    <li><b>Write</b>Each object becomes a line of a new <code>.ifc</code>.</li>
+  </ol>
+</figure>
+<p>Two kinds of functions use this data model:</p>
+<ul>
+  <li><b><code>util</code> and <code>api</code></b> are written in Python, and also exist in TypeScript. <code>util</code> gives answers, such as the properties of a wall. <code>api</code> changes the model by the rules of IFC, such as a new wall with its placement. They only need an object that has the right names, such as <code>by_type</code>, <code>Name</code> and <code>create_entity</code>.</li>
+  <li><b>The geometry</b> is in C++. The iterator takes one product after the other. The mapping reads its IFC classes, such as <code>IfcExtrudedAreaSolid</code>, and says in general words what shape that is. A kernel, such as OpenCASCADE or CGAL, calculates that shape, cuts the openings, and gives triangles. This code reads the objects in the memory of IfcOpenShell directly.</li>
+</ul>
+
+<h3 id="instead">What changes with an .ifcdata</h3>
+<figure>
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 398" style="min-width:42rem;display:block" role="img" aria-label="util and api ask either the core of the .ifcdata or the data model of IfcOpenShell. The core reads the blocks that it needs from the .ifcdata. The data model reads all of the .ifc once. The geometry only asks the data model of IfcOpenShell, and the core can give that a small .ifc with a part of the model.">
+    <defs><marker id="ask" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <g><rect x="0" y="8" width="540" height="64"/><text x="12" y="30" style="font-weight:600">util and api</text><text class="faint" x="12" y="49">functions in Python and TypeScript, for the data</text></g>
+    <g><rect x="580" y="8" width="180" height="64"/><text x="592" y="30" style="font-weight:600">Geometry</text><text class="faint" x="592" y="49">C++, for the shapes</text></g>
+    <g class="wall"><rect x="0" y="158" width="250" height="82"/><text x="12" y="180" style="font-weight:600">The core of the .ifcdata</text><text class="faint" x="12" y="199">Blood</text><text class="faint" x="12" y="217">only some blocks are in memory</text></g>
+    <g><rect x="440" y="158" width="320" height="82"/><text x="452" y="180" style="font-weight:600">The data model of IfcOpenShell</text><text class="faint" x="452" y="199">C++</text><text class="faint" x="452" y="217">every entity is an object in memory</text></g>
+    <g><rect x="0" y="326" width="250" height="64"/><text x="12" y="348" style="font-weight:600">.ifcdata</text><text class="faint" x="12" y="367">blocks</text></g>
+    <g><rect x="440" y="326" width="320" height="64"/><text x="452" y="348" style="font-weight:600">.ifc</text><text class="faint" x="452" y="367">text</text></g>
+    <path marker-end="url(#ask)" d="M125 72V151"/>
+    <text class="faint" x="137" y="120" text-anchor="start">here with an .ifcdata</text>
+    <path marker-end="url(#ask)" d="M490 72V151"/>
+    <text class="faint" x="478" y="120" text-anchor="end">here with an .ifc</text>
+    <path marker-end="url(#ask)" d="M670 72V151"/>
+    <text class="faint" x="658" y="120" text-anchor="end">always here</text>
+    <path marker-end="url(#ask)" d="M440 199H257"/>
+    <text class="faint" x="345" y="190" text-anchor="middle">a small .ifc</text>
+    <text class="faint" x="345" y="220" text-anchor="middle">with only a part</text>
+    <path marker-end="url(#ask)" d="M125 240V319"/>
+    <text class="faint" x="137" y="288" text-anchor="start">the blocks that it needs</text>
+    <path marker-end="url(#ask)" d="M600 240V319"/>
+    <text class="faint" x="612" y="288" text-anchor="start">all of it, once</text>
+  </svg></div>
+  <figcaption>An arrow goes from the one that asks to the one that answers. The core takes the place of the data model for <code>util</code> and <code>api</code>. The geometry keeps the data model of IfcOpenShell, but that gets only a part of the model.</figcaption>
+</figure>
+<p>This is possible because the data model is the same. The classes, attributes and relations come from the schema, and the values come from the file. The packages for Python and TypeScript use the names of IfcOpenShell on top of that. So <code>getPsets(wall)</code> is the function of IfcOpenShell, and the wall that it gets is one of ours.</p>
 <div class="wide"><table class="small">
   <thead><tr><th>Part of IfcOpenShell</th><th>On an <code>.ifcdata</code></th><th>What was checked</th></tr></thead>
   <tbody>
@@ -527,7 +653,7 @@
     <tr><th>Iterator and kernels</th><td>Make the shapes from a part of the model</td><td>1,143 products of 16 models: the same points, faces, colors and places</td></tr>
   </tbody>
 </table></div>
-<h3>Shapes without the whole file</h3>
+<h3 id="shapes">Shapes without the whole file</h3>
 <p>The iterator of IfcOpenShell reads the entities in its own memory, so it cannot read the blocks. But it does not need the whole model. The core knows what the shape of a product needs, and gives a small <code>.ifc</code> that has only that.</p>
 <figure>
   <ol class="flow">
@@ -589,6 +715,71 @@ with ifcdata.open("house.ifcdata") as file:
   </tbody>
 </table></div>
 <p style="margin-top:1rem">In Python, a list of all 60,636 products takes 31 ms. A name takes 3 millionths of a second, and an inverse attribute takes 6. An empty place in the table is something that we did not measure.</p>
+
+<h2 id="stack">The stack</h2>
+<p>From your code to the disk there are five layers. Each one only knows the one below it, and only the core knows the format.</p>
+<h3 id="layers">One question, through five layers</h3>
+<figure>
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 436" style="min-width:42rem;display:block" role="img" aria-label="A question goes down from your code through the package, the nine functions and the core to the disk, and the answer comes back up.">
+    <defs><marker id="go" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <g><rect x="0" y="32" width="270" height="64"/><text x="12" y="54" style="font-weight:600">Your code</text><text class="faint" x="12" y="73">Python, TypeScript, C++, C, a shell</text></g>
+    <text x="326" y="69">file.byGuid(&#8220;&#8230;&#8221;)</text>
+    <text x="582" y="69">a wall</text>
+    <g><rect x="0" y="114" width="270" height="64"/><text x="12" y="136" style="font-weight:600">The package</text><text class="faint" x="12" y="155">the names of your language</text></g>
+    <text x="326" y="151">question 7, and 22 characters</text>
+    <text x="582" y="151">an object with a row</text>
+    <g><rect x="0" y="196" width="270" height="64"/><text x="12" y="218" style="font-weight:600">Nine functions</text><text class="faint" x="12" y="237">numbers and bytes, nothing else</text></g>
+    <text x="326" y="233">22 bytes</text>
+    <text x="582" y="233">2 words of 32 bits</text>
+    <g class="wall"><rect x="0" y="278" width="270" height="64"/><text x="12" y="300" style="font-weight:600">The core, in Blood</text><text class="faint" x="12" y="319">the format, the schemas, all logic</text></g>
+    <text x="326" y="315">read 41,325 bytes, then 4,386</text>
+    <text x="582" y="315">row 502,434, an IfcWall</text>
+    <g><rect x="0" y="360" width="270" height="64"/><text x="12" y="382" style="font-weight:600">The disk</text><text class="faint" x="12" y="401">a file, a browser, a server</text></g>
+    <text x="582" y="397">2 blocks, 46 KB</text>
+    <text class="faint" x="326" y="16" text-anchor="start">The question goes down</text>
+    <text class="faint" x="582" y="16" text-anchor="start">The answer comes up</text>
+    <path marker-end="url(#go)" d="M308 40V411"/>
+    <path marker-end="url(#go)" d="M564 418V47"/>
+  </svg></div>
+  <figcaption>A wall by its GlobalId, in the model of 164 MB. This took 1.5 milliseconds in Node. After it, <code>wall.Name</code> takes 0.02 milliseconds and does not go to the disk: the block is in memory now.</figcaption>
+</figure>
+<ul>
+  <li><b>The package</b> gives your language the names that people expect. It turns <code>wall.Name</code> into “question 10, row 502,434, attribute 2”, and the words of the answer into a string. It knows nothing of the format. An entity is a small object that has its file, its class and its row, and no values.</li>
+  <li><b>The nine functions</b> are the door between the languages. Only numbers and bytes go through it, so every language can use it. The WebAssembly module has eight of them: a page drops the whole module, so it does not need <code>ifcdata_free</code>. One function, <code>ifcdata_ask</code>, has <a href="#questions">all questions and changes</a>.</li>
+  <li><b>The core</b> has all the logic: the format, the schemas, the questions, the changes, and which blocks stay in memory. It has about 3,500 lines of Blood, and the tables of the three schemas.</li>
+  <li><b>The disk</b> is all that the core needs from outside: “read these bytes” and “write these bytes”. The WebAssembly module asks its page for exactly these two functions, and for nothing else.</li>
+</ul>
+
+<h3 id="disk">What a disk can be</h3>
+<p>Because the core asks for bytes and not for a file, the bytes can be in many places:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th>Where it runs</th><th>Where the bytes are</th><th>What reads them</th></tr></thead>
+  <tbody>
+    <tr><th>Program, C, C++, Python</th><td>A file</td><td>The operating system, at any place of the file</td></tr>
+    <tr><th>Node</th><td>A file, or bytes in memory</td><td><code>readSync</code>, in a source of three lines that you give</td></tr>
+    <tr><th rowspan="3">Browser, in a worker</th><td>A file that the user chose</td><td><code>FileReaderSync</code>, for each part</td></tr>
+    <tr><td>A file that the page keeps in the browser (OPFS)</td><td>A <code>FileSystemSyncAccessHandle</code></td></tr>
+    <tr><td>A web server</td><td>Requests for a range of bytes. The server has to allow that</td></tr>
+    <tr><th>Browser, in the page</th><td>Bytes in memory</td><td>A copy. A page cannot wait for a disk, so it cannot use the others</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="tools">What it is made with</h3>
+<div class="wide"><table class="small">
+  <thead><tr><th>Part</th><th>What it does here</th><th>Why this one</th></tr></thead>
+  <tbody>
+    <tr><th><a href="https://github.com/anomalyco/blood">Blood</a> 0.0.23</th><td>The language of the core, the program and the library</td><td>One source gives fast programs and small WebAssembly. Memory is checked when it compiles, so there is no garbage collector. And a function has to say what it needs from outside, so a test can give it a disk that breaks</td></tr>
+    <tr><th>LLVM and clang</th><td>Blood writes LLVM code, and clang makes the program from it</td><td>Blood needs it, and it knows all four systems</td></tr>
+    <tr><th>WebAssembly</th><td>The core in a browser and in Node</td><td>Every browser runs it. The tools <code>wasm-ld</code> and <code>wasm-opt</code> come from the Emscripten SDK, but no code of Emscripten is in the module</td></tr>
+    <tr><th>A C interface</th><td>The nine functions of the library</td><td>Nearly every language can call C</td></tr>
+    <tr><th><code>ctypes</code></th><td>Calls the library from Python</td><td>It is a part of Python, so one wheel for each system works with Python 3.9 and all later versions</td></tr>
+    <tr><th>TypeScript and esbuild</th><td>The package for npm: one module and its types</td><td>An editor knows all names, and a page can load the module as it is</td></tr>
+    <tr><th>Deflate</th><td>Compresses the blocks</td><td>It is small and fast to read. The code is in the library of Blood</td></tr>
+    <tr><th>IfcOpenShell</th><td>Gives the tables of the schemas when we build, and is the second witness in our tests</td><td>It knows the schemas as they are published. The packages do not have it in them and do not need it</td></tr>
+    <tr><th>GitHub Actions and Pages</th><td>Build and test on each system, publish, and show this page</td><td>Everyone can see how the files were made</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">The files that you download are already compiled. To use them you need no Blood, no server, and no other package. Blood itself is young: its authors call it an early pre-alpha that will still change. So the version is fixed here, and the build checks that it got the right file.</p>
 
 <h2 id="languages">One core for all languages</h2>
 <p>The format, the schemas and all questions are in one place: the core in <a href="https://github.com/anomalyco/blood">Blood</a>. It is compiled to three things. The packages on top of them are thin, and only give the names and the objects that people in that language expect. So a change is checked and saved in the same way everywhere, and the same changes give the same bytes.</p>
@@ -806,7 +997,7 @@ file.destroy();</pre>
   <li>From an entity, it goes to each reference in the order of the text, and first to all that is below that one. It does not go to a class with a GlobalId, and not to an entity where it was before.</li>
   <li>What the walk finds belongs to the entity where it began. In a class, the rows are in the order of the class of that entity, and then in the order of the walk.</li>
 </ol>
-<h3>What happens to an .ifc that is not correct</h3>
+<h3 id="wrong">What happens to an .ifc that is not correct</h3>
 <ul>
   <li>What is not in the schema is not in the store.</li>
   <li>An attribute that the schema derives is <code>*</code>, also if the <code>.ifc</code> has a value there.</li>
@@ -881,6 +1072,7 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
   <li><b>The program IfcOpenShell cannot open an <code>.ifcdata</code>.</b> It gets an <code>.ifc</code>: a part, or the whole model.</li>
   <li><b>Changes stay in memory</b> as long as the file is open. A tool that changes most of a large model needs memory for that.</li>
   <li><b>One program changes a file at a time.</b> There is no way to join the changes of two.</li>
+  <li><b>It does not know its <code>.ifc</code>.</b> A program has to see for itself if the <code>.ifc</code> is newer: <a href="#source">this is one way</a>.</li>
   <li><b>It knows three schemas:</b> IFC2X3, IFC4 and IFC4X3_ADD2. For another one there is an error.</li>
 </ul>
 <p>It uses the names of IfcOpenShell, but two answers are different on purpose:</p>
@@ -889,6 +1081,31 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
   <li>A binary value has its bits in the order of ISO 10303-21, where the bits that do not count come first. IfcOpenShell takes them from the end.</li>
 </ul>
 <p>The license is LGPL-3.0-or-later, the same as that of IfcOpenShell.</p>
+
+<h2 id="terms">Words on this page</h2>
+<div class="wide"><table class="small">
+  <tbody>
+    <tr><th>STEP</th><td>The form of the text in an <code>.ifc</code>, ISO 10303-21. An entity is one line.</td></tr>
+    <tr><th>Schema</th><td>The rules of IFC: which classes there are, what is above each one, and which attributes it has. IFC4 is a schema.</td></tr>
+    <tr><th>Entity</th><td>One thing in a model: a wall, but also a point, a property or a relation.</td></tr>
+    <tr><th>Attribute</th><td>A value that an entity has, such as <code>Name</code>.</td></tr>
+    <tr><th>Inverse attribute</th><td>What refers to an entity, such as <code>IsTypedBy</code>. It is not in the text of the entity itself.</td></tr>
+    <tr><th>Id</th><td>The number of an entity in its <code>.ifc</code>, such as <code>#10</code>.</td></tr>
+    <tr><th>GlobalId</th><td>A name of 22 characters for an entity that people talk about, such as a wall. It stays the same in other files.</td></tr>
+    <tr><th>Line, row, cell</th><td>The number of a class in the list of the schema, the number of an entity in the file, and one value in 32 bits. Steps <a href="#class">2</a>, <a href="#row">3</a> and <a href="#cell">4</a> show them.</td></tr>
+    <tr><th>Block</th><td>A part of the file of about 64 KB before it is compressed. It is the smallest part that is read.</td></tr>
+    <tr><th>Segment</th><td>A part of a block, with rows of one class or a part of one table.</td></tr>
+    <tr><th>Directory</th><td>The list at the end of the file that says where each block is, and what it begins with.</td></tr>
+    <tr><th>Cache</th><td>A copy that is only there to be faster. It can be deleted at any time.</td></tr>
+    <tr><th>Core</th><td>Our code in Blood that has all the logic. A package is the thin part around it for one language.</td></tr>
+    <tr><th>Data model</th><td>How a program keeps the entities, so that other code can ask for them.</td></tr>
+    <tr><th>Iterator, mapping, kernel</th><td>The three parts of IfcOpenShell that make shapes: one takes the products, one reads their IFC classes, and one calculates.</td></tr>
+    <tr><th>WebAssembly</th><td>A form of compiled code that every browser can run. A module is one file of it.</td></tr>
+    <tr><th>Worker</th><td>A part of a page that works beside it. It can wait for a disk while the page still answers.</td></tr>
+    <tr><th>OPFS</th><td>The private disk that a browser gives to a page. Other pages and other programs do not see it.</td></tr>
+    <tr><th>Range</th><td>A request to a web server for only some bytes of a file.</td></tr>
+  </tbody>
+</table></div>
 </main>
 </div>
 <div id="tip" hidden></div>
