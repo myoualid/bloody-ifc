@@ -37,7 +37,8 @@ const same = (text, { identifier, expected }) => {
 };
 const sameBytes = (one, other) => assert.ok(readFileSync(one).equals(readFileSync(other)), `${one} is not ${other}`);
 
-describe('each form of each attribute of each class', { concurrency: true }, () => {
+describe('each form of each attribute of each class', () => {
+  const cpp = join(root, 'out', windows ? 'dump.exe' : 'dump');
   const dump = (...paths) => run(PYTHON, [join(root, 'packages/python/tests/dump.py'), ...paths]);
   let inPython;
 
@@ -54,16 +55,39 @@ describe('each form of each attribute of each class', { concurrency: true }, () 
   });
 
   it('all in C++', async () => {
-    const name = join(root, 'out', windows ? 'dump.exe' : 'dump');
     await run(CXX, [
       '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(root, 'packages/c'), `-DIFCDATA_GENERATED="${join(root, 'out/generated.h').replaceAll('\\', '/')}"`,
-      join(root, 'packages/c/tests/dump.cpp'), ...(windows ? [join(root, 'out/ifcdata.lib')] : ['-L', join(root, 'out'), '-lifcdata', `-Wl,-rpath,${join(root, 'out')}`]), '-o', name,
+      join(root, 'packages/c/tests/dump.cpp'), ...(windows ? [join(root, 'out/ifcdata.lib')] : ['-L', join(root, 'out'), '-lifcdata', `-Wl,-rpath,${join(root, 'out')}`]), '-o', cpp,
     ]);
-    const lines = (await run(name, models.flatMap(({ path }) => ['.ifc', '.cpp.ifcdata', '.cpp.ifc'].map(path)))).split('\n');
+    const lines = (await run(cpp, models.flatMap(({ path }) => ['.ifc', '.cpp.ifcdata', '.cpp.ifc'].map(path)))).split('\n');
     for (const [i, one] of models.entries()) {
       same(lines[i], one);
       sameBytes(one.path('.cpp.ifcdata'), one.path('.ifcdata'));
       sameBytes(one.path('.cpp.ifc'), one.path('.again.ifc'));
+    }
+  });
+
+  it('all entity by entity, in Python, in C++ and in the program', async () => {
+    for (const one of models) {
+      const { model, path } = one;
+      writeFileSync(path('.empty.ifc'), model.ifc.replace(/DATA;[^]*(?=ENDSEC;)/, 'DATA;\n'));
+      // what refers to an entity needs it, so first come all of them without attributes
+      const changes = [
+        ...model.entities.map(({ id, class: { name: type } }) => `create ${JSON.stringify({ type, id })}`),
+        ...model.entities.flatMap(({ id, class: { attributes, derived }, values }) => values.flatMap((value, i) => (value === null || derived.has(i) ? [] : [`set #${id} ${attributes[i]} ${JSON.stringify(value)}`]))),
+      ].join('\n');
+      writeFileSync(path('.changes.txt'), changes);
+      const paths = by => ['.empty.ifc', '.changes.txt', `.${by}.made.ifcdata`, `.${by}.made.ifc`].map(path);
+      const inProgram = async () => {
+        await run(program, ['pack', ...['.empty.ifc', '.program.made.ifcdata'].map(path)]);
+        const child = spawn(program, [path('.program.made.ifcdata')]);
+        child.stdin.end(`${changes}\nsave`);
+        for await (const part of child.stdout.setEncoding('utf8')) assert.ok(!part.includes('{"error"'), part);
+        await run(program, ['unpack', ...['.program.made.ifcdata', '.program.made.ifc'].map(path)]);
+      };
+      await Promise.all([dump('make', ...paths('python')), run(cpp, ['make', ...paths('cpp')]), inProgram()]);
+      same(await dump(path('.cpp.made.ifc'), path('.made.ifcdata'), path('.made.ifc')), one);
+      for (const ending of ['.ifcdata', '.ifc']) for (const by of ['python', 'program']) sameBytes(path(`.${by}.made${ending}`), path(`.cpp.made${ending}`));
     }
   });
 
@@ -81,7 +105,7 @@ describe('each form of each attribute of each class', { concurrency: true }, () 
       const asked = ['about', 'nothing'];
       const answers = [
         { schema: identifier, entities: expected.count, last_id: expected.entities.at(-1).id, header: model.header, classes: Object.fromEntries(expected.types.map(([name, , , exactly]) => [name, exactly.length])) },
-        { error: 'there is no question nothing. See ifcdata --help' },
+        { error: 'there is no question or change nothing. See ifcdata --help' },
       ];
       const ask = (question, answer) => {
         asked.push(question);

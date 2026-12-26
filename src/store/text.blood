@@ -10,11 +10,12 @@ pub const STEP: u32 = 1
 /// With an entity as its id and its class, and a value with a type as its type and its value.
 pub const JSON: u32 = 2
 
-/// Adds the text of an entity with its attributes.
-pub fn Reader.entity(mut r: Reader, file: u32, row: u32, form: u32, mut out: Vec<u8>) needs { Disk } fails { Refused } {
+/// Adds the text of an entity with its attributes. If `inside` is not empty it has a bit for each row, and
+/// the lists have only the entities with a 1.
+pub fn Reader.entity(mut r: Reader, file: u32, row: u32, form: u32, inside: [u32], mut out: Vec<u8>) needs { Disk } fails { Refused } {
     let f = file.to_u64()
     let s = r.files[f].schema - 1
-    let line = r.files[f].directory.lines[r.files[f].directory.run(row)]
+    let line = r.line(file, row)
     let width = r.schemas[s].lines[line.to_u64()].width
     let id = r.id(file, row)?
     if form == JSON { out.push_str("{\"id\":$id,\"type\":\"") } else if id > 0 { out.push_str("#$id=") }
@@ -24,12 +25,18 @@ pub fn Reader.entity(mut r: Reader, file: u32, row: u32, form: u32, mut out: Vec
     for k in 0..width {
         if form == JSON {
             out.push_str(",\"")
-            out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, k)))
+            out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, k).name))
             out.push_str("\":")
         } else if k > 0 { out.push_byte(',') }
         words.clear()
         r.attribute(file, row, k, mut words)?
         let at: u64 = 0
+        if !inside.is_empty() {
+            let cut: Vec<u32> = []
+            say_only(words, mut at, { one => inside[(one >> 5).to_u64()] >> (one & 31) & 1 == 1 }, mut cut)
+            words = move cut
+            at = 0
+        }
         r.value(file, words, mut at, form, mut out)?
     }
     out.push_byte(if form == JSON { '}' } else { ')' })
@@ -57,8 +64,7 @@ pub fn Reader.value(mut r: Reader, file: u32, words: [u32], mut at: u64, form: u
             out.push_str("\"}")
         } else { out.push_str("#$id") }
     } else if kind == STRING || kind == ENUM || kind == BINARY {
-        let text: Vec<u8> = []
-        for i in 0..number.to_u64() { text.push_byte((words[at + i / 4] >> (8 * (i % 4)).to_u32()).to_u8()) }
+        let text = text_in(words, at - 1)
         at += (number.to_u64() + 3) / 4
         if form == JSON { say_json(if kind == BINARY { bits_of(text) } else { move text }, mut out) }
         else {
@@ -204,31 +210,42 @@ priv fn scalar_at(d: [u8], at: u64) -> (u32, u64) {
     (scalar, size)
 }
 
-/// Writes the .ifc that a file was made of, and gives its size. It has the same entities, and what `write` left out it has not.
+const LAST: str = "ENDSEC;\nEND-ISO-10303-21;\n"
+
+/// Adds the front of an .ifc until its first entity.
+fn Reader.header(mut r: Reader, file: u32, mut out: Vec<u8>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    out.push_str("ISO-10303-21;\nHEADER;\n")
+    for row in r.files[f].directory.row_from(r.schemas[r.files[f].schema - 1].header)..r.files[f].directory.rows {
+        r.entity(file, row, STEP, [], mut out)?
+        out.push_str(";\n")
+    }
+    out.push_str("ENDSEC;\nDATA;\n")
+}
+
+/// Writes the .ifc of a file with its changes, and gives its size. What `write` left out it has not.
 pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Refused } {
     let f = file.to_u64()
     if f >= r.files.len() || r.files[f].schema == 0 { fail Refused { why: "This file is closed" } }
     let out: Vec<u8> = []
     let size: u64 = 0
-    out.push_str("ISO-10303-21;\nHEADER;\n")
-    for row in r.files[f].directory.row_from(r.schemas[r.files[f].schema - 1].header)..r.files[f].directory.rows {
-        r.entity(file, row, STEP, mut out)?
-        out.push_str(";\n")
-    }
-    out.push_str("ENDSEC;\nDATA;\n")
-    for i in 0..r.files[f].directory.families[IDS].firsts.len() {
-        for id in r.ids(file, i)? {
-            let found = r.rows(file, IDS, id)?
-            r.entity(file, found[found.len() - 1], STEP, mut out)?
+    r.header(file, mut out)?
+    let from: u32 = 0
+    loop {
+        let some = r.ids(file, from)?
+        if some.is_empty() { break }
+        for id in some {
+            r.entity(file, r.row_of_id(file, id)?.to_u32(), STEP, [], mut out)?
             out.push_str(";\n")
             if out.len() >= BLOCK {
                 size += out.len()
-                save(out)?
+                write_out(out)?
                 out.clear()
             }
+            from = id + 1
         }
     }
-    out.push_str("ENDSEC;\nEND-ISO-10303-21;\n")
-    save(out)?
+    out.push_str(LAST)
+    write_out(out)?
     size + out.len()
 }

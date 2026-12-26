@@ -2,8 +2,11 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
-import { EntityInstance, File, init } from '@aeco-dev/ifcopenshell';
+import { EntityInstance, File, init, schemaByName } from '@aeco-dev/ifcopenshell';
+import { addPset, editPset } from '@aeco-dev/ifcopenshell/api/pset';
+import * as geom from '@aeco-dev/ifcopenshell/geom';
 import { getContainer, getLayers, getMaterials, getPsets, getType, getTypes } from '@aeco-dev/ifcopenshell/util/element';
+import { getPlacement } from '@aeco-dev/ifcopenshell/util/placement';
 import { isRepresentationOfContext } from '@aeco-dev/ifcopenshell/util/representation';
 import { calculateUnitScale } from '@aeco-dev/ifcopenshell/util/unit';
 import * as ifcdata from '../dist/index.js';
@@ -122,8 +125,63 @@ describe('an .ifcdata', () => {
     assert.equal(String(file.byId(17)), "#17=IfcPropertyEnumeratedValue('Status',$,(IfcLabel('NEW'),IfcLabel('EXISTING')),$)");
   });
 
-  it('is read only', () => {
-    assert.throws(() => { file.byId(10).Name = 'x'; }, /only a getter/);
+  it('changes, and keeps the changes behind the file', async () => {
+    const file = await ifcdata.open(packed);
+    const wall = file.byId(10);
+    wall.Name = 'Façade';
+    wall[4] = 'It';
+    const layer = file.byId(30);
+    const slab = file.create('IfcSlab', { GlobalId: '0000000000000000000036', Name: 'Floor', ObjectPlacement: wall.ObjectPlacement });
+    assert.deepEqual([slab.id(), slab.Name, slab.ObjectPlacement, slab.PredefinedType, file.maxId], [36, 'Floor', file.byId(20), null, 36]);
+    file.byId(13).RelatedElements = [...file.byId(13).RelatedElements, slab];
+    assert.deepEqual(slab.ContainedInStructure, [file.byId(13)]);
+    file.byId(15).NominalValue = file.create('IfcLabel', ['New']);
+    assert.equal(file.byId(15).NominalValue.isA(), 'IfcLabel');
+    file.remove(file.byId(22));
+    assert.deepEqual(layer.AssignedItems, [file.byId(23)]);
+    assert.deepEqual(file.byId(21).Representations, []); // it is not optional
+    assert.throws(() => file.byId(22), /#22/);
+    file.stepHeader.file_name.name = 'changed.ifc';
+
+    file.beginTransaction();
+    wall.Name = 'Not this';
+    const no = file.create('IfcWall');
+    file.remove(slab);
+    file.discardTransaction();
+    assert.deepEqual([wall.Name, file.byType('IfcWall'), slab.Name], ['Façade', [wall], 'Floor']);
+    assert.throws(() => no.Name);
+
+    assert.throws(() => { wall.Name = 5; }, /IFC4\.IfcWall\.Name cannot be 5/);
+    assert.throws(() => { wall.PredefinedType = 'WALL'; }, /IFC4\.IfcWall\.PredefinedType cannot be "WALL"/);
+    assert.throws(() => { wall.Nothing = 1; }, /not extensible/);
+    assert.throws(() => { wall.IsTypedBy = []; }, /inverse/);
+    assert.throws(() => { file.byId(6).Coordinates = [NaN]; }, /NaN/);
+    assert.throws(() => file.create('IfcNothing'), /IFC4 has no class 'IfcNothing'/);
+    assert.throws(() => file.create('IfcWall', { Nothing: 1 }), /Nothing/);
+    assert.throws(() => file.create('IfcWall', {}, 10), /10/);
+
+    const end = file.save();
+    assert.ok(end.length < packed.length);
+    const again = await ifcdata.open(new Uint8Array([...packed, ...end]));
+    const ifc = await ifcdata.open(await ifcdata.write(file.toIfc()));
+    for (const one of [again, ifc, file]) {
+      assert.deepEqual([one.byId(10).Name, one.byId(10).ObjectType, one.byGuid('0000000000000000000036').Name], ['Façade', 'It', 'Floor']);
+      assert.equal(one.stepHeader.file_name.name, 'changed.ifc');
+      assert.deepEqual(one.ids, file.ids);
+      for (const id of file.ids) assert.equal(String(one.byId(id)), String(file.byId(id)));
+      one.destroy();
+    }
+  });
+
+  it('copies an entity of another file with what it refers to', async () => {
+    const other = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(IFC.replace(/DATA;[^]*(?=ENDSEC;)/, 'DATA;'))));
+    const wall = other.add(file.byId(10));
+    assert.equal(wall.Name, file.byId(10).Name);
+    assert.equal(wall.Representation.Representations[0].Items[0].Depth, 3000);
+    assert.equal(other.count, 10);
+    assert.equal(other.add(file.byId(23)), wall.Representation.Representations[0].Items[0]);
+    assert.throws(() => { wall.ObjectPlacement = file.byId(20); }, /another file/);
+    other.destroy();
   });
 
   it('reads only what it is asked for', async () => {
@@ -174,7 +232,6 @@ describe('an .ifcdata', () => {
     await assert.rejects(ifcdata.open(packed.with(7, 1)), /another version/);
     await assert.rejects(ifcdata.write(new Uint8Array(10)), /no FILE_SCHEMA/);
     await assert.rejects(ifcdata.write(new TextEncoder().encode(IFC.replace("(('IFC4'))", "(('IFC4X1'))"))), /IFC4X1/);
-    await assert.rejects(ifcdata.write(new TextEncoder().encode(IFC.slice(0, 200) + "FILE_SCHEMA(('IFC4'));")), /no entities/);
     await assert.rejects(ifcdata.open(new Blob([packed])), /Do this in a worker/);
     const damaged = await ifcdata.open(packed.with(100, packed[100] ^ 1));
     assert.throws(() => damaged.byId(10).Name, /This \.ifcdata is damaged/);
@@ -213,12 +270,34 @@ describe('an .ifcdata beside IfcOpenShell', () => {
     truth.destroy();
   });
 
-  it('has entities of its class, after the line in README.md', async () => {
+  it('works with its functions that change a file, and with its geometry', async () => {
+    const runtime = await init();
+    for (const [kind, name] of [['schema', 'ifc4'], ['mapping', 'ifc4'], ['kernel', 'opencascade']]) await runtime.loadPlugin(kind, name);
     const file = await ifcdata.open(await ifcdata.write(bytes));
+    const wall = file.byId(10);
     assert.equal(isRepresentationOfContext(file.byId(22), file.byId(4)), false);
-    Object.setPrototypeOf(ifcdata.Entity.prototype, EntityInstance.prototype);
+    ifcdata.joinIfcOpenShell({ EntityInstance, File, schemaByName });
+    ifcdata.joinIfcOpenShell({ EntityInstance, File, schemaByName });
     assert.equal(isRepresentationOfContext(file.byId(22), file.byId(4)), true);
-    assert.equal(file.byId(10).Name, "It's a wall é é 🏠 \\");
+    assert.equal(wall instanceof EntityInstance && !(file instanceof EntityInstance) && file instanceof File, true);
+
+    editPset(file, addPset(file, wall, 'Pset_It'), { properties: { Is: true, Size: 2.5 } });
+    const { id, ...properties } = getPsets(wall).Pset_It;
+    assert.deepEqual(properties, { Is: true, Size: 2.5 });
+    assert.deepEqual([...getPlacement({ placement: wall.ObjectPlacement })].map(row => row[3]), [0, -2.5, 1000, 1]);
+
+    const shapesOf = (from, include) => {
+      const shapes = [];
+      const iterator = new geom.Iterator(new geom.Settings(), from, { include });
+      if (iterator.initialize()) do {
+        const shape = iterator.get();
+        shapes.push([shape.id(), shape.guid(), [...shape.transformationBuffer()], [...shape.asTriangulationElement().geometry().vertsBuffer()]]);
+      } while (iterator.next());
+      return shapes;
+    };
+    const all = shapesOf(File.fromString(file.toString()), ['IfcWall']);
+    assert.equal(all.length, 1);
+    assert.deepEqual(shapesOf(File.fromString(file.part([wall])), [10]), all);
   });
 });
 

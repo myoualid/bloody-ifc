@@ -42,6 +42,7 @@ struct Model {
     /// The row that refers, and the place of the entity that it refers to, also where the schema derives the attribute.
     links: Vec<(u32, u64)>
     keys: Vec<Vec<u8>>
+    last: u32
 }
 
 /// Adds the classes below one, and the ones below those.
@@ -91,7 +92,13 @@ priv fn Model.schema(m: Model) -> Option<Schema> {
         for k in 0..classes.len() { if classes[k] == m.name(line) { put(mut body, first + k) } }
         put(mut body, if m.keyed[i] > m.keyed[above] { 1 } else { 0 })
         put(mut body, (m.widths[i] - m.widths[above]).to_u64())
-        for k in m.widths[above]..m.widths[i] { put(mut body, k.to_u64()) }
+        for k in m.widths[above]..m.widths[i] {
+            put(mut body, k.to_u64())
+            put(mut body, (k % 2).to_u64())
+            let types: [str; 8] = ["\u{0}", "\u{7}\u{9}", "\u{9}", "\u{2}", "\u{7}\u{7}\u{9}", "\u{1}", "\u{8}\u{0}\u{1}", "\u{5}"]
+            put(mut body, types[(k % 8).to_u64()].len())
+            body.push_str(types[(k % 8).to_u64()])
+        }
         let own: u64 = 0
         for one in m.inverses { if one.0 == line { own += 1 } }
         put(mut body, own)
@@ -293,7 +300,7 @@ priv fn Model.order(m: Model) -> Vec<u32> {
 /// Draws a model. Without the rows of its entities they are class by class as in the .ifc.
 priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
     let m = Model {
-        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [],
+        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [], last: 0,
     }
     m.classes(mut t, 0, 0)
     let below = m.widths.len()
@@ -309,6 +316,7 @@ priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
     for _ in 0..(1 + t.pick(40)) {
         id += 1 + (if far { t.pick(100000).to_u32() } else { 0 })
         m.ids.push(id)
+        m.last = id
         m.lines.push(1 + t.pick(below - 1).to_u32())
     }
     for i in 1..m.ids.len() {
@@ -400,6 +408,8 @@ priv fn Model.places(m: Model, from: u32, to: u32) -> Vec<u64> {
 /// so their rows are not the ones of the model: `rows` is false then.
 priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs { Disk } {
     let count = m.ids.len().to_u32()
+    let after: u32 = 0
+    for row in m.rows { after = std.num.max(after, row + 1) }
     let header = m.widths.len().to_u32() - 3
     let all = m.places(1, header)
 
@@ -407,9 +417,7 @@ priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs {
     let expected: Vec<u32> = [(3 << 4) | LIST]
     say_text(mut expected, STRING, "TEST_ADD")
     say_integer(mut expected, count)
-    let last: u32 = 0
-    for id in m.ids { last = std.num.max(last, id) }
-    say_integer(mut expected, last)
+    say_integer(mut expected, m.last)
     assert r.said(file, ASK_ABOUT, 0, 0, "") == expected
     expected = [LIST]
     for line in 1..header {
@@ -430,14 +438,14 @@ priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs {
             read.push(if some[at] & 15 == INTEGER { some[at] >> 4 } else { std.f64.from_bits(key(some[at + 2], some[at + 1])).to_u32() })
             over(some, mut at)
         }
-        part += 1
+        part = read[read.len() - 1] + 1
     }
     assert read == ids
 
     // each class
     for line in 1..header {
         let i = line.to_u64()
-        expected = [(4 << 4) | LIST]
+        expected = [(5 << 4) | LIST]
         say_text(mut expected, STRING, std.bytes.of_str(m.name(line)))
         let above = expected.len()
         let up = line
@@ -462,6 +470,10 @@ priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs {
         }
         expected.push((inverses << 4) | LIST)
         for word in names { expected.push(word) }
+        // see `types` in `schema`
+        let types: [str; 8] = ["STRING", "AGGREGATE OF ENTITY INSTANCE", "ENTITY INSTANCE", "INT", "AGGREGATE OF AGGREGATE OF ENTITY INSTANCE", "DOUBLE", "ENUMERATION", "LOGICAL"]
+        expected.push((m.widths[i] << 4) | LIST)
+        for k in 0..m.widths[i] { say_text(mut expected, STRING, std.bytes.of_str(if m.derived[i] >> k & 1 == 1 { "DERIVED" } else { types[(k % 8).to_u64()] })) }
         assert r.said(file, ASK_CLASS, line, 0, "") == expected
 
         let name = std.bytes.of_str(m.name(line))
@@ -532,7 +544,7 @@ priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs {
         assert r.said(file, ASK_INVERSE, row, inverse, "") == []
     }
     assert all.len() == m.ids.len()
-    for asked in [r.said(file, ASK_BY_ID, 77777777, 0, ""), r.said(file, ASK_BY_GUID, 0, 0, "no guid"), r.said(file, ASK_ID, count, 0, ""), r.said(file, ASK_ATTRIBUTE, NO_ROW, 0, ""), r.said(file, 99, 0, 0, "")] { assert asked == [] }
+    for asked in [r.said(file, ASK_BY_ID, 77777777, 0, ""), r.said(file, ASK_BY_GUID, 0, 0, "no guid"), r.said(file, ASK_ID, after, 0, ""), r.said(file, ASK_ATTRIBUTE, NO_ROW, 0, ""), r.said(file, 99, 0, 0, "")] { assert asked == [] }
 }
 
 @tag("disk")
@@ -577,6 +589,252 @@ test "what was written comes back, for any schema and any graph of it" {
     }
 }
 
+/// Draws one of the entities at these places, as JSON and as an answer.
+priv fn Model.one(m: Model, mut t: std.Tape, some: [u64], mut json: Vec<u8>, mut said: Vec<u32>) {
+    let i = some[t.pick(some.len())]
+    json.push_str(" {\"type\":\"What\", \"id\":${m.ids[i]}}")
+    for word in m.entities([i]).view_of()[1..] { said.push(word) }
+}
+
+/// Draws a value that attribute `a` can have, as JSON and as an answer: see `types` in `schema`.
+priv fn Model.drawn(m: Model, mut t: std.Tape, a: u32, mut json: Vec<u8>, mut said: Vec<u32>) {
+    let some = m.places(1, m.ends[1])
+    if t.pick(5) == 0 || a % 8 == 2 && some.is_empty() {
+        json.push_str("null")
+        said.push(NULL)
+    } else if a % 8 == 0 {
+        let text = "guid ${t.pick(20)} \"\u{e9}"
+        say_json(std.bytes.of_str(text), mut json)
+        say_text(mut said, STRING, std.bytes.of_str(text))
+    } else if a % 8 == 1 || a % 8 == 4 {
+        let outer = if a % 8 == 1 { 1u64 } else { t.pick(3) }
+        if a % 8 == 4 {
+            json.push_byte('[')
+            said.push((outer.to_u32() << 4) | LIST)
+        }
+        for i in 0..outer {
+            if i > 0 { json.push_byte(',') }
+            let count = if some.is_empty() { 0u64 } else { t.pick(5) }
+            json.push_byte('[')
+            said.push((count.to_u32() << 4) | LIST)
+            for k in 0..count {
+                if k > 0 { json.push_byte(',') }
+                m.one(mut t, some, mut json, mut said)
+            }
+            json.push_byte(']')
+        }
+        if a % 8 == 4 { json.push_byte(']') }
+    } else if a % 8 == 2 { m.one(mut t, some, mut json, mut said)
+    } else if a % 8 == 3 || a % 8 == 5 {
+        let numbers: [f64; 6] = [0.0, -7.0, 134217727.0, -134217728.0, 2147483648.0, 0.1]
+        let i = t.pick(if a % 8 == 3 { 5 } else { 6 })
+        let text = ""
+        std.text.push_f64_shortest_compact(mut text, numbers[i])
+        json.push_str(text)
+        if a % 8 == 3 && i < 3 { said.push((numbers[i].to_i32().to_u32() << 4) | INTEGER) }
+        else { for word in [if a % 8 == 3 { LARGE } else { REAL }, numbers[i].to_bits().to_u32(), (numbers[i].to_bits() >> 32).to_u32()] { said.push(word) } }
+    } else if a % 8 == 6 {
+        let i = t.pick(2)
+        json.push_str("\"a_$i\"")
+        say_text(mut said, ENUM, std.bytes.of_str("a_$i"))
+    } else {
+        let logicals: [str; 3] = ["false", "true", "\"UNKNOWN\""]
+        let i = t.pick(3)
+        json.push_str(logicals[i])
+        said.push((i.to_u32() << 4) | LOGICAL)
+    }
+}
+
+/// The value of an attribute of the entity at a place: where it is in `answer_ends`.
+priv fn Model.at(m: Model, i: u64, a: u32) -> u64 {
+    let k = a.to_u64()
+    for j in 0..i { k += m.widths[m.lines[j].to_u64()].to_u64() }
+    k
+}
+
+/// Gives an attribute a value.
+priv fn Model.set(mut m: Model, i: u64, a: u32, said: [u32]) {
+    let k = m.at(i, a)
+    let start = if k == 0 { 0u64 } else { m.answer_ends[k - 1].to_u64() }
+    let end = m.answer_ends[k].to_u64()
+    let answers = std.slice.to_vec(m.answers.view_of()[0..start])
+    for word in said { answers.push(word) }
+    for word in m.answers.view_of()[end..] { answers.push(word) }
+    m.answers = move answers
+    for j in k..m.answer_ends.len() { m.answer_ends[j] = m.answer_ends[j] + said.len().to_u32() - (end - start).to_u32() }
+    let from = (m.rows[i] << 5) | a
+    let edges: Vec<u64> = []
+    for edge in m.edges { if edge.to_u32() != from { edges.push(edge) } }
+    for row in rows_in(said) { edges.push(key(row, from)) }
+    m.edges = move edges
+    if a == 0 && m.keyed[m.lines[i].to_u64()] == 1 { m.keys[i] = if said.len() > 0 && said[0] & 15 == STRING { text_in(said, 0) } else { [] } }
+}
+
+/// Does something to an open file, and the same to this model.
+priv fn Model.change(mut m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs { Disk } {
+    let header = m.widths.len().to_u32() - 3
+    let what = t.pick(3)
+    let i = if m.ids.is_empty() { 0u64 } else { t.pick(m.ids.len()) }
+    if what == 0 || m.ids.is_empty() {
+        let line = 1 + t.pick((header - 1).to_u64()).to_u32()
+        let width = m.widths[line.to_u64()]
+        let json: Vec<u8> = []
+        json.push_str("{\"type\": \"Class_$line\"")
+        let values: Vec<Vec<u32>> = []
+        for a in 0..width {
+            let derived = m.derived[line.to_u64()] >> a & 1 == 1
+            values.push([if derived { DERIVED } else { NULL }])
+            if derived || t.pick(2) == 0 { continue }
+            json.push_str(if t.pick(2) == 0 { ", \"a_$a\": " } else { ", \"$a\": " })
+            let said: Vec<u32> = []
+            m.drawn(mut t, a, mut json, mut said)
+            values[a.to_u64()] = move said
+        }
+        // the id is the next one, or one that is free, or one that is not
+        let id = m.last + 1
+        if t.pick(3) == 0 {
+            id = 1 + t.pick(m.last.to_u64() + 9).to_u32()
+            json.push_str(", \"id\": $id")
+        }
+        json.push_byte('}')
+        let made = r.said(file, ASK_CREATE, 0, 0, json)
+        if m.ids.contains(id) {
+            assert made == []
+            return
+        }
+        assert made.len() == 2 && made[0] & 15 == ROW && made[1] == line
+        m.last = std.num.max(m.last, id)
+        m.ids.push(id)
+        m.lines.push(line)
+        m.rows.push(made[0] >> 4)
+        m.keys.push([])
+        for a in 0..width {
+            m.answers.push(NULL)
+            m.answer_ends.push(m.answers.len().to_u32())
+        }
+        for a in 0..width { m.set(m.ids.len() - 1, a, values[a.to_u64()]) }
+    } else if what == 1 {
+        let line = m.lines[i].to_u64()
+        if m.widths[line] == 0 { return }
+        let a = t.pick(m.widths[line].to_u64()).to_u32()
+        let json: Vec<u8> = []
+        let said: Vec<u32> = []
+        m.drawn(mut t, a, mut json, mut said)
+        let derived = m.derived[line] >> a & 1 == 1
+        let done = r.said(file, ASK_SET, m.rows[i], a, json)
+        if derived && said != [NULL] {
+            assert done == []
+            return
+        }
+        assert done == [NULL]
+        if derived { said[0] = DERIVED }
+        m.set(i, a, said)
+    } else {
+        assert r.said(file, ASK_REMOVE, m.rows[i], 0, "") == [NULL]
+        for j in 0..m.ids.len() {
+            for a in 0..m.widths[m.lines[j].to_u64()] {
+                let k = m.at(j, a)
+                let had = std.slice.to_vec(m.answers.view_of()[if k == 0 { 0 } else { m.answer_ends[k - 1].to_u64() }..m.answer_ends[k].to_u64()])
+                if !rows_in(had).contains(m.rows[i]) { continue }
+                // the heads of the lists and types that are not at their end, and how many of their values come
+                let left: Vec<(u64, u32)> = []
+                let now: Vec<u32> = []
+                let at: u64 = 0
+                while at < had.len() {
+                    while left.len() > 0 && left[left.len() - 1].1 == 0 { left.truncate(left.len() - 1) }
+                    let list = left.len()
+                    if list > 0 { left[list - 1].1 -= 1 }
+                    if had[at] & 15 == ROW && had[at] >> 4 == m.rows[i] {
+                        if list == 0 || now[left[list - 1].0] & 15 == TYPED { now.push(NULL) } else { now[left[list - 1].0] -= 16 }
+                        at += 2
+                        continue
+                    }
+                    let heads = had[at] & 15 == LIST || had[at] & 15 == TYPED
+                    if heads { left.push((now.len(), if had[at] & 15 == LIST { had[at] >> 4 } else { 1 })) }
+                    let from = at
+                    if heads { at += 1 } else { over(had, mut at) }
+                    for x in from..at { now.push(had[x]) }
+                }
+                if now == [LIST] && a % 2 == 1 { now[0] = NULL }
+                m.set(j, a, now)
+            }
+        }
+        for a in 0..m.widths[m.lines[i].to_u64()] { m.set(i, a, []) }
+        let k = m.at(i, 0)
+        let ends = std.slice.to_vec(m.answer_ends.view_of()[0..k])
+        for end in m.answer_ends.view_of()[k + m.widths[m.lines[i].to_u64()].to_u64()..] { ends.push(end) }
+        m.answer_ends = move ends
+        for list in [0u32, 1, 2] {
+            let old = if list == 0 { m.ids.clone() } else if list == 1 { m.lines.clone() } else { m.rows.clone() }
+            let some: Vec<u32> = []
+            for j in 0..old.len() { if j != i { some.push(old[j]) } }
+            if list == 0 { m.ids = move some } else if list == 1 { m.lines = move some } else { m.rows = move some }
+        }
+        let keys: Vec<Vec<u8>> = []
+        for j in 0..m.keys.len() { if j != i { keys.push(m.keys[j].clone()) } }
+        m.keys = move keys
+    }
+}
+
+@tag("disk")
+test "a file that was changed has the answers of a model that was changed the same way" {
+    for seed in 0..300 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let rows = Model.draw(mut t, []).order()
+        t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, rows)
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            let size = write(0, m.ifc.len(), m.schema(), 100)?
+            for round in 0..3 {
+                let r = Reader.new(2000)
+                r.open(1, size, m.schema())?
+                m.check(mut r, 1, mut t)
+                for _ in 0..t.pick(20) { m.change(mut r, 1, mut t) }
+                m.check(mut r, 1, mut t)
+                // a transaction that is discarded leaves nothing, and one that ends has all
+                let before = m.clone()
+                assert r.said(1, ASK_TRANSACTION, 0, 0, "") == [NULL]
+                for _ in 0..t.pick(10) { m.change(mut r, 1, mut t) }
+                m.check(mut r, 1, mut t)
+                let stays = t.pick(2) == 0
+                assert r.said(1, ASK_TRANSACTION, if stays { 1 } else { 2 }, 0, "") == [NULL]
+                if !stays {
+                    before.last = m.last
+                    m = move before
+                }
+                m.check(mut r, 1, mut t)
+                let saved = r.save(1)?
+                assert r.save(1)? == 0
+                // a save that did not get to its end changed nothing
+                if saved > 0 && round == 0 {
+                    let part = Reader.new(2000)
+                    part.open(1, size + t.pick(saved), m.schema())?
+                    assert part.files[1].changes.all.is_empty()
+                }
+                size += saved
+            }
+            let r = Reader.new(2000)
+            r.open(1, size, m.schema())?
+            m.check(mut r, 1, mut t)
+            // and the .ifc of it has the same
+            let length = r.unpack(1)?
+            let ifc = Vec.filled(length, 0u8)
+            assert Disk.read(1, size, mut ifc.view_of_mut())
+            let texts = Vec.from_fn(m.ids.len(), { i => r.said(1, ASK_TEXT, m.rows[i], JSON, "") })
+            provide { Disk.Memory([ifc.clone(), []]) } {
+                let other = Reader.new(2000)
+                let size = write(0, length, m.schema(), 100)?
+                other.open(1, size, m.schema())?
+                for i in 0..m.ids.len() {
+                    let row = other.said(1, ASK_BY_ID, m.ids[i], 0, "")[0] >> 4
+                    assert other.said(1, ASK_TEXT, row, JSON, "") == texts[i]
+                }
+            }
+        }
+    }
+}
+
 @tag("disk")
 test "a file that ends too early, or that has another byte, is damaged" {
     for seed in 0..1000 {
@@ -600,7 +858,7 @@ test "a file that ends too early, or that has another byte, is damaged" {
                 r.open(0, length, m.schema())?
                 for row in 0..r.files[0].directory.rows {
                     let _ = r.id(0, row)?
-                    let _ = r.references(0, row, 0, MOST_ROWS.to_u32(), 32)?
+                    let _ = r.references(0, row, 1, MOST_ROWS.to_u32(), 32)?
                 }
                 for family in [ROWS, IDS, KEYS] {
                     for i in 0..r.files[0].directory.families[family].firsts.len() { let _ = r.segment(0, family, i)? }

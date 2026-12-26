@@ -9,6 +9,6 @@ pub service Disk {
     fn write(bytes: [u8]) -> bool;
 }
 
-fn save(bytes: [u8]) needs { Disk } fails { Refused } {
+fn write_out(bytes: [u8]) needs { Disk } fails { Refused } {
     if !Disk.write(bytes) { fail Refused { why: "The file cannot be written" } }
 }

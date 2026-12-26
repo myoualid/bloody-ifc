@@ -105,7 +105,6 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
     }
     let rows = out.directory.rows
     let classes = out.directory.lines.len()
-    if classes == 0 || out.directory.lines[0] >= p.schema.header { fail Refused { why: "This .ifc has no entities of its schema" } }
 
     // the order to write them: first what has a key, each with what it is the first to reach, then in the same way what nothing
     // refers to, and then what is left
@@ -121,7 +120,7 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
     let stack: Vec<u32> = []
     for turn in 0..3 {
         for i in 0..lines.len() {
-            if lines[i] == 0 || row_of[i] < REFERRED || turn == 0 && !p.schema.lines[lines[i].to_u64()].key || turn == 1 && row_of[i] == REFERRED { continue }
+            if lines[i] == 0 || row_of[i] < REFERRED || turn == 0 && p.schema.lines[lines[i].to_u64()].kind != KEYED || turn == 1 && row_of[i] == REFERRED { continue }
             stack.push(i.to_u32() | FIRST)
             while !stack.is_empty() {
                 let one = stack[stack.len() - 1]
@@ -134,7 +133,7 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
                 while k > ends[at] {
                     k -= 1
                     let to = p.graph.rows[links[k.to_u64()].to_u64()]
-                    if to > 0 && row_of[to.to_u64() - 1] == REFERRED && !p.schema.lines[lines[to.to_u64() - 1].to_u64()].key { stack.push(to - 1) }
+                    if to > 0 && row_of[to.to_u64() - 1] == REFERRED && p.schema.lines[lines[to.to_u64() - 1].to_u64()].kind != KEYED { stack.push(to - 1) }
                 }
             }
         }
@@ -193,7 +192,7 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
     row_of = []
 
     // the id of each row
-    save(std.bytes.of_str(MAGIC))?
+    write_out(std.bytes.of_str(MAGIC))?
     let part = std.num.max(block / 4, 1)
     for i in 0..(ids.len() + part - 1) / part {
         let some = ids.view_of()[i * part..std.num.min((i + 1) * part, ids.len())]
@@ -237,7 +236,7 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
         let row = builders[b].first + builders[b].count
         let before = builders[b].size()
         p.row(mut builders[b], pages.text.view_range(0, end), 0, row, class.width, class.derived)
-        if !class.key {
+        if class.kind != KEYED {
             sizes[owner] += builders[b].size() - before
             continue
         }
@@ -325,14 +324,18 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
     let raw: Vec<u8> = []
     out.directory.pack(mut raw)
     out.stored.clear()
-    let length = std.compress.deflate.deflate_level_with_scratch_into(raw, LEVEL, mut out.scratch, mut out.stored)
-    let sum = std.hash.crc32(out.stored)
-    let total = out.directory.starts[out.directory.sums.len()] + length + FOOTER
-    out.stored.push_u32_le(length.to_u32())
-    out.stored.push_u32_le(sum)
-    out.stored.push_str(MAGIC)
-    save(out.stored)?
-    total
+    pack_end(raw, mut out.scratch, mut out.stored)
+    write_out(out.stored)?
+    out.directory.starts[out.directory.sums.len()] + out.stored.len()
+}
+
+/// Adds the end of a file: the directory, compressed, and the footer.
+pub fn pack_end(raw: [u8], mut scratch: std.compress.deflate.CompressScratch, mut out: Vec<u8>) {
+    let length = std.compress.deflate.deflate_level_with_scratch_into(raw, LEVEL, mut scratch, mut out)
+    let sum = std.hash.crc32(out)
+    out.push_u32_le(length.to_u32())
+    out.push_u32_le(sum)
+    out.push_str(MAGIC)
 }
 
 priv const LEVEL: u8 = 6
@@ -350,7 +353,7 @@ priv fn Output.together(mut o: Output, s: Schema, builder_of: [u32], owner: u64,
     let classes = o.directory.lines.len()
     for class in 0..classes {
         let b = builder_of[class * classes + owner].to_u64()
-        if b > 0 && builders[b - 1].count > 0 && !s.lines[o.directory.lines[class].to_u64()].key { o.rows(mut builders[b - 1]) }
+        if b > 0 && builders[b - 1].count > 0 && s.lines[o.directory.lines[class].to_u64()].kind != KEYED { o.rows(mut builders[b - 1]) }
     }
 }
 
@@ -389,7 +392,7 @@ priv fn Output.open(mut o: Output, family: u64, first: u64, size: u64) {
 priv fn Output.close(mut o: Output) needs { Disk } fails { Refused } {
     o.stored.clear()
     let length = std.compress.deflate.deflate_level_with_scratch_into(o.raw, LEVEL, mut o.scratch, mut o.stored)
-    save(o.stored)?
+    write_out(o.stored)?
     o.directory.starts.push(o.directory.starts[o.directory.sums.len()] + length)
     o.directory.sums.push(std.hash.crc32(o.stored))
     o.raw.clear()

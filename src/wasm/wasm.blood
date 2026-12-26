@@ -56,6 +56,22 @@ pub fn export_answer(reader: u64, mut out: [u32]) {
     r.fill(mut out)
 }
 
+/// Writes what goes behind the file for its changes, and gives how many bytes that are.
+@export("ifcdata_save")
+pub fn export_save(reader: u64, file: u32) -> i64 needs { Host } {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    provide { HostDisk } { try { r.save(file)?.to_i64() } catch { ifcdata.Refused { why } => r.refuse(why) } }
+}
+
+/// Writes the .ifc of an open file with its changes, and gives its size.
+@export("ifcdata_unpack")
+pub fn export_unpack(reader: u64, file: u32) -> i64 needs { Host } {
+    let r = std.hot.box_take<ifcdata.Reader>(reader)
+    defer { std.hot.box_put<ifcdata.Reader>(reader, move r) }
+    provide { HostDisk } { try { r.unpack(file)?.to_i64() } catch { ifcdata.Refused { why } => r.refuse(why) } }
+}
+
 /// Writes the .ifcdata of an .ifc, and gives its size.
 @export("ifcdata_pack")
 pub fn export_pack(reader: u64, file: u32, size: u64) -> i64 needs { Host } {

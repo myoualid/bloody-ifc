@@ -1,7 +1,10 @@
 # This file was generated with the assistance of an AI coding tool.
 """Shows all that a file has as this package says it, in JSON: python dump.py <file.ifc> <file.ifcdata> <again.ifc>
 
-It is the same as ../../c/tests/dump.cpp, and ../../../tests/native.test.mjs compares both with what the file means."""
+It is the same as ../../c/tests/dump.cpp, and ../../../tests/native.test.mjs compares both with what the file means.
+
+python dump.py make <empty.ifc> <changes.txt> <file.ifcdata> <file.ifc> changes the empty one. Each line of the changes is
+`create {"type": …}` or `set #12 Name "It"`. It saves them, opens the file again, and writes its .ifc."""
 
 import json
 import sys
@@ -26,6 +29,36 @@ def reason_of(ask, *of):
         return str(error)
 
 
+def make(empty, changes, path, ifc):
+    ifcdata.pack(empty, path)
+    with ifcdata.open(path) as file, open(changes, encoding="utf-8") as lines:
+
+        def value_of(said):
+            if isinstance(said, dict):
+                return file.by_id(said["id"]) if "id" in said else file.create_entity(said["type"], value_of(said["value"]))
+            return tuple(map(value_of, said)) if isinstance(said, list) else said
+
+        for line in lines:
+            what, rest = line.split(" ", 1)
+            if what == "create":
+                file.create_entity(**json.loads(rest))
+            else:
+                one, name, value = rest.split(" ", 2)
+                setattr(file.by_id(int(one[1:])), name, value_of(json.loads(value)))
+        assert file.save() > 0 and file.save() == 0
+        walls = file.count("IfcWall")
+        file.begin_transaction()
+        file.createIfcWall()
+        assert file.count("IfcWall") == walls + 1
+        file.discard_transaction()
+        assert file.count("IfcWall") == walls
+    with ifcdata.open(path) as file:
+        file.write(ifc)
+
+
+if sys.argv[1] == "make":
+    make(*sys.argv[2:])
+    sys.exit()
 assert ifcdata.pack(sys.argv[1], sys.argv[2]) > 0
 with ifcdata.open(sys.argv[2]) as file:
     file.write(sys.argv[3])

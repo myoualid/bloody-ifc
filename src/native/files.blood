@@ -5,18 +5,20 @@ namespace ifcdata_native
 pub struct Session {
     reader: ifcdata.Reader
     files: Vec<i32>
+    /// The path of each file, and its size as far as this session knows.
+    paths: Vec<(str, u64)>
 }
 
-pub fn Session.new(room: u64) -> Session { Session { reader: ifcdata.Reader.new(room), files: [NONE] } }
+pub fn Session.new(room: u64) -> Session { Session { reader: ifcdata.Reader.new(room), files: [NONE], paths: [("", 0)] } }
 
 /// The number of what is not open.
 priv const NONE: i32 = -1
 
-/// One file to read from, and one to write to.
-layer OnDisk(from: i32, to: i32): ifcdata.Disk needs { std.sys.Fs } {
-    fn read(_file: u32, at: u64, mut into: [u8]) -> bool {
+/// Files to read from by their numbers, and one to write to.
+layer OnDisk(move files: Vec<i32>, to: i32): ifcdata.Disk needs { std.sys.Fs } {
+    fn read(file: u32, at: u64, mut into: [u8]) -> bool {
         let bytes = std.bytes.Bytes.new()
-        let fd = std.os.from_raw(from)
+        let fd = std.os.from_raw(files[file.to_u64()])
         let count = std.sys.Fs.read_at(fd, at, into.len(), mut bytes) catch { std.sys.IoError { .. } => 0 }
         let _ = std.os.into_raw(move fd)
         std.slice.copy_bytes(mut into, bytes.view_of()) == into.len() && count == into.len()
@@ -50,11 +52,18 @@ pub fn Session.open(mut s: Session, path: [u8]) -> u32 needs { std.sys.Fs } fail
     let (file, size) = open(path)?
     let number: u64 = 1
     while number < s.files.len() && s.files[number] != NONE { number += 1 }
-    provide { OnDisk(file, NONE) } { s.reader.open(number.to_u32(), size, .None) catch { ifcdata.Refused { why } => {
-        close(file)
+    let held = (std.bytes.to_str(path) catch { _ => "" }, size)
+    if number == s.files.len() {
+        s.files.push(file)
+        s.paths.push(move held)
+    } else {
+        s.files[number] = file
+        s.paths[number] = move held
+    }
+    provide { OnDisk(s.files.clone(), NONE) } { s.reader.open(number.to_u32(), size, .None) catch { ifcdata.Refused { why } => {
+        s.close(number.to_u32())
         fail ifcdata.Refused { why }
     } } }
-    if number == s.files.len() { s.files.push(file) } else { s.files[number] = file }
     number.to_u32()
 }
 
@@ -65,8 +74,34 @@ pub fn Session.close(mut s: Session, number: u32) needs { std.sys.Fs } {
     s.files[number.to_u64()] = NONE
 }
 
-/// The file with a number, or none.
-pub fn Session.file(s: Session, number: u32) -> i32 { if number.to_u64() < s.files.len() { s.files[number.to_u64()] } else { NONE } }
+/// Asks one of the questions of `ifcdata.Reader.ask`.
+pub fn Session.ask(mut s: Session, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8]) -> i32 needs { std.sys.Fs } {
+    provide { OnDisk(s.files.clone(), NONE) } { s.reader.ask(file, question, a, b, c, text) }
+}
+
+/// Puts the changes of an open file behind it, and gives how many bytes that are.
+pub fn Session.save(mut s: Session, number: u32) -> u64 needs { std.sys.Fs } fails { ifcdata.Refused } {
+    let i = number.to_u64()
+    if i >= s.files.len() || s.files[i] == NONE { fail ifcdata.Refused { why: "This file is closed" } }
+    let name = s.paths[i].0.clone()
+    let had = s.paths[i].1
+    let fd = std.sys.Fs.open(name, .Append) catch { std.sys.IoError { .. } => fail ifcdata.Refused { why: "$name cannot be written" } }
+    let size = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => 0 }
+    let to = std.os.into_raw(move fd)
+    if size != had {
+        close(to)
+        fail ifcdata.Refused { why: "Another program changed $name after it was opened" }
+    }
+    let done = provide { OnDisk(s.files.clone(), to) } { try s.reader.save(number) }
+    let out = std.os.from_raw(to)
+    // what is on the disk is whole before anyone hears that it is
+    if done is .Ok(_) { std.sys.Fs.sync(out, .Stable) catch { std.sys.IoError { .. } => {} } }
+    else { std.sys.Fs.truncate(out, had) catch { std.sys.IoError { .. } => {} } }
+    close(std.os.into_raw(move out))
+    let more = done?
+    s.paths[i] = (move name, had + more)
+    more
+}
 
 // What is written has another name until it is whole, so what the path had stays there if that does not work.
 
@@ -90,16 +125,16 @@ pub fn pack(ifc: [u8], path: [u8]) -> u64 needs { std.sys.Fs } fails { ifcdata.R
         close(from)
         fail ifcdata.Refused { why }
     } }
-    let done = provide { OnDisk(from, to) } { try ifcdata.write(0, size, .None, ifcdata.BLOCK) }
+    let done = provide { OnDisk([from], to) } { try ifcdata.write(0, size, .None, ifcdata.BLOCK) }
     close(from)
     finish(path, to, done is .Ok(_))?
     done?
 }
 
-/// Writes the .ifc of an open file, and gives its size.
+/// Writes the .ifc of an open file with its changes, and gives its size.
 pub fn Session.unpack(mut s: Session, number: u32, path: [u8]) -> u64 needs { std.sys.Fs } fails { ifcdata.Refused } {
     let to = create(path)?
-    let done = provide { OnDisk(s.file(number), to) } { try s.reader.unpack(number) }
+    let done = provide { OnDisk(s.files.clone(), to) } { try s.reader.unpack(number) }
     finish(path, to, done is .Ok(_))?
     done?
 }

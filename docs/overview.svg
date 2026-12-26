@@ -29,18 +29,20 @@
   <path d="M856 214h26m-9 -8l9 8l-9 8" fill="none" stroke="#4b655f" stroke-width="2.5"/>
   <text x="904" y="52" font-size="26" font-weight="600">Only what you ask for</text>
   <text x="904" y="78" fill="#4b655f">the green blocks are what is read</text>
-  <text x="904" y="122">Open the model</text>
-  <text x="1160" y="122" text-anchor="end" font-weight="600">25 KB</text>
-  <text x="904" y="152">A wall by its GlobalId</text>
-  <text x="1160" y="152" text-anchor="end" font-weight="600">46 KB</text>
-  <text x="904" y="182">Its properties</text>
-  <text x="1160" y="182" text-anchor="end" font-weight="600">84 KB</text>
-  <text x="904" y="212">Its type</text>
-  <text x="1160" y="212" text-anchor="end" font-weight="600">34 KB</text>
-  <text x="904" y="242">Its storey</text>
-  <text x="1160" y="242" text-anchor="end" font-weight="600">32 KB</text>
-  <text x="904" y="272">Its shape</text>
-  <text x="1160" y="272" text-anchor="end" font-weight="600">68 KB</text>
+  <text x="904" y="114">Open the model</text>
+  <text x="1160" y="114" text-anchor="end" font-weight="600">25 KB</text>
+  <text x="904" y="141">A wall by its GlobalId</text>
+  <text x="1160" y="141" text-anchor="end" font-weight="600">46 KB</text>
+  <text x="904" y="168">Its properties</text>
+  <text x="1160" y="168" text-anchor="end" font-weight="600">84 KB</text>
+  <text x="904" y="195">Its type</text>
+  <text x="1160" y="195" text-anchor="end" font-weight="600">34 KB</text>
+  <text x="904" y="222">Its storey</text>
+  <text x="1160" y="222" text-anchor="end" font-weight="600">32 KB</text>
+  <text x="904" y="249">Its shape</text>
+  <text x="1160" y="249" text-anchor="end" font-weight="600">68 KB</text>
+  <text x="904" y="276">Save a new name</text>
+  <text x="1160" y="276" text-anchor="end" font-weight="600">25 KB</text>
   <path d="M904 290h256" stroke="#b3c3bf"/>
   <text x="904" y="318" fill="#4b655f">From a shell, Python, C++, C,</text>
   <text x="904" y="341" fill="#4b655f">TypeScript, or any other language</text>

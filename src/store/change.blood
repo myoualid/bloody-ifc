@@ -1,0 +1,712 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// The blocks of a file never change. What is not as they have it is in memory, in the words of an answer, and the
+// questions look there first. `save` puts all of it behind the file.
+
+/// An entity that was changed, made or removed. A new one has a row after all rows of the blocks.
+struct Change {
+    row: u32
+    line: u32
+    id: u32
+    gone: bool
+    /// The values of all attributes, as an answer has them.
+    words: Vec<u32>
+}
+
+/// Something in a change that a question can look for: a row that it refers to, or a GlobalId.
+@derive(Copy)
+struct Link {
+    /// The row, or KEY and the hash of the GlobalId.
+    what: u64
+    /// The reference.
+    from: u32
+    /// The number of the link before this one with the same `what`, and 1.
+    before: u32
+}
+
+const KEY: u64 = 1 << 32
+
+pub struct Changes {
+    all: Vec<Change>
+    /// The number of a change by its row, and by its id.
+    rows: Index
+    ids: Index
+    /// How many are new, and how many of the blocks are gone.
+    made: u32
+    gone: u32
+    last_id: u32
+    /// What is and what was once in the changes, so who looks for something has to see if it is still there.
+    links: Vec<Link>
+    pairs: Index
+    /// The last link of each `what`, and its number and 1.
+    lasts: Vec<u32>
+    whats: Index
+    /// The copies of entities of other files: the number of the opening and the row there, and the row here.
+    copies: Vec<(u64, u32)>
+    copied: Index
+    /// If there is something to save.
+    unsaved: bool
+    /// What was there before each step of a transaction, by the number of the change.
+    open: bool
+    past: Vec<(u64, Change)>
+}
+
+pub fn Changes.new() -> Changes {
+    Changes {
+        all: [], rows: Index.new(), ids: Index.new(), made: 0, gone: 0, last_id: 0, links: [], pairs: Index.new(), lasts: [], whats: Index.new(),
+        copies: [], copied: Index.new(), unsaved: false, open: false, past: [],
+    }
+}
+
+/// The number of the change of a row and 1, or 0 if it is as the blocks have it.
+@inline
+pub fn Changes.of(c: Changes, row: u32) -> u64 {
+    if c.all.is_empty() { return 0 }
+    let slot = c.rows.slot(mix(1, row.to_u64()).to_u32(), { n => c.all[n].row == row })
+    c.rows.slots[slot].to_u64()
+}
+
+/// The same for the one with an id, if it is not gone.
+pub fn Changes.with_id(c: Changes, id: u32) -> u64 {
+    let slot = c.ids.slot(mix(1, id.to_u64()).to_u32(), { n => c.all[n].id == id && !c.all[n].gone })
+    c.ids.slots[slot].to_u64()
+}
+
+@inline
+pub fn Changes.is_gone(c: Changes, row: u32) -> bool {
+    let n = c.of(row)
+    n > 0 && c.all[n - 1].gone
+}
+
+/// The new rows of the classes from a line until another, by class and id.
+pub fn Changes.news(c: Changes, stored: u32, from: u32, to: u32) -> Vec<(u64, u32)> {
+    let found: Vec<(u64, u32)> = []
+    if c.made > 0 { for one in c.all { if one.row >= stored && !one.gone && one.line >= from && one.line < to { found.push((key(one.line, one.id), one.row)) } } }
+    found.sort_by { a, b => a.0.cmp(b.0) }
+    found
+}
+
+priv fn Changes.link(mut c: Changes, what: u64, from: u32) {
+    let hash = mix(mix(1, what), from.to_u64()).to_u32()
+    let slot = c.pairs.slot(hash, { n => c.links[n].what == what && c.links[n].from == from })
+    if c.pairs.slots[slot] != 0 { return }
+    let _ = c.pairs.add(slot, hash)
+    let of_what = mix(1, what).to_u32()
+    slot = c.whats.slot(of_what, { n => c.links[c.lasts[n].to_u64() - 1].what == what })
+    let number = c.links.len().to_u32() + 1
+    if c.whats.slots[slot] == 0 {
+        let _ = c.whats.add(slot, of_what)
+        c.links.push(Link { what, from, before: 0 })
+        c.lasts.push(number)
+    } else {
+        let last = c.whats.slots[slot].to_u64() - 1
+        c.links.push(Link { what, from, before: c.lasts[last] })
+        c.lasts[last] = number
+    }
+}
+
+/// The references that may have something now.
+pub fn Changes.linked(c: Changes, what: u64) -> Vec<u32> {
+    let found: Vec<u32> = []
+    if c.links.is_empty() { return found }
+    let slot = c.whats.slot(mix(1, what).to_u32(), { n => c.links[c.lasts[n].to_u64() - 1].what == what })
+    let number = if c.whats.slots[slot] == 0 { 0u32 } else { c.lasts[c.whats.slots[slot].to_u64() - 1] }
+    while number > 0 {
+        let link = c.links[number.to_u64() - 1]
+        found.push(link.from)
+        number = link.before
+    }
+    found
+}
+
+/// Links what is in an attribute of a change, or in all of them for 32.
+priv fn Changes.link_words(mut c: Changes, n: u64, attribute: u32, keyed: bool) {
+    let row = c.all[n].row
+    let at: u64 = 1
+    for k in 0..c.all[n].words[0] >> 4 {
+        let from = at
+        over(c.all[n].words, mut at)
+        if attribute != 32 && k != attribute { continue }
+        if keyed && k == 0 && c.all[n].words[from] & 15 == STRING {
+            let hash = hash_bytes(text_in(c.all[n].words, from))
+            c.link(KEY | hash.to_u64(), row << 5)
+        }
+        for to in rows_in(c.all[n].words.view_of()[from..at]) { c.link(to.to_u64(), (row << 5) | k) }
+    }
+}
+
+/// Adds a change that is not there yet.
+priv fn Changes.push(mut c: Changes, move one: Change, stored: u32, keyed: bool) {
+    let by_row = mix(1, one.row.to_u64()).to_u32()
+    let slot = c.rows.slot(by_row, { _ => false })
+    let _ = c.rows.add(slot, by_row)
+    let by_id = mix(1, one.id.to_u64()).to_u32()
+    slot = c.ids.slot(by_id, { _ => false })
+    let _ = c.ids.add(slot, by_id)
+    if one.row >= stored { c.made += 1 } else if one.gone { c.gone += 1 }
+    c.last_id = std.num.max(c.last_id, one.id)
+    c.all.push(move one)
+    c.link_words(c.all.len() - 1, 32, keyed)
+}
+
+/// Gives a change other words, and keeps those that it had for the transaction.
+priv fn Changes.put(mut c: Changes, n: u64, move words: Vec<u32>, gone: bool, stored: u32) {
+    c.unsaved = true
+    let row = c.all[n].row
+    if row < stored && gone != c.all[n].gone { c.gone = if gone { c.gone + 1 } else { c.gone - 1 } }
+    let had = Change { row, line: c.all[n].line, id: c.all[n].id, gone: c.all[n].gone, words: std.mem.replace(mut c.all[n].words, move words) }
+    c.all[n].gone = gone
+    if c.open { c.past.push((n, move had)) }
+}
+
+/// All changes: how many, and each as its row, its line, its id, 1 if it is gone, how many words it has, and these.
+pub fn Changes.pack(c: Changes, mut out: Vec<u8>) {
+    put(mut out, c.all.len())
+    for one in c.all {
+        for number in [one.row, one.line, one.id, if one.gone { 1 } else { 0 }] { put(mut out, number.to_u64()) }
+        put(mut out, one.words.len())
+        for word in one.words { put(mut out, word.to_u64()) }
+    }
+}
+
+pub fn Changes.unpack(b: [u8], mut at: u64, stored: u32, s: Schema) -> Changes {
+    let c = Changes.new()
+    // a file that has none ends here
+    if at == b.len() { return c }
+    for _ in 0..take(b, mut at) {
+        let one = Change { row: take(b, mut at).to_u32(), line: take(b, mut at).to_u32(), id: take(b, mut at).to_u32(), gone: take(b, mut at) == 1, words: [] }
+        for _ in 0..take(b, mut at) { one.words.push(take(b, mut at).to_u32()) }
+        let keyed = s.lines[one.line.to_u64()].kind == KEYED
+        c.push(move one, stored, keyed)
+    }
+    c
+}
+
+/// The rows of the entities in a value.
+pub fn rows_in(words: [u32]) -> Vec<u32> {
+    let found: Vec<u32> = []
+    let at: u64 = 0
+    while at < words.len() {
+        let kind = words[at] & 15
+        if kind == ROW { found.push(words[at] >> 4) }
+        // what is in a list or has a type comes right after it
+        if kind == LIST || kind == TYPED { at += 1 } else { over(words, mut at) }
+    }
+    found
+}
+
+/// The string that starts here.
+pub fn text_in(words: [u32], at: u64) -> Vec<u8> {
+    let text: Vec<u8> = []
+    for i in 0..(words[at] >> 4).to_u64() { text.push_byte((words[at + 1 + i / 4] >> (8 * (i % 4)).to_u32()).to_u8()) }
+    text
+}
+
+/// Adds the value that starts here without the entities that are not to stay: a list has one less, and what is not a list
+/// has null.
+pub fn say_only(words: [u32], mut at: u64, stays: u32 -> bool, mut out: Vec<u32>) {
+    let from = at
+    let kind = words[at] & 15
+    if kind == ROW && !stays(words[at] >> 4) {
+        at += 2
+        out.push(NULL)
+    } else if kind == TYPED {
+        out.push(words[at])
+        at += 1
+        say_only(words, mut at, stays, mut out)
+    } else if kind == LIST {
+        let head = out.len()
+        out.push(LIST)
+        at += 1
+        for _ in 0..words[from] >> 4 {
+            if words[at] & 15 == ROW && !stays(words[at] >> 4) { at += 2 }
+            else {
+                say_only(words, mut at, stays, mut out)
+                out[head] += 16
+            }
+        }
+    } else {
+        over(words, mut at)
+        for i in from..at { out.push(words[i]) }
+    }
+}
+
+/// The number of the change of a row. If there is none, it is made of what the blocks have.
+priv fn Reader.change(mut r: Reader, file: u32, row: u32) -> u64 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let known = r.files[f].changes.of(row)
+    if known > 0 { return known - 1 }
+    let words: Vec<u32> = []
+    r.attribute(file, row, 32, mut words)?
+    let id = r.id(file, row)?
+    let line = r.line(file, row)
+    let keyed = r.schemas[r.files[f].schema - 1].lines[line.to_u64()].kind == KEYED
+    let stored = r.files[f].directory.rows
+    r.files[f].changes.push(Change { row, line, id, gone: false, words: move words }, stored, keyed)
+    r.files[f].changes.all.len() - 1
+}
+
+/// Gives an attribute of a row a value.
+priv fn Reader.put(mut r: Reader, file: u32, row: u32, attribute: u32, value: [u32]) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let n = r.change(file, row)?
+    let words: Vec<u32> = []
+    let at: u64 = 1
+    for _ in 0..attribute { over(r.files[f].changes.all[n].words, mut at) }
+    for i in 0..at { words.push(r.files[f].changes.all[n].words[i]) }
+    for word in value { words.push(word) }
+    over(r.files[f].changes.all[n].words, mut at)
+    for i in at..r.files[f].changes.all[n].words.len() { words.push(r.files[f].changes.all[n].words[i]) }
+    let keyed = r.schemas[r.files[f].schema - 1].lines[r.files[f].changes.all[n].line.to_u64()].kind == KEYED
+    let stored = r.files[f].directory.rows
+    r.files[f].changes.put(n, move words, false, stored)
+    r.files[f].changes.link_words(n, attribute, keyed)
+}
+
+/// Makes an entity with these values of all attributes, and gives its row.
+priv fn Reader.make(mut r: Reader, file: u32, line: u32, id: u32, move words: Vec<u32>) -> u32 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    if id > 0 && r.row_of_id(file, id)? >= 0 { fail Refused { why: "This file has #$id already" } }
+    let stored = r.files[f].directory.rows
+    let row = stored + r.files[f].changes.made
+    let own = if id > 0 { id } else { std.num.max(r.files[f].directory.last_id, r.files[f].changes.last_id) + 1 }
+    if row.to_u64() > MOST_ROWS { fail Refused { why: "A file has room for 134,217,728 entities" } }
+    let keyed = r.schemas[r.files[f].schema - 1].lines[line.to_u64()].kind == KEYED
+    // it comes as one that is gone, so that a transaction which is discarded takes it away
+    r.files[f].changes.push(Change { row, line, id: own, gone: true, words: [LIST] }, stored, false)
+    let n = r.files[f].changes.all.len() - 1
+    r.files[f].changes.put(n, move words, false, stored)
+    r.files[f].changes.link_words(n, 32, keyed)
+    row
+}
+
+/// Makes the entity in this JSON, and adds it to the answer. A value with a type is no entity, but comes back as an answer too.
+pub fn Reader.create(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let s = r.files[file.to_u64()].schema - 1
+    try {
+        let c = std.json.Cursor.new(text)
+        let name = c.field("type")?.as_str()?
+        let line = r.schemas[s].line_of(name)
+        let kind = r.schemas[s].lines[line.to_u64()].kind
+        if line == 0 || line >= r.schemas[s].header || kind == SELECT { fail Refused { why: "${text_of(r.schemas[s].identifier)} has no class '$name'" } }
+        if kind == TYPE {
+            out.push((line << 4) | TYPED)
+            let a = r.schemas[s].attribute(line, 0)
+            let value = c.opt_field("value")? ?? c.opt_field("wrappedValue")? ?? c.opt_field("0")? ?? std.json.Cursor.new("null")
+            if value.kind()? == .Null { out.push(NULL) }
+            else if !r.fit(file, value, a.from, a.to, mut out)? { fail Refused { why: cannot_be(name, value.raw()?) } }
+            return
+        }
+        let width = r.schemas[s].lines[line.to_u64()].width
+        let values: Vec<Vec<u32>> = []
+        for k in 0..width { values.push([if r.schemas[s].lines[line.to_u64()].derived >> k & 1 == 1 { DERIVED } else { NULL }]) }
+        let id: u32 = 0
+        while c.next_field()? is .Some(field) {
+            let key = field.key_str()?
+            if key == "type" { continue }
+            if key == "id" {
+                id = field.value.as_u64()?.to_u32()
+                continue
+            }
+            let place: u64 = 0
+            if is_digit(std.bytes.of_str(key)[0]) { place = digits(std.bytes.of_str(key), mut place) }
+            else { while place < width.to_u64() && !std.bytes.eq(r.schemas[s].name(r.schemas[s].attribute(line, place.to_u32()).name), std.bytes.of_str(key)) { place += 1 } }
+            if place >= width.to_u64() { fail Refused { why: "${text_of(r.schemas[s].identifier)}.$name has no attribute '$key'" } }
+            values[place] = r.value_of(file, line, place.to_u32(), field.value)?
+        }
+        let words: Vec<u32> = [(width << 4) | LIST]
+        for value in values { for word in value { words.push(word) } }
+        let row = r.make(file, line, id, move words)?
+        r.say_entity(file, row, mut out)
+    } catch {
+        std.json.Bad { .. } => fail Refused { why: "This is not the JSON of an entity" }
+        Refused { why } => fail Refused { why }
+    }
+}
+
+priv fn cannot_be(what: str, json: [u8]) -> str { "$what cannot be ${text_of(if json.len() > 100 { json[0..100] } else { json })}" }
+
+/// The words of a value for an attribute of a class.
+priv fn Reader.value_of(mut r: Reader, file: u32, line: u32, attribute: u32, c: std.json.Cursor) -> Vec<u32> needs { Disk } fails { Refused, std.json.Bad } {
+    let s = r.files[file.to_u64()].schema - 1
+    // what the schema derives is not in a file
+    if r.schemas[s].lines[line.to_u64()].derived >> attribute & 1 == 1 && c.kind()? == .Null { return [DERIVED] }
+    if c.kind()? == .Null { return [NULL] }
+    let a = r.schemas[s].attribute(line, attribute)
+    let words: Vec<u32> = []
+    if r.schemas[s].lines[line.to_u64()].derived >> attribute & 1 == 1 || !r.fit(file, c, a.from, a.to, mut words)? {
+        let name = "${text_of(r.schemas[s].identifier)}.${text_of(r.schemas[s].name(r.schemas[s].lines[line.to_u64()].name))}.${text_of(r.schemas[s].name(a.name))}"
+        fail Refused { why: cannot_be(name, c.raw()?) }
+    }
+    words
+}
+
+/// Adds the words of a value in JSON, if it can have the type that starts here in the table. The JSON is that of a text.
+priv fn Reader.fit(mut r: Reader, file: u32, c: std.json.Cursor, from: u64, to: u64, mut out: Vec<u32>) -> bool needs { Disk } fails { Refused, std.json.Bad } {
+    let s = r.files[file.to_u64()].schema - 1
+    let at = from
+    let code = take(r.schemas[s].table, mut at)
+    let kind = c.kind()?
+    if code >= 10 {
+        let a = r.schemas[s].attribute((code - 10).to_u32(), 0)
+        return r.fit(file, c, a.from, a.to, mut out)?
+    }
+    if code == 9 {
+        if kind != .Object { return false }
+        if c.opt_field("id")? is .Some(id) {
+            let row = r.row_of_id(file, id.as_u64()?.to_u32())?
+            if row < 0 { fail Refused { why: "This file has no #${id.as_u64()?}" } }
+            r.say_entity(file, row.to_u32(), mut out)
+            return true
+        }
+        let its = r.schemas[s].line_of(c.field("type")?.as_str()?)
+        if r.schemas[s].lines[its.to_u64()].kind != TYPE { return false }
+        out.push((its << 4) | TYPED)
+        let value = c.field("value")?
+        if value.kind()? == .Null {
+            out.push(NULL)
+            return true
+        }
+        let a = r.schemas[s].attribute(its, 0)
+        return r.fit(file, value, a.from, a.to, mut out)?
+    }
+    if code == 7 {
+        if kind != .Array { return false }
+        let head = out.len()
+        out.push(LIST)
+        let list = std.json.Cursor.new(c.raw()?)
+        while list.next_elem()? is .Some(one) {
+            if !r.fit(file, one, at, to, mut out)? { return false }
+            out[head] += 16
+        }
+        return true
+    }
+    if kind == .Str {
+        let text = c.as_str()?
+        let bytes = std.bytes.of_str(text)
+        if code == 0 { say_text(mut out, STRING, bytes) }
+        else if code == 5 && text == "UNKNOWN" { out.push((2 << 4) | LOGICAL) }
+        else if code == 6 {
+            // the digits of the bits, after how many bits of the first digit do not count
+            let said: Vec<u8> = []
+            let skipped = (4 - bytes.len() % 4) % 4
+            said.push_hex(skipped, 1, .Upper)
+            let digit: u64 = 0
+            for i in 0..bytes.len() {
+                if bytes[i] != '0' && bytes[i] != '1' { return false }
+                digit = digit * 2 + (bytes[i] - '0').to_u64()
+                if (i + skipped) % 4 == 3 {
+                    said.push_hex(digit, 1, .Upper)
+                    digit = 0
+                }
+            }
+            say_text(mut out, BINARY, said)
+        } else if code == 8 {
+            while at < to {
+                if std.bytes.eq(r.schemas[s].name(take(r.schemas[s].table, mut at).to_u32()), bytes) {
+                    say_text(mut out, ENUM, bytes)
+                    return true
+                }
+            }
+            return false
+        } else { return false }
+        return true
+    }
+    if kind == .Bool && (code == 4 || code == 5) {
+        out.push(((if c.as_bool()? { 1u32 } else { 0 }) << 4) | LOGICAL)
+        return true
+    }
+    if kind != .Number || code < 1 || code > 3 { return false }
+    let number = c.as_f64()?
+    if code == 2 {
+        if number != number.trunc() { return false }
+        if number.abs() <= 134217727.0 {
+            out.push((number.to_i32().to_u32() << 4) | INTEGER)
+            return true
+        }
+    }
+    let bits = number.to_bits()
+    for word in [if code == 2 { LARGE } else { REAL }, bits.to_u32(), (bits >> 32).to_u32()] { out.push(word) }
+    true
+}
+
+/// Gives attribute `attribute` of a row the value in this JSON.
+pub fn Reader.set(mut r: Reader, file: u32, row: u32, attribute: u32, text: [u8]) needs { Disk } fails { Refused } {
+    let line = r.line(file, row)
+    try {
+        let words = r.value_of(file, line, attribute, std.json.Cursor.new(text))?
+        r.put(file, row, attribute, words)?
+    } catch {
+        std.json.Bad { .. } => fail Refused { why: "This is not JSON" }
+        Refused { why } => fail Refused { why }
+    }
+}
+
+/// Takes an entity away. An attribute that has it is null after this, and a list has it no more. A list that is empty
+/// then is null too, if the attribute is optional.
+pub fn Reader.remove(mut r: Reader, file: u32, row: u32) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let s = r.files[f].schema - 1
+    let found = r.references(file, row, 1, r.schemas[s].header, 32)?
+    std.slice.sort_u32(mut found.view_of_mut())
+    for i in 0..found.len() {
+        if i > 0 && found[i] == found[i - 1] || found[i] >> 5 == row { continue }
+        let value: Vec<u32> = []
+        r.attribute(file, found[i] >> 5, found[i] & 31, mut value)?
+        let left: Vec<u32> = []
+        let at: u64 = 0
+        say_only(value, mut at, { one => one != row }, mut left)
+        if left[0] == LIST && r.schemas[s].attribute(r.line(file, found[i] >> 5), found[i] & 31).optional { left = [NULL] }
+        r.put(file, found[i] >> 5, found[i] & 31, left)?
+    }
+    let n = r.change(file, row)?
+    let stored = r.files[f].directory.rows
+    r.files[f].changes.put(n, [LIST], true, stored)
+}
+
+/// Copies an entity of another file with all that it refers to, and gives its row here. What was copied before is not
+/// copied again. A length has the unit of this file after it.
+pub fn Reader.add(mut r: Reader, file: u32, other: u32, theirs: u32, id: u32) -> u32 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let o = other.to_u64()
+    if f == o { return theirs }
+    let s = r.files[f].schema - 1
+    if r.files[o].schema - 1 != s { fail Refused { why: "An entity of ${text_of(r.schemas[r.files[o].schema - 1].identifier)} does not go into a file of ${text_of(r.schemas[s].identifier)}" } }
+    let scale = 1.0
+    if r.length_unit(file)? is .Some(mine) { if r.length_unit(other)? is .Some(its) { scale = its / mine } }
+    let length = r.schemas[s].line_of("IfcLengthMeasure")
+    let seen: Vec<u32> = Vec.filled((r.files[o].directory.rows + r.files[o].changes.made).to_u64() / 32 + 1, 0)
+    // the ones that were not visited, and after each its row again when all that it refers to was
+    let left: Vec<(u32, bool)> = [(theirs, false)]
+    while left.len() > 0 {
+        let (row, ready) = left[left.len() - 1]
+        left.truncate(left.len() - 1)
+        let bit = 1u32 << (row & 31)
+        if !ready && (seen[(row >> 5).to_u64()] & bit != 0 || r.copy_of(file, other, row) >= 0) { continue }
+        seen[(row >> 5).to_u64()] = seen[(row >> 5).to_u64()] | bit
+        let words: Vec<u32> = []
+        r.attribute(other, row, 32, mut words)?
+        if !ready {
+            left.push((row, true))
+            let to = rows_in(words)
+            for i in 0..to.len() { left.push((to[to.len() - 1 - i], false)) }
+            continue
+        }
+        let line = r.line(other, row)
+        let at: u64 = 1
+        for k in 0..words[0] >> 4 {
+            let end = at
+            over(words, mut end)
+            let a = r.schemas[s].attribute(line, k)
+            let from = a.from
+            let code = take(r.schemas[s].table, mut from)
+            while code == 7 { code = take(r.schemas[s].table, mut from) }
+            let scaled = scale != 1.0 && code > 10 && length > 0 && r.schemas[s].is_a((code - 10).to_u32(), length)
+            while at < end {
+                let kind = words[at] & 15
+                if kind == ROW {
+                    let mine = r.copy_of(file, other, words[at] >> 4)
+                    if mine < 0 { fail Refused { why: "This entity refers to itself" } }
+                    words[at] = (mine.to_u32() << 4) | ROW
+                } else if kind == REAL && scaled {
+                    let bits = (std.f64.from_bits(key(words[at + 2], words[at + 1])) * scale).to_bits()
+                    words[at + 1] = bits.to_u32()
+                    words[at + 2] = (bits >> 32).to_u32()
+                }
+                if kind == LIST || kind == TYPED { at += 1 } else { over(words, mut at) }
+            }
+        }
+        let made = r.make(file, line, if row == theirs { id } else { 0 }, move words)?
+        let what = key(r.files[o].opening, row)
+        let hash = mix(1, what).to_u32()
+        let slot = r.files[f].changes.copied.slot(hash, { _ => false })
+        let _ = r.files[f].changes.copied.add(slot, hash)
+        r.files[f].changes.copies.push((what, made))
+    }
+    r.copy_of(file, other, theirs).to_u32()
+}
+
+/// The row of the copy of an entity of another file, or -1.
+priv fn Reader.copy_of(r: Reader, file: u32, other: u32, row: u32) -> i64 {
+    let c = r.files[file.to_u64()].changes
+    let what = key(r.files[other.to_u64()].opening, row)
+    let slot = c.copied.slot(mix(1, what).to_u32(), { n => c.copies[n].0 == what && !c.all[c.of(c.copies[n].1) - 1].gone })
+    if c.copied.slots[slot] == 0 { -1 } else { c.copies[c.copied.slots[slot].to_u64() - 1].1.to_i64() }
+}
+
+/// How many metres the unit of length of a file has, if it has one.
+priv fn Reader.length_unit(mut r: Reader, file: u32) -> Option<f64> needs { Disk } fails { Refused } {
+    for class in ["IfcProject", "IfcContext"] {
+        for project in r.rows_of(file, class)? {
+            for assignment in r.rows_at(file, project, "UnitsInContext")? {
+                for unit in r.rows_at(file, assignment, "Units")? {
+                    if !std.bytes.eq(r.text_at(file, unit, "UnitType")?, b"LENGTHUNIT") { continue }
+                    let size = 1.0
+                    let si: Vec<u32> = [unit]
+                    for factor in r.rows_at(file, unit, "ConversionFactor")? {
+                        let words = r.named(file, factor, "ValueComponent")?
+                        if words.len() == 4 && words[1] == REAL { size = std.f64.from_bits(key(words[3], words[2])) }
+                        si = r.rows_at(file, factor, "UnitComponent")?
+                    }
+                    for one in si {
+                        let prefix = r.text_at(file, one, "Prefix")?
+                        for (name, power) in PREFIXES { if std.bytes.eq(prefix, std.bytes.of_str(name)) { size *= power } }
+                    }
+                    return .Some(size)
+                }
+            }
+            return .None
+        }
+    }
+    .None
+}
+
+priv const PREFIXES: [(str, f64); 16] = [
+    ("EXA", 1e18), ("PETA", 1e15), ("TERA", 1e12), ("GIGA", 1e9), ("MEGA", 1e6), ("KILO", 1e3), ("HECTO", 1e2), ("DECA", 1e1),
+    ("DECI", 1e-1), ("CENTI", 1e-2), ("MILLI", 1e-3), ("MICRO", 1e-6), ("NANO", 1e-9), ("PICO", 1e-12), ("FEMTO", 1e-15), ("ATTO", 1e-18),
+]
+
+/// The attribute of a row that has this name, as an answer. If the class has none it is null.
+priv fn Reader.named(mut r: Reader, file: u32, row: u32, name: str) -> Vec<u32> needs { Disk } fails { Refused } {
+    let s = r.files[file.to_u64()].schema - 1
+    let line = r.line(file, row)
+    let words: Vec<u32> = []
+    for k in 0..r.schemas[s].lines[line.to_u64()].width {
+        if std.bytes.eq(r.schemas[s].name(r.schemas[s].attribute(line, k).name), std.bytes.of_str(name)) { r.attribute(file, row, k, mut words)? }
+    }
+    if words.is_empty() { [NULL] } else { words }
+}
+
+priv fn Reader.rows_at(mut r: Reader, file: u32, row: u32, name: str) -> Vec<u32> needs { Disk } fails { Refused } { rows_in(r.named(file, row, name)?) }
+
+priv fn Reader.text_at(mut r: Reader, file: u32, row: u32, name: str) -> Vec<u8> needs { Disk } fails { Refused } {
+    let words = r.named(file, row, name)?
+    if words[0] & 15 == ENUM { text_in(words, 0) } else { [] }
+}
+
+/// The rows of a class and those below it.
+priv fn Reader.rows_of(mut r: Reader, file: u32, class: str) -> Vec<u32> needs { Disk } fails { Refused } {
+    let words: Vec<u32> = []
+    let line = r.schemas[r.files[file.to_u64()].schema - 1].line_of(class)
+    if line > 0 { r.by_type(file, line, r.schemas[r.files[file.to_u64()].schema - 1].lines[line.to_u64()].end + 1, mut words)? }
+    rows_in(words)
+}
+
+/// Starts a transaction, or ends it: with 1 the changes stay, and with 2 all is as it was before.
+pub fn Reader.transact(mut r: Reader, file: u32, how: u32) {
+    let f = file.to_u64()
+    let stored = r.files[f].directory.rows
+    let past = std.mem.take(mut r.files[f].changes.past)
+    r.files[f].changes.open = false
+    if how == 2 {
+        // what is there links what was there before, so there is nothing to link again
+        for i in 0..past.len() {
+            let step = past[past.len() - 1 - i]
+            r.files[f].changes.put(step.0, step.1.words.clone(), step.1.gone, stored)
+        }
+    }
+    r.files[f].changes.open = how == 0
+}
+
+/// Puts the changes behind the file, and gives how many bytes that are. The blocks stay where they are, and the directory
+/// comes again with the changes in it. If it is not whole at the end, the file is as it was.
+pub fn Reader.save(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    if f >= r.files.len() || r.files[f].schema == 0 { fail Refused { why: "This file is closed" } }
+    if !r.files[f].changes.unsaved { return 0 }
+    let raw: Vec<u8> = []
+    r.files[f].directory.pack(mut raw)
+    r.files[f].changes.pack(mut raw)
+    let scratch = std.compress.deflate.CompressScratch.new()
+    let end: Vec<u8> = []
+    pack_end(raw, mut scratch, mut end)
+    write_out(end)?
+    r.files[f].changes.unsaved = false
+    end.len()
+}
+
+/// What refers to an entity with one of these belongs to its shape: openings, styles, materials, types, and what gives it a
+/// place. The mapping of IfcOpenShell follows them.
+priv const SHAPED_BY: [str; 14] = [
+    "IfcRelVoidsElement", "IfcRelFillsElement", "IfcRelContainedInSpatialStructure", "IfcRelAggregates", "IfcRelNests", "IfcRelAssociatesMaterial", "IfcRelDefinesByType",
+    "IfcStyledItem", "IfcMaterialDefinitionRepresentation", "IfcPresentationLayerAssignment", "IfcIndexedColourMap", "IfcIndexedTextureMap", "IfcGeometricRepresentationSubContext", "IfcCompositeCurve",
+]
+
+/// Adds an .ifc with the entities in this JSON, a list of ids, and all that IfcOpenShell needs to make their shapes. From the
+/// many of a relation it goes to the one, and never the other way, so the others are not there.
+pub fn Reader.part(mut r: Reader, file: u32, text: [u8], mut out: Vec<u8>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let s = r.files[f].schema - 1
+    let inside: Vec<u32> = Vec.filled((r.files[f].directory.rows + r.files[f].changes.made).to_u64() / 32 + 1, 0)
+    let found: Vec<u32> = r.rows_of(file, "IfcProject")?
+    try {
+        let c = std.json.Cursor.new(text)
+        while c.next_elem()? is .Some(id) {
+            let row = r.row_of_id(file, id.as_u64()?.to_u32())?
+            if row < 0 { fail Refused { why: "This file has no #${id.as_u64()?}" } }
+            found.push(row.to_u32())
+        }
+    } catch {
+        std.json.Bad { .. } => fail Refused { why: "This is not a list of ids" }
+        Refused { why } => fail Refused { why }
+    }
+    let by: Vec<u32> = []
+    for name in SHAPED_BY {
+        let line = r.schemas[s].line_of(name)
+        if line > 0 { by.push(line) }
+    }
+    let relation = r.schemas[s].line_of("IfcRelationship")
+    let layer = r.schemas[s].line_of("IfcPresentationLayerAssignment")
+    let all: Vec<u64> = []
+    while found.len() > 0 {
+        let row = found[found.len() - 1]
+        found.truncate(found.len() - 1)
+        let bit = 1u32 << (row & 31)
+        if inside[(row >> 5).to_u64()] & bit != 0 { continue }
+        inside[(row >> 5).to_u64()] = inside[(row >> 5).to_u64()] | bit
+        all.push(key(r.id(file, row)?, row))
+        let line = r.line(file, row)
+        let words: Vec<u32> = []
+        r.attribute(file, row, 32, mut words)?
+        if r.schemas[s].is_a(line, relation) || r.schemas[s].is_a(line, layer) {
+            let at: u64 = 1
+            while at < words.len() {
+                if words[at] & 15 == ROW { found.push(words[at] >> 4) }
+                over(words, mut at)
+            }
+            continue
+        }
+        for to in rows_in(words) { found.push(to) }
+        // what refers to it by an inverse attribute that its class has
+        for i in 0..r.schemas[s].lines[line.to_u64()].inverses { for one in by {
+            let inverse = r.schemas[s].inverse(line, i)
+            let from = if r.schemas[s].is_a(one, inverse.1) { one } else if r.schemas[s].is_a(inverse.1, one) { inverse.1 } else { continue }
+            for reference in r.references(file, row, from, r.schemas[s].lines[from.to_u64()].end + 1, inverse.2)? {
+                // the one of a relation that has many does not bring them
+                let its: Vec<u32> = []
+                r.attribute(file, reference >> 5, 32, mut its)?
+                let at: u64 = 1
+                let many = false
+                let own = false
+                for k in 0..its[0] >> 4 {
+                    if its[at] & 15 == LIST {
+                        many = true
+                        if k == reference & 31 { own = true }
+                    }
+                    over(its, mut at)
+                }
+                if own || !many || !r.schemas[s].is_a(one, relation) { found.push(reference >> 5) }
+            }
+        } }
+    }
+    std.slice.sort_u64(mut all.view_of_mut())
+    r.header(file, mut out)?
+    for one in all {
+        let line = r.line(file, one.to_u32())
+        let cut = r.schemas[s].is_a(line, relation) || r.schemas[s].is_a(line, layer)
+        r.entity(file, one.to_u32(), STEP, inside.view_of()[0..if cut { inside.len() } else { 0 }], mut out)?
+        out.push_str(";\n")
+    }
+    out.push_str(LAST)
+}

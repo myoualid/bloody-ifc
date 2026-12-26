@@ -2,11 +2,12 @@
 
 /**
  * An IFC file as a store on a disk: an `.ifcdata`. It has all that the `.ifc` has, and gives what is asked for
- * without a read of the rest, so a model that is larger than the memory opens at once.
+ * without a read of the rest, so a model that is larger than the memory opens at once. It can be changed too: the changes
+ * are in memory, and `save()` gives what goes behind the file for them.
  *
  * `write()` makes one of an `.ifc`, and `open()` opens one. Both use the WebAssembly module next to this one. What they
- * give has the names of `@aeco-dev/ifcopenshell`, so the functions of its `util` work on it, but this does not need that
- * package. https://myoualid.github.io/bloody-ifc/ explains the format.
+ * give has the names of `@aeco-dev/ifcopenshell`, so the functions of its `util` and its `api` work on it, but this does not
+ * need that package. https://myoualid.github.io/bloody-ifc/ explains the format.
  */
 
 import { Session, textAt } from './module.js';
@@ -32,7 +33,7 @@ export interface StepHeader {
 }
 
 // The questions, as `src/store/ask.blood` has them.
-const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16;
+const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16, PART = 17, CREATE = 18, SET = 19, REMOVE = 20, ADD = 21, TRANSACTION = 22;
 /** The row of a value with a type, and a depth without an end. */
 const NONE = 0xffffffff;
 
@@ -42,12 +43,15 @@ export async function write(ifc: Input): Promise<Uint8Array<ArrayBuffer>>;
 export async function write(ifc: Input, to: (part: Uint8Array) => void): Promise<number>;
 export async function write(ifc: Input, to?: (part: Uint8Array) => void): Promise<Uint8Array<ArrayBuffer> | number> {
   const source = await sourceOf(ifc);
-  const parts: Uint8Array[] = [];
   // its memory is free after this
-  const session = await Session.create(to ?? (some => parts.push(some.slice())));
-  const size = session.pack(source);
-  if (to) return size;
-  const all = new Uint8Array(size);
+  const session = await Session.create();
+  return to ? session.pack(source, to) : together(to => session.pack(source, to));
+}
+
+/** All parts that something writes, one after the other. */
+function together(writes: (to: (part: Uint8Array) => void) => number): Uint8Array<ArrayBuffer> {
+  const parts: Uint8Array[] = [];
+  const all = new Uint8Array(writes(some => parts.push(some.slice())));
   let at = 0;
   for (const some of parts) {
     all.set(some, at);
@@ -55,6 +59,9 @@ export async function write(ifc: Input, to?: (part: Uint8Array) => void): Promis
   }
   return all;
 }
+
+/** How many files were opened. */
+let opened = 0;
 
 /** The session that all open files share, with its memory. */
 let shared: Promise<Session> | undefined;
@@ -72,6 +79,39 @@ export async function open(ifcdata: Input): Promise<DataFile> {
   return new DataFile(session, session.open(source));
 }
 
+/** What {@link joinIfcOpenShell} needs of `@aeco-dev/ifcopenshell`. */
+export interface IfcOpenShell {
+  EntityInstance: Function;
+  File: Function & { fromString(text: string): any };
+  schemaByName(name: string): any;
+}
+
+/**
+ * Lets the functions of `@aeco-dev/ifcopenshell` that ask for its own classes take what this package gives, such as those of
+ * its `api`. `instanceof` is true for it, and a geometry function that gets an entity gets it from a small file with only
+ * what its shape needs. Call it once, with that package.
+ */
+export function joinIfcOpenShell({ EntityInstance, File, schemaByName }: IfcOpenShell): void {
+  for (const [theirs, ours] of [[EntityInstance, Entity], [File, DataFile]] as const) {
+    Object.defineProperty(theirs, Symbol.hasInstance, {
+      configurable: true,
+      value(this: Function, one: unknown): boolean { return Function.prototype[Symbol.hasInstance].call(this, one) || this === theirs && one instanceof ours; },
+    });
+  }
+  Entity.prototype.declaration = function () { return schemaByName(this.file().schemaIdentifier()).declarationByName(this.isA()); };
+  // Where IfcOpenShell has an entity in its memory. No function of it needs more than a few at once.
+  const small: any[] = [];
+  Object.defineProperty(Entity.prototype, 'ptr', {
+    configurable: true,
+    get(this: Entity) {
+      const file = File.fromString(this.file().part([this]));
+      small.push(file);
+      if (small.length > 4) small.shift().dispose();
+      return file.byId(this.id()).ptr;
+    },
+  });
+}
+
 /** How many bytes the open files take in WebAssembly, together. */
 export async function memorySize(): Promise<number> { return (await theSession()).memory; }
 
@@ -85,6 +125,8 @@ interface Kind {
   above: Set<string>;
   attributes: string[];
   inverses: string[];
+  /** What each attribute can have. */
+  types: string[];
   /** The class of its entities. */
   Entity: typeof Entity;
 }
@@ -94,19 +136,21 @@ const kinds = new Map<string, Kind[]>();
 
 /**
  * An entity of a {@link DataFile}, or a value with a type. Its attributes and inverse attributes are properties, by the
- * names of the schema: `wall.Name`. The attributes are there by position too: `wall[2]`. It keeps nothing of what it
- * has: that is on the disk.
+ * names of the schema: `wall.Name`, and `wall.Name = 'It'` changes one. The attributes are there by position too: `wall[2]`.
+ * It keeps nothing of what it has: that is in the file.
  */
 export class Entity {
-  readonly [attribute: string]: any;
+  [attribute: string]: any;
 
   // Private, so that a console and a test show the class and not the file.
   readonly #data: DataFile;
   readonly #kind: Kind;
   readonly #row: number;
-  readonly #value: Value;
-  readonly #words: Uint8Array | undefined;
+  #value: Value;
+  #words: Uint8Array | undefined;
   #id: number | undefined;
+  /** Whether it is a value that `create()` made, and not one that an attribute has. */
+  #isNew = false;
 
   /** @internal The row is `NONE` for a value with a type, and then `value` is that value and `words` the answer that it is. */
   constructor(data: DataFile, kind: Kind, row: number, value: Value = null, words?: Uint8Array) {
@@ -115,6 +159,8 @@ export class Entity {
     this.#row = row;
     this.#value = value;
     this.#words = words;
+    // a name that the class does not have throws, and does not get lost
+    Object.preventExtensions(this);
   }
 
   file(): DataFile { return this.#data; }
@@ -140,6 +186,13 @@ export class Entity {
     return name;
   }
 
+  /** What an attribute can have: `STRING`, `DOUBLE`, `ENTITY INSTANCE`, `AGGREGATE OF INT`, and so on. */
+  attributeType(attribute: string | number): string {
+    const index = typeof attribute === 'number' ? attribute : this.#kind.attributes.indexOf(attribute);
+    this.attributeName(index);
+    return this.#kind.types[index]!;
+  }
+
   /** An attribute, by its name or its position, or an inverse attribute. */
   get(attribute: string | number): Value {
     const index = typeof attribute === 'number' ? attribute : this.#kind.attributes.indexOf(attribute);
@@ -152,6 +205,28 @@ export class Entity {
     const index = this.#kind.inverses.indexOf(name);
     if (index < 0) throw new Error(`${this.isA(true)} has no attribute '${name}'`);
     return this.#words ? [] : this.#data.ask(INVERSE, this.#row, index) as Entity[];
+  }
+
+  /** Gives an attribute a value, by its name or its position. The schema says what it can be. */
+  set(attribute: string | number, value: unknown): void {
+    const index = typeof attribute === 'number' ? attribute : this.#kind.attributes.indexOf(attribute);
+    if (index < 0) throw new Error(this.#kind.inverses.includes(attribute as string) ? `${attribute} is an inverse attribute: change what refers to this` : `${this.isA(true)} has no attribute '${attribute}'`);
+    this.attributeName(index);
+    if (!this.#words) {
+      this.#data.ask(SET, this.#row, index, 0, this.#data.json(value));
+      return;
+    }
+    // what an attribute gives is a copy, so a change of it would get lost
+    if (!this.#isNew) throw new Error('This is what an attribute has. Give the attribute another value');
+    const one = this.#data.create(this.isA(), [value]);
+    this.#value = one.#value;
+    this.#words = one.#words;
+  }
+
+  /** @internal Says that `create()` made it. */
+  asNew(): this {
+    this.#isNew = true;
+    return this;
   }
 
   /** The name and the value of each attribute. */
@@ -170,6 +245,12 @@ export class Entity {
 
   /** @internal Asks a question about it. */
   about(question: number, b = 0, c = 0): Value { return this.#data.ask(question, this.#row, b, c, this.#words); }
+
+  /** What no other entity of any file ever has. */
+  identity(): number { return this.#data.serial * 2 ** 32 + this.#row; }
+
+  /** @internal Its place in the file. */
+  row(): number { return this.#row; }
 }
 
 function entityClassOf({ name, attributes, inverses }: Omit<Kind, 'Entity'>): typeof Entity {
@@ -180,26 +261,33 @@ function entityClassOf({ name, attributes, inverses }: Omit<Kind, 'Entity'>): ty
   // A subcontext has these from the context that it is in, as in IfcOpenShell.
   const fromParent = name === 'IfcGeometricRepresentationSubContext' ? ['CoordinateSpaceDimension', 'Precision', 'WorldCoordinateSystem', 'TrueNorth'] : [];
   for (const [i, attribute] of attributes.entries()) {
-    Object.defineProperty(prototype, i, { get(this: Entity) { return this.get(i); } });
+    const set = function (this: Entity, value: unknown): void { this.set(i, value); };
+    Object.defineProperty(prototype, i, { get(this: Entity) { return this.get(i); }, set });
     if (!(attribute in prototype)) Object.defineProperty(prototype, attribute, {
       get(this: Entity) {
         const value = this.get(i);
         return value === null && fromParent.includes(attribute) ? this.ParentContext?.[attribute] ?? null : value;
       },
+      set,
     });
   }
   for (const inverse of inverses) if (!(inverse in prototype)) Object.defineProperty(prototype, inverse, {
     get(this: Entity) { return this.inverse(inverse); },
+    set(this: Entity, value: unknown) { this.set(inverse, value); },
   });
   return One;
 }
 
-/** The data of an IFC file, from an `.ifcdata`. It is read only. Call `destroy()` when it is not needed any more. */
+/**
+ * The data of an IFC file, from an `.ifcdata`. Its changes are in memory until `save()`. Call `destroy()` when it is not
+ * needed any more.
+ */
 export class DataFile {
-  /** The number of entities. */
-  readonly count: number;
-  /** The highest id. */
-  readonly maxId: number;
+  /** Units by their type, and entities to remove: the functions of IfcOpenShell keep them here. */
+  units: Record<string, Entity> = {};
+  toDelete: Set<Entity> | null = null;
+  /** @internal No other file that was open has it. */
+  readonly serial = ++opened;
   private readonly identifier: string;
   private readonly kinds: Kind[];
   /** The entities that are in use, by row, so that `===` compares them. */
@@ -210,15 +298,14 @@ export class DataFile {
 
   /** @internal `open()` makes it. Another file can get its number in the session when this one is closed. */
   constructor(private readonly session: Session, private number: number | undefined) {
-    [this.identifier, this.count, this.maxId] = this.ask(ABOUT) as [string, number, number];
+    this.identifier = (this.ask(ABOUT) as [string])[0];
     if (!kinds.has(this.identifier)) kinds.set(this.identifier, []);
     this.kinds = kinds.get(this.identifier)!;
   }
 
   /** @internal Asks a question about this file. */
   ask(question: number, a = 0, b = 0, c = 0, text?: string | Uint8Array): Value {
-    if (this.number === undefined) throw new Error('This file is closed');
-    const words = this.session.ask(this.number, question, a, b, c, text);
+    const words = this.session.ask(this.open(), question, a, b, c, text);
     let at = 0;
     const next = (): Value => {
       const start = at;
@@ -254,8 +341,8 @@ export class DataFile {
   private kindOf(line: number): Kind {
     const known = this.kinds[line];
     if (known) return known;
-    const [name, above, attributes, inverses] = this.ask(CLASS, line) as [string, string[], string[], string[]];
-    const kind = { name, above: new Set(above), attributes, inverses };
+    const [name, above, attributes, inverses, types] = this.ask(CLASS, line) as [string, string[], string[], string[], string[]];
+    const kind = { name, above: new Set(above), attributes, inverses, types };
     return this.kinds[line] = { ...kind, Entity: entityClassOf(kind) };
   }
 
@@ -269,6 +356,26 @@ export class DataFile {
     return entity;
   }
 
+  /** @internal A value as the core takes it. */
+  json(value: unknown): string {
+    const file = this;
+    return JSON.stringify(value ?? null, function (this: any, key: string): unknown {
+      const one = this[key];
+      if (typeof one === 'number' && !Number.isFinite(one)) throw new Error(`An attribute cannot be ${one}`);
+      if (typeof one === 'bigint') return Number(one);
+      if (one instanceof Set) return [...one];
+      if (typeof one?.isA !== 'function') return one;
+      if (!one.id()) return { type: one.isA(), value: one.wrappedValue };
+      if (one.file() !== file) throw new Error(`${one} is in another file: add() it to this one first`);
+      return { id: one.id() };
+    });
+  }
+
+  /** The number of entities. */
+  get count(): number { return (this.ask(ABOUT) as [string, number, number])[1]; }
+  /** The highest id that an entity has or had. */
+  get maxId(): number { return (this.ask(ABOUT) as [string, number, number])[2]; }
+
   /** The schema with its addendum: `IFC4X3_ADD2`. */
   schemaIdentifier(): string { return this.identifier; }
   /** The schema: `IFC4X3`. */
@@ -277,7 +384,7 @@ export class DataFile {
   /** The ids of all entities. */
   get ids(): number[] {
     const all: number[] = [];
-    for (let i = 0, some; (some = this.ask(IDS, i) as number[]).length; i++) for (const id of some) all.push(id);
+    for (let from = 0, some; (some = this.ask(IDS, from) as number[]).length; from = some[some.length - 1]! + 1) for (const id of some) all.push(id);
     return all;
   }
 
@@ -287,13 +394,21 @@ export class DataFile {
   /** All entities, by id. */
   *[Symbol.iterator](): Generator<Entity> { for (const id of this.ids) yield this.byId(id); }
 
-  /** The header of the `.ifc` that the file was made of. */
+  /** The header of the `.ifc`. What is changed in it changes the file. */
   get stepHeader(): StepHeader {
-    const [description, implementation_level, name, time_stamp, author, organization, preprocessor_version, originating_system, authorization] = this.ask(HEADER) as any[];
+    const values = this.ask(HEADER) as Value[];
+    const group = (names: string[], first: number) => Object.defineProperties({}, Object.fromEntries(names.map((name, i) => [name, {
+      enumerable: true,
+      get: () => values[first + i],
+      set: (value: unknown) => {
+        this.ask(SET, NONE, first + i, 0, this.json(value));
+        values[first + i] = value as Value;
+      },
+    }])));
     return {
-      file_name: { name, time_stamp, author, organization, preprocessor_version, originating_system, authorization },
-      file_description: { description, implementation_level },
-    };
+      file_name: group(['name', 'time_stamp', 'author', 'organization', 'preprocessor_version', 'originating_system', 'authorization'], 2),
+      file_description: group(['description', 'implementation_level'], 0),
+    } as StepHeader;
   }
 
   byId(id: number): Entity { return this.ask(BY_ID, id) as Entity; }
@@ -329,7 +444,85 @@ export class DataFile {
     return allowDuplicate ? from : new Set(from);
   }
 
-  /** Closes the file. */
+  /** How often something refers to an entity. */
+  getTotalInverses(entity: Entity): number { return this.getInverse(entity, { allowDuplicate: true }).length; }
+
+  /** Whether all that refers to an entity has one of these ids. */
+  isReferencedOnlyIn(entity: Entity, ids: Iterable<number>): boolean {
+    const all = new Set(ids);
+    return this.getInverse(entity, { allowDuplicate: true }).every(one => all.has(one.id()));
+  }
+
+  /** The ids of these that only entities with one of these ids refer to. */
+  idsReferencedOnlyWithin(ids: Iterable<number>): number[] {
+    const all = new Set(ids);
+    return [...all].filter(id => this.isReferencedOnlyIn(this.byId(id), all));
+  }
+
+  /**
+   * Makes an entity of a class, or a value of a type: `file.create('IfcWall', { Name: 'It' })`, `file.create('IfcLabel', ['It'])`.
+   * The attributes have their names or their positions. Its id is the next one, if there is none given. A value is not in the
+   * file: an attribute that gets it has a copy of it.
+   */
+  create(name: string, attributes: Record<string, unknown> | unknown[] = {}, id?: number): Entity {
+    return (this.ask(CREATE, 0, 0, 0, this.json({ ...attributes, ...id && { id }, type: name })) as Entity).asNew();
+  }
+
+  /** Takes an entity away. An attribute that has it is null then, and a list has it no more. */
+  remove(entity: Entity): void { entity.about(REMOVE); }
+
+  /** The functions of IfcOpenShell say with these that they remove many. It is as fast without. */
+  batch(): void {}
+  unbatch(): void {}
+
+  /** Copies an entity of another open file with all that it refers to, if that is not here yet, and gives the copy. */
+  add(entity: Entity, id = 0): Entity {
+    const other = entity.file();
+    if (!entity.id()) return this.create(entity.isA(), [entity.wrappedValue]);
+    if (!(other instanceof DataFile)) throw new Error('This entity is not of an .ifcdata');
+    return this.ask(ADD, other.number, entity.row(), id) as Entity;
+  }
+
+  /** From here on the changes can be taken back. */
+  beginTransaction(): void { this.ask(TRANSACTION, 0); }
+  /** The changes since `beginTransaction()` stay. */
+  endTransaction(): void { this.ask(TRANSACTION, 1); }
+  /** Takes the changes since `beginTransaction()` back. */
+  discardTransaction(): void { this.ask(TRANSACTION, 2); }
+
+  /**
+   * What goes behind the file for the changes: write it at the end of it, or make `new Blob([file, end])`. The file stays as it
+   * is before that. It has nothing if there are no changes since the last time.
+   */
+  save(): Uint8Array<ArrayBuffer> {
+    const number = this.open();
+    return together(to => this.session.save(number, to));
+  }
+
+  /** The `.ifc` of the file with its changes. */
+  toIfc(): Uint8Array<ArrayBuffer>;
+  /** The same part by part, and gives its size. A part is only there during the call. */
+  toIfc(to: (part: Uint8Array) => void): number;
+  toIfc(to?: (part: Uint8Array) => void): Uint8Array<ArrayBuffer> | number {
+    const number = this.open();
+    return to ? this.session.unpack(number, to) : together(to => this.session.unpack(number, to));
+  }
+
+  /** The same as a text. */
+  toString(): string { return new TextDecoder().decode(this.toIfc()); }
+
+  /**
+   * An `.ifc` with these entities and all that IfcOpenShell needs to make their shapes: what they refer to, their openings,
+   * styles, materials and types, and what gives them a place. The ids are the same.
+   */
+  part(entities: Iterable<Entity>): string { return this.ask(PART, 0, 0, 0, JSON.stringify(Array.from(entities, one => one.id()))) as string; }
+
+  private open(): number {
+    if (this.number === undefined) throw new Error('This file is closed');
+    return this.number;
+  }
+
+  /** Closes the file. What was not saved is gone. */
   destroy(): void {
     if (this.number !== undefined) this.session.close(this.number);
     this.number = undefined;

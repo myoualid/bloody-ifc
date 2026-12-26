@@ -25,6 +25,9 @@ struct Open {
     schema: u64
     /// By block: its entry and 1, or 0 if it is not in memory.
     entries: Vec<u32>
+    changes: Changes
+    /// No other file that was opened has the same.
+    opening: u32
 }
 
 /// The files that are open. They share the blocks that are in memory, and the oldest ones leave when there is no room.
@@ -35,6 +38,7 @@ pub struct Reader {
     size: u64
     room: u64
     time: u64
+    openings: u32
     stored: Vec<u8>
     raw: Vec<u8>
     /// The block that was read last. What stays in memory is a copy, which has no room to grow.
@@ -47,24 +51,22 @@ pub struct Reader {
 
 pub fn Reader.new(room: u64) -> Reader {
     Reader {
-        files: [], schemas: [], entries: [], size: 0, room, time: 0, stored: [], raw: [], words: [], bytes: [], scratch: std.compress.deflate.InflateScratch.new(),
+        files: [], schemas: [], entries: [], size: 0, room, time: 0, openings: 0, stored: [], raw: [], words: [], bytes: [], scratch: std.compress.deflate.InflateScratch.new(),
         answer: [],
     }
 }
 
 /// Opens a file of this size. Without a schema it is one of `TABLES`.
 pub fn Reader.open(mut r: Reader, file: u32, size: u64, move schema: Option<Schema>) needs { Disk } fails { Refused } {
-    while r.files.len() <= file.to_u64() { r.files.push(Open { directory: Directory.new(), schema: 0, entries: [] }) }
+    while r.files.len() <= file.to_u64() { r.files.push(Open { directory: Directory.new(), schema: 0, entries: [], changes: Changes.new(), opening: 0 }) }
     let start = MAGIC.len()
     let head: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
     if size < start || !Disk.read(file, 0, mut head) || !std.bytes.starts_with(head, b"ifcdata") { fail Refused { why: "This is not an .ifcdata" } }
     if !std.bytes.eq(head, MAGIC) { fail Refused { why: "This .ifcdata has another version of the format. Make it again of its .ifc" } }
-    let footer: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    if size < start + FOOTER || !Disk.read(file, size - FOOTER, mut footer) { fail Refused { why: DAMAGED } }
-    let length = word_at(footer, 0).to_u64()
-    if !std.bytes.eq(footer[8..16], MAGIC) || length > size - FOOTER - start { fail Refused { why: DAMAGED } }
-    r.load(file, size - FOOTER - length, length, word_at(footer, 4))?
-    let directory = Directory.unpack(r.raw)
+    let end = size
+    while !r.load_end(file, end) { end = magic_before(file, end)? }
+    let at: u64 = 0
+    let directory = Directory.unpack(r.raw, mut at)
     let known: u64 = 0
     for i in 0..r.schemas.len() { if std.bytes.eq(r.schemas[i].identifier, directory.schema) { known = i + 1 } }
     if known == 0 {
@@ -78,7 +80,39 @@ pub fn Reader.open(mut r: Reader, file: u32, size: u64, move schema: Option<Sche
         fail Refused { why: "This .ifcdata was made with another table of ${text_of(directory.schema)}. Make it again of its .ifc" }
     }
     let entries: Vec<u32> = Vec.filled(directory.sums.len(), 0)
-    r.files[file.to_u64()] = Open { directory: move directory, schema: known, entries: move entries }
+    let changes = Changes.unpack(r.raw, mut at, directory.rows, r.schemas[known - 1])
+    r.openings += 1
+    r.files[file.to_u64()] = Open { directory: move directory, schema: known, entries: move entries, changes: move changes, opening: r.openings }
+}
+
+/// Leaves the directory and the changes in `raw`, if a file that ends here is whole.
+priv fn Reader.load_end(mut r: Reader, file: u32, end: u64) -> bool needs { Disk } {
+    let footer: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    if end < MAGIC.len() + FOOTER || !Disk.read(file, end - FOOTER, mut footer) { return false }
+    let length = word_at(footer, 0).to_u64()
+    if !std.bytes.eq(footer[8..16], MAGIC) || length > end - FOOTER - MAGIC.len() { return false }
+    try {
+        r.load(file, end - FOOTER - length, length, word_at(footer, 4))?
+        true
+    } catch { Refused { .. } => false }
+}
+
+/// The last place before the end where a file could end. A file has its old end until a new one is whole behind it.
+priv fn magic_before(file: u32, end: u64) -> u64 needs { Disk } fails { Refused } {
+    let part: Vec<u8> = []
+    let to = end - 1
+    while to >= MAGIC.len() + FOOTER {
+        let from = std.u64.saturating_sub(to, BLOCK)
+        part.resize_u8(to - from, 0)
+        if !Disk.read(file, from, mut part.view_of_mut()) { break }
+        for i in 0..to - from - MAGIC.len() + 1 {
+            let at = to - from - MAGIC.len() - i
+            if part[at] == 'i' && std.bytes.eq(part.view_range(at, at + MAGIC.len()), MAGIC) { return from + at + MAGIC.len() }
+        }
+        if from == 0 { break }
+        to = from + MAGIC.len() - 1
+    }
+    fail Refused { why: DAMAGED }
 }
 
 /// Bytes as a text, where what is not UTF-8 is as good as nothing.
@@ -89,7 +123,7 @@ pub fn Reader.close(mut r: Reader, file: u32) {
     for i in 0..r.entries.len() {
         if r.entries[i].file == file && !r.entries[i].words.is_empty() { r.leave(i) }
     }
-    if file.to_u64() < r.files.len() { r.files[file.to_u64()] = Open { directory: Directory.new(), schema: 0, entries: [] } }
+    if file.to_u64() < r.files.len() { r.files[file.to_u64()] = Open { directory: Directory.new(), schema: 0, entries: [], changes: Changes.new(), opening: 0 } }
 }
 
 /// Takes an entry out of memory.
@@ -158,16 +192,44 @@ priv fn Reader.before(r: Reader, file: u32, family: u64, key: u64) -> u64 {
 
 /// The id of a row, or 0 in the header.
 pub fn Reader.id(mut r: Reader, file: u32, row: u32) -> u32 needs { Disk } fails { Refused } {
+    let n = r.files[file.to_u64()].changes.of(row)
+    if n > 0 { return r.files[file.to_u64()].changes.all[n - 1].id }
     let i = r.before(file, ROW_IDS, key(row, 1))
     let (e, start) = r.segment(file, ROW_IDS, i)?
     r.entries[e].words[start + row.to_u64() - (r.files[file.to_u64()].directory.families[ROW_IDS].firsts[i] >> 32)]
 }
 
-/// Adds the value of an attribute, or of all of a row for `width`.
+/// The line of the class of a row.
+pub fn Reader.line(r: Reader, file: u32, row: u32) -> u32 {
+    let o = r.files[file.to_u64()]
+    if row < o.directory.rows { o.directory.lines[o.directory.run(row)] } else { o.changes.all[o.changes.of(row) - 1].line }
+}
+
+/// Adds an entity.
+pub fn Reader.say_entity(r: Reader, file: u32, row: u32, mut out: Vec<u32>) {
+    out.push((row << 4) | ROW)
+    out.push(r.line(file, row))
+}
+
+/// Adds the value of an attribute, or of all of a row for 32.
 pub fn Reader.attribute(mut r: Reader, file: u32, row: u32, attribute: u32, mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let n = r.files[f].changes.of(row)
+    if n > 0 {
+        let words = r.files[f].changes.all[n - 1].words.view_of()
+        let from: u64 = 0
+        let end = words.len()
+        if attribute < 32 {
+            from = 1
+            for _ in 0..attribute { over(words, mut from) }
+            end = from
+            over(words, mut end)
+        }
+        for i in from..end { out.push(words[i]) }
+        return
+    }
     let i = r.before(file, ROWS, key(row, 1))
     let (e, start) = r.segment(file, ROWS, i)?
-    let f = file.to_u64()
     let at = row.to_u64() - (r.files[f].directory.families[ROWS].firsts[i] >> 32)
     let words = r.entries[e].words.view_of()
     let cells = start + CELLS + at * words[start + WIDTH].to_u64()
@@ -253,12 +315,17 @@ priv fn Directory.cell(d: Directory, words: [u32], start: u64, bytes: [u8], cell
     } else { out.push(cell) }
 }
 
-/// What refers to a row with this attribute, or with any for 32, of the rows from `from` until `to`.
-pub fn Reader.references(mut r: Reader, file: u32, row: u32, from: u32, to: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+/// What refers to a row with this attribute, or with any for 32, of the classes from a line until another. It is there once
+/// for each time that it does.
+pub fn Reader.references(mut r: Reader, file: u32, row: u32, from_line: u32, to_line: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let f = file.to_u64()
     let found: Vec<u32> = []
+    let from = r.files[f].directory.row_from(from_line)
+    let to = r.files[f].directory.row_from(to_line)
     let i = r.before(file, REFERENCES, key(row, from << 5))
-    while i < r.files[file.to_u64()].directory.families[REFERENCES].firsts.len() {
-        let first = r.files[file.to_u64()].directory.families[REFERENCES].firsts[i]
+    // a new row has nothing in the blocks
+    while from < to && row < r.files[f].directory.rows && i < r.files[f].directory.families[REFERENCES].firsts.len() {
+        let first = r.files[f].directory.families[REFERENCES].firsts[i]
         if first >= key(row, 0) + (to.to_u64() << 5) { break }
         let (e, start) = r.segment(file, REFERENCES, i)?
         let words = r.entries[e].words.view_of()
@@ -266,16 +333,23 @@ pub fn Reader.references(mut r: Reader, file: u32, row: u32, from: u32, to: u32,
         if at < words[start].to_u64() {
             for k in words[start + 1 + at].to_u64()..words[start + 2 + at].to_u64() {
                 let one = words[k]
-                if one >> 5 >= from && one >> 5 < to && (attribute == 32 || one & 31 == attribute) { found.push(one) }
+                if one >> 5 >= from && one >> 5 < to && (attribute == 32 || one & 31 == attribute) && r.files[f].changes.of(one >> 5) == 0 { found.push(one) }
             }
         }
         i += 1
     }
+    for one in r.files[f].changes.linked(row.to_u64()) {
+        let line = r.line(file, one >> 5)
+        if line < from_line || line >= to_line || attribute != 32 && one & 31 != attribute || r.files[f].changes.is_gone(one >> 5) { continue }
+        let value: Vec<u32> = []
+        r.attribute(file, one >> 5, one & 31, mut value)?
+        for its in rows_in(value) { if its == row { found.push(one) } }
+    }
     found
 }
 
-/// The rows with this id, or with this hash of a GlobalId.
-pub fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+/// The rows of the blocks with this id, or with this hash of a GlobalId.
+priv fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32> needs { Disk } fails { Refused } {
     let found: Vec<u32> = []
     let i = r.before(file, family, key(value, 0))
     while i < r.files[file.to_u64()].directory.families[family].firsts.len() {
@@ -293,23 +367,113 @@ pub fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32
     found
 }
 
-/// The ids of one segment of them. All segments one after the other have all ids, and they ascend.
-pub fn Reader.ids(mut r: Reader, file: u32, i: u64) -> Vec<u32> needs { Disk } fails { Refused } {
-    if i >= r.files[file.to_u64()].directory.families[IDS].firsts.len() { return [] }
-    let (e, start) = r.segment(file, IDS, i)?
-    let words = r.entries[e].words.view_of()
-    std.slice.to_vec(words[start + 1..start + 1 + words[start].to_u64()])
+/// The row with this id, or -1. An id that comes twice has the last row.
+pub fn Reader.row_of_id(mut r: Reader, file: u32, id: u32) -> i64 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let n = r.files[f].changes.with_id(id)
+    if n > 0 && id > 0 { return r.files[f].changes.all[n - 1].row.to_i64() }
+    let found: i64 = -1
+    for row in r.rows(file, IDS, id)? { if !r.files[f].changes.is_gone(row) { found = row.to_i64() } }
+    found
+}
+
+/// Some ids of entities from one on, in their order, or none if there are no more.
+pub fn Reader.ids(mut r: Reader, file: u32, from: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let count = r.files[f].directory.families[IDS].firsts.len()
+    let found: Vec<u32> = []
+    let news = r.files[f].changes.news(r.files[f].directory.rows, 1, r.schemas[r.files[f].schema - 1].header)
+    let i = r.before(file, IDS, key(from, 0))
+    let first = from.to_u64()
+    loop {
+        // the new ones that belong to this segment, or that come after all
+        let end = if i + 1 < count { r.files[f].directory.families[IDS].firsts[i + 1] >> 32 } else { 1u64 << 32 }
+        if i < count {
+            let (e, start) = r.segment(file, IDS, i)?
+            let words = r.entries[e].words.view_of()
+            let size = words[start].to_u64()
+            for k in 0..size {
+                let id = words[start + 1 + k]
+                if id >= from && !r.files[f].changes.is_gone(words[start + 1 + size + k]) { found.push(id) }
+            }
+        }
+        for one in news { if one.0 & 0xffff_ffff >= first && one.0 & 0xffff_ffff < end { found.push(one.0.to_u32()) } }
+        i += 1
+        first = std.num.max(first, end)
+        if !found.is_empty() || i >= count { break }
+    }
+    if !news.is_empty() { std.slice.sort_u32(mut found.view_of_mut()) }
+    found
 }
 
 /// The last row with this GlobalId, or -1.
 pub fn Reader.row_of_key(mut r: Reader, file: u32, text: [u8]) -> i64 needs { Disk } fails { Refused } {
+    let f = file.to_u64()
     let found: i64 = -1
     let mine: Vec<u32> = []
     say_text(mut mine, STRING, text)
-    for row in r.rows(file, KEYS, hash_bytes(text))? {
+    let rows = r.rows(file, KEYS, hash_bytes(text))?
+    for one in r.files[f].changes.linked(KEY | hash_bytes(text).to_u64()) { rows.push(one >> 5) }
+    for row in rows {
+        if r.files[f].changes.is_gone(row) { continue }
         let its: Vec<u32> = []
         r.attribute(file, row, 0, mut its)?
-        if std.slice.eq(mine, its) { found = row.to_i64() }
+        if std.slice.eq(mine, its) { found = std.num.max(found, row.to_i64()) }
     }
     found
+}
+
+/// How many entities the classes from a line until another have.
+pub fn Reader.count(r: Reader, file: u32, from: u32, to: u32) -> u32 {
+    let o = r.files[file.to_u64()]
+    let count = o.directory.row_from(to) - o.directory.row_from(from)
+    for one in o.changes.all {
+        if one.line < from || one.line >= to { continue }
+        if one.row >= o.directory.rows && !one.gone { count += 1 }
+        if one.row < o.directory.rows && one.gone { count -= 1 }
+    }
+    count
+}
+
+/// Adds a list of these entities, class by class, and in a class by their ids.
+pub fn Reader.by_type(mut r: Reader, file: u32, from: u32, to: u32, mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let head = out.len()
+    out.push(LIST)
+    let news = r.files[f].changes.news(r.files[f].directory.rows, from, to)
+    let next: u64 = 0
+    let run = std.slice.partition_point(r.files[f].directory.lines, { line => line < from })
+    loop {
+        let stored = if run < r.files[f].directory.lines.len() { std.num.min(r.files[f].directory.lines[run], to) } else { to }
+        let line = if next < news.len() { std.num.min(stored, (news[next].0 >> 32).to_u32()) } else { stored }
+        if line == to { return }
+        let ordered = next == news.len() || (news[next].0 >> 32).to_u32() != line
+        if line == stored {
+            ordered = ordered && r.files[f].directory.mixed[run] == 0
+            let end = if run + 1 < r.files[f].directory.runs.len() { r.files[f].directory.runs[run + 1] } else { r.files[f].directory.rows }
+            let some: Vec<u64> = []
+            for row in r.files[f].directory.runs[run]..end {
+                if r.files[f].changes.gone > 0 && r.files[f].changes.is_gone(row) { continue }
+                if ordered {
+                    r.files[f].directory.entity(row, mut out)
+                    out[head] += 16
+                } else { some.push(key(r.id(file, row)?, row)) }
+            }
+            run += 1
+            if ordered { continue }
+            while next < news.len() && (news[next].0 >> 32).to_u32() == line {
+                some.push(key(news[next].0.to_u32(), news[next].1))
+                next += 1
+            }
+            std.slice.sort_u64(mut some.view_of_mut())
+            for one in some { r.say_entity(file, one.to_u32(), mut out) }
+            out[head] += 16 * some.len().to_u32()
+            continue
+        }
+        while next < news.len() && (news[next].0 >> 32).to_u32() == line {
+            r.say_entity(file, news[next].1, mut out)
+            out[head] += 16
+            next += 1
+        }
+    }
 }

@@ -2,6 +2,8 @@
 
 // Shows all that a file has as this library says it, in JSON: dump <file.ifc> <file.ifcdata> <again.ifc> ... It writes the
 // other two of the first, and a line for each three. ../../../tests/native.test.mjs compares them with what the file means.
+//
+// make <empty.ifc> <changes.txt> <file.ifcdata> <file.ifc> changes the empty one: see make() below.
 
 #include "ifcdata.hpp"
 
@@ -11,6 +13,7 @@
 #endif
 
 #include <cstdio>
+#include <fstream>
 #include <iostream>
 
 using ifcdata::Entity;
@@ -82,7 +85,35 @@ static void dump(char **paths) {
   std::cout << "],\"reasons\":" << json(reasons) << "}\n";
 }
 
+/// Each line of the changes is `create {"type": …}` or `set #12 Name "It"`. It saves them, opens the file again, and writes its .ifc.
+static void make(char **paths) {
+  ifcdata::pack(paths[0], paths[2]);
+  {
+    const ifcdata::File file(paths[2]);
+    std::ifstream changes(paths[1]);
+    for (std::string line; std::getline(changes, line);) {
+      if (line.rfind("create ", 0) == 0) file.create(std::string_view(line).substr(7));
+      else {
+        const auto name = line.find(' ', 5) + 1, value = line.find(' ', name) + 1;
+        file.by_id(static_cast<uint32_t>(std::stoul(line.substr(5)))).set(line.substr(name, value - name - 1), std::string_view(line).substr(value));
+      }
+    }
+    if (file.save() == 0 || file.save() != 0) throw std::runtime_error("save");
+    const auto walls = file.count("IfcWall");
+    file.begin();
+    file.create("{\"type\": \"IfcWall\"}");
+    if (file.count("IfcWall") != walls + 1) throw std::runtime_error("create");
+    file.discard();
+    if (file.count("IfcWall") != walls) throw std::runtime_error("discard");
+  }
+  ifcdata::File(paths[2]).unpack(paths[3]);
+}
+
 int main(int count, char **words) try {
+  if (count == 6 && std::string_view(words[1]) == "make") {
+    make(words + 2);
+    return 0;
+  }
   for (int i = 1; i + 2 < count; i += 3) dump(words + i);
 } catch (const std::exception &error) {
   std::cerr << error.what() << "\n";

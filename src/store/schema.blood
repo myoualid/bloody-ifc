@@ -1,6 +1,12 @@
 // This file was generated with the assistance of an AI coding tool.
 namespace ifcdata
 
+/// A class, a class whose first attribute is the key of its entities, a type, and a select.
+pub const ENTITY: u32 = 0
+pub const KEYED: u32 = 1
+pub const TYPE: u32 = 2
+pub const SELECT: u32 = 3
+
 /// A class of a schema, or a type. What is below it are the lines right after it.
 @derive(Copy)
 pub struct Line {
@@ -14,12 +20,16 @@ pub struct Line {
     inverses: u32
     /// A bit for each attribute that it derives.
     derived: u32
-    /// Its first attribute is the key of its entities.
-    key: bool
+    /// What it is: ENTITY or one of the others.
+    kind: u32
     /// Where the lists of its own attributes and its own inverse attributes start in the table.
     own: u64
     own_inverses: u64
 }
+
+/// The number of its name, and where its type starts and ends in the table.
+@derive(Copy)
+pub struct Attribute { name: u32, optional: bool, from: u64, to: u64 }
 
 /// A schema of a table that ../../schema/pack.mjs makes. It says there what is in it.
 pub struct Schema {
@@ -46,7 +56,7 @@ pub fn Schema.read(move table: Vec<u8>, name: [u8]) -> Option<Schema> {
         let size = take(table, mut at)
         at += size
     }
-    let s = Schema { identifier: [], table: [], names: [], lines: [Line { name: 0, above: 0, end: 0, width: 0, inverses: 0, derived: 0, key: false, own: 0, own_inverses: 0 }], numbers: Index.new(), header: 0 }
+    let s = Schema { identifier: [], table: [], names: [], lines: [Line { name: 0, above: 0, end: 0, width: 0, inverses: 0, derived: 0, kind: ENTITY, own: 0, own_inverses: 0 }], numbers: Index.new(), header: 0 }
     for _ in 0..take(table, mut at) {
         let size = take(table, mut at)
         let identifier = std.slice.to_vec(table.view_range(at, at + size))
@@ -64,11 +74,12 @@ pub fn Schema.read(move table: Vec<u8>, name: [u8]) -> Option<Schema> {
             line.above = above.to_u32()
             line.name = take(table, mut at).to_u32()
             line.end = s.lines.len().to_u32()
-            if take(table, mut at) == 1 { line.key = true }
+            let kind = take(table, mut at).to_u32()
+            if kind != ENTITY { line.kind = kind }
             line.own = at
             let count = take(table, mut at)
             line.width += count.to_u32()
-            for _ in 0..count { let _ = take(table, mut at) }
+            for _ in 0..count { let _ = Attribute.read(table, mut at) }
             line.own_inverses = at
             count = take(table, mut at)
             line.inverses += count.to_u32()
@@ -117,13 +128,36 @@ pub fn Schema.line_at(s: Schema, d: [u8], mut at: u64) -> u32 {
     s.line_of(d[from..at])
 }
 
-/// The number of the name of an attribute.
-pub fn Schema.attribute(s: Schema, line: u32, attribute: u32) -> u32 {
+/// An attribute of a line. A type has one: its value.
+pub fn Schema.attribute(s: Schema, line: u32, attribute: u32) -> Attribute {
     let l = s.lines[line.to_u64()]
     while attribute < s.lines[l.above.to_u64()].width { l = s.lines[l.above.to_u64()] }
     let at = l.own
-    for _ in 0..attribute - s.lines[l.above.to_u64()].width + 1 { let _ = take(s.table, mut at) }
-    take(s.table, mut at).to_u32()
+    let _ = take(s.table, mut at)
+    for _ in 0..attribute - s.lines[l.above.to_u64()].width { let _ = Attribute.read(s.table, mut at) }
+    Attribute.read(s.table, mut at)
+}
+
+priv fn Attribute.read(table: [u8], mut at: u64) -> Attribute {
+    let name = take(table, mut at).to_u32()
+    let optional = take(table, mut at) == 1
+    let size = take(table, mut at)
+    let from = at
+    at += size
+    Attribute { name, optional, from, to: at }
+}
+
+/// Whether a line is this one or one below it.
+pub fn Schema.is_a(s: Schema, line: u32, above: u32) -> bool { line >= above && line <= s.lines[above.to_u64()].end }
+
+/// What an attribute can have, by the name that IfcOpenShell has for it.
+pub fn Schema.type_name(s: Schema, from: u64) -> str {
+    let at = from
+    let code = take(s.table, mut at)
+    if code == 7 { return "AGGREGATE OF ${s.type_name(at)}" }
+    if code >= 10 { return s.type_name(s.attribute((code - 10).to_u32(), 0).from) }
+    let names: [str; 10] = ["STRING", "DOUBLE", "INT", "DOUBLE", "BOOL", "LOGICAL", "BINARY", "", "ENUMERATION", "ENTITY INSTANCE"]
+    names[code].clone()
 }
 
 /// An inverse attribute: the number of its name, the line of what refers, and which attribute of that does.

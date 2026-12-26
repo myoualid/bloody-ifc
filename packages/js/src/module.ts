@@ -12,6 +12,8 @@ interface Exports {
   ifcdata_close(session: bigint, file: number): void;
   ifcdata_ask(session: bigint, file: number, question: number, a: number, b: number, c: number, text: number, size: number, out: number, room: number): number;
   ifcdata_answer(session: bigint, out: number, room: number): void;
+  ifcdata_save(session: bigint, file: number): bigint;
+  ifcdata_unpack(session: bigint, file: number): bigint;
   ifcdata_pack(session: bigint, file: number, size: bigint): bigint;
 }
 
@@ -53,11 +55,11 @@ export class Session {
   private wasm!: Exports;
   private handle!: bigint;
 
-  private constructor(private readonly to: (part: Uint8Array) => void) {}
+  /** What gets the parts that are written. */
+  private to: (part: Uint8Array) => void = () => {};
 
-  /** `to` gets what `pack()` writes, part by part. */
-  static async create(to: (part: Uint8Array) => void = () => {}): Promise<Session> {
-    const session = new Session(to);
+  static async create(): Promise<Session> {
+    const session = new Session();
     const module = await theModule();
     const bytes = (at: number, size: number) => new Uint8Array(session.wasm.memory.buffer, at >>> 0, size >>> 0);
     session.wasm = (await WebAssembly.instantiate(module, { env: {
@@ -70,7 +72,13 @@ export class Session {
           return 0;
         }
       },
-      ifcdata_host_write(at: number, size: number): void { session.to(bytes(at, size)); },
+      ifcdata_host_write(at: number, size: number): void {
+        try {
+          if (!session.failure) session.to(bytes(at, size));
+        } catch (error) {
+          session.failure = error;
+        }
+      },
     } })).exports as unknown as Exports;
     session.wasm.__wasm_call_ctors();
     session.handle = session.wasm.ifcdata_new(BigInt(ROOM));
@@ -137,10 +145,28 @@ export class Session {
     this.sources[file] = undefined;
   }
 
-  /** Writes the `.ifcdata` of an `.ifc`, and gives its size. */
-  pack(ifc: Source): number {
-    this.sources[0] = ifc;
-    const size = Number(this.wasm.ifcdata_pack(this.handle, 0, BigInt(ifc.size)));
-    return size < 0 ? this.fail(size) : size;
+  /** Gives `to` what this writes, part by part, and gives the size of it. */
+  private write(to: (part: Uint8Array) => void, what: () => bigint): number {
+    this.to = to;
+    const size = Number(what());
+    if (size < 0) this.fail(size);
+    if (this.failure) {
+      const error = this.failure;
+      this.failure = undefined;
+      throw error;
+    }
+    return size;
   }
+
+  /** Writes the `.ifcdata` of an `.ifc`. */
+  pack(ifc: Source, to: (part: Uint8Array) => void): number {
+    this.sources[0] = ifc;
+    return this.write(to, () => this.wasm.ifcdata_pack(this.handle, 0, BigInt(ifc.size)));
+  }
+
+  /** Writes what goes behind an open file for its changes. */
+  save(file: number, to: (part: Uint8Array) => void): number { return this.write(to, () => this.wasm.ifcdata_save(this.handle, file)); }
+
+  /** Writes the `.ifc` of an open file. */
+  unpack(file: number, to: (part: Uint8Array) => void): number { return this.write(to, () => this.wasm.ifcdata_unpack(this.handle, file)); }
 }

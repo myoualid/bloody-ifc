@@ -6,6 +6,10 @@
 //   ifcdata::pack("house.ifc", "house.ifcdata");
 //   ifcdata::File file("house.ifcdata");
 //   for (const auto &wall : file.by_type("IfcWall")) std::cout << wall.id() << " " << wall.get("Name").text() << "\n";
+//   file.by_id(12).set("Name", "\"It\"");
+//   file.save();
+//
+// A new value is JSON: an entity in it is {"id": 12}, and a value with a type {"type": "IfcLabel", "value": "It"}.
 //
 // What does not work throws a std::runtime_error with the reason. One thread at a time uses a file and what comes from it.
 
@@ -34,6 +38,8 @@ struct Class {
   std::vector<std::string> above;
   std::vector<std::string> attributes;
   std::vector<std::string> inverses;
+  /// What each attribute can have: "STRING", for example.
+  std::vector<std::string> types;
 };
 
 class Value;
@@ -63,16 +69,26 @@ inline size_t after(const std::vector<uint32_t> &words, size_t at) {
   return at;
 }
 
-/// A session, and the file that it has open.
+struct Session {
+  uint64_t handle;
+
+  explicit Session(uint64_t room) : handle(ifcdata_new(room)) {}
+  Session(const Session &) = delete;
+  Session &operator=(const Session &) = delete;
+  ~Session() { ifcdata_free(handle); }
+};
+
+/// An open file, and the session that it is in.
 struct Store {
+  std::shared_ptr<Session> owner;
   uint64_t session;
   uint32_t file = 0;
   std::unordered_map<uint32_t, Class> classes;
 
-  explicit Store(uint64_t room) : session(ifcdata_new(room)) {}
+  explicit Store(std::shared_ptr<Session> in) : owner(std::move(in)), session(owner->handle) {}
   Store(const Store &) = delete;
   Store &operator=(const Store &) = delete;
-  ~Store() { ifcdata_free(session); }
+  ~Store() { if (file) ifcdata_close(session, file); }
 
   /// Gives what a function gave, or throws the reason.
   int64_t check(int64_t given) const {
@@ -98,7 +114,7 @@ struct Store {
     Class one;
     one.name = text_at(words, 1);
     size_t at = after(words, 1);
-    for (auto *names : {&one.above, &one.attributes, &one.inverses}) {
+    for (auto *names : {&one.above, &one.attributes, &one.inverses, &one.types}) {
       const uint32_t count = words[at++] >> 4;
       for (uint32_t i = 0; i < count; i++, at = after(words, at)) names->emplace_back(text_at(words, at));
     }
@@ -208,6 +224,10 @@ public:
   /// It and all that it refers to, up to a depth: entities, and values with a type.
   std::vector<Value> traverse(uint32_t depth = 0xffffffffu, bool breadth_first = false) const { return answer(IFCDATA_TRAVERSE, depth, breadth_first).items(); }
 
+  /// Gives an attribute the value in this JSON.
+  void set(uint32_t attribute, std::string_view json) const { store_->ask(IFCDATA_SET, row_, attribute, 0, json); }
+  void set(std::string_view attribute, std::string_view json) const { set(place(class_of().attributes, attribute), json); }
+
   /// #1=IfcWall('It's',$), or #1=IFCWALL('It''s',$) as it is in an .ifc.
   std::string to_string(bool valid_spf = false) const { return std::string(answer(IFCDATA_TEXT, valid_spf ? IFCDATA_STEP : IFCDATA_LINE).text()); }
   std::string to_json() const { return std::string(answer(IFCDATA_TEXT, IFCDATA_JSON).text()); }
@@ -233,6 +253,7 @@ private:
   std::shared_ptr<detail::Store> store_;
   uint32_t row_;
   uint32_t line_;
+  friend class File;
 };
 
 inline Entity Value::entity() const {
@@ -244,10 +265,9 @@ inline Entity Value::entity() const {
 class File {
 public:
   /// `room` is how many bytes of blocks stay in memory.
-  explicit File(const std::filesystem::path &path, uint64_t room = IFCDATA_ROOM) : store_(std::make_shared<detail::Store>(room)) {
-    const auto name = path.u8string();
-    store_->file = static_cast<uint32_t>(store_->check(ifcdata_open(store_->session, detail::bytes(name), name.size())));
-  }
+  explicit File(const std::filesystem::path &path, uint64_t room = IFCDATA_ROOM) : File(path, std::make_shared<detail::Session>(room)) {}
+  /// Shares the memory of the other file, and add() can copy between the two.
+  File(const std::filesystem::path &path, const File &beside) : File(path, beside.store_->owner) {}
 
   /// The schema with its addendum: IFC4X3_ADD2.
   std::string schema_identifier() const { return std::string(answer(IFCDATA_ABOUT).items()[0].text()); }
@@ -264,8 +284,8 @@ public:
   /// The ids of all entities. They ascend.
   std::vector<uint32_t> ids() const {
     std::vector<uint32_t> all;
-    for (uint32_t part = 0;; part++) {
-      const auto some = answer(IFCDATA_IDS, part).items();
+    for (;;) {
+      const auto some = answer(IFCDATA_IDS, all.empty() ? 0 : all.back() + 1).items();
       if (some.empty()) return all;
       for (const auto &id : some) all.push_back(static_cast<uint32_t>(id.number()));
     }
@@ -280,13 +300,44 @@ public:
   /// Some of them, from one place until another, in the order in which they are stored: for a list that shows a part.
   std::vector<Entity> page(std::string_view name, uint32_t from, uint32_t to) const { return Entity::entities(answer(IFCDATA_PAGE, from, to, name)); }
 
-  /// Writes the .ifc of this file, and gives its size.
+  /// Makes the entity in this JSON: {"type": "IfcWall", "Name": "It"}. Its id is the next one if there is no "id".
+  Entity create(std::string_view json) const { return answer(IFCDATA_CREATE, 0, 0, json).entity(); }
+  /// Takes an entity away. An attribute that has it is null then, and a list has it no more.
+  void remove(const Entity &one) const { answer(IFCDATA_REMOVE, one.row_); }
+  /// Copies an entity of a file that shares the memory of this one, with all that it refers to, if that is not here yet.
+  Entity add(const Entity &one) const {
+    if (one.store_->owner != store_->owner) throw std::runtime_error("Open the other file beside this one: File(path, file)");
+    return answer(IFCDATA_ADD, one.store_->file, one.row_).entity();
+  }
+  /// The changes after begin() can be taken back with discard(), or stay with keep().
+  void begin() const { answer(IFCDATA_TRANSACTION, 0); }
+  void keep() const { answer(IFCDATA_TRANSACTION, 1); }
+  void discard() const { answer(IFCDATA_TRANSACTION, 2); }
+  /// Writes the changes behind the file, and gives how many bytes that are, or 0 if there is nothing new.
+  uint64_t save() const {
+    const auto size = ifcdata_save(store_->session, store_->file);
+    return size == 0 ? 0 : static_cast<uint64_t>(store_->check(size));
+  }
+
+  /// An .ifc with these entities and all that IfcOpenShell needs to make their shapes. The ids are the same.
+  std::string part(const std::vector<Entity> &entities) const {
+    std::string ids;
+    for (const auto &one : entities) ids += (ids.empty() ? "[" : ",") + std::to_string(one.id());
+    return std::string(answer(IFCDATA_PART, 0, 0, ids.empty() ? "[]" : ids + "]").text());
+  }
+
+  /// Writes the .ifc of this file with its changes, and gives its size.
   uint64_t unpack(const std::filesystem::path &path) const {
     const auto name = path.u8string();
     return static_cast<uint64_t>(store_->check(ifcdata_unpack(store_->session, store_->file, detail::bytes(name), name.size())));
   }
 
 private:
+  File(const std::filesystem::path &path, std::shared_ptr<detail::Session> session) : store_(std::make_shared<detail::Store>(std::move(session))) {
+    const auto name = path.u8string();
+    store_->file = static_cast<uint32_t>(store_->check(ifcdata_open(store_->session, detail::bytes(name), name.size())));
+  }
+
   Value answer(uint32_t question, uint32_t a = 0, uint32_t b = 0, std::string_view text = {}) const {
     return {store_, std::make_shared<const std::vector<uint32_t>>(store_->ask(question, a, b, 0, text))};
   }
@@ -296,7 +347,7 @@ private:
 
 /// Writes the .ifcdata of an .ifc, and gives its size.
 inline uint64_t pack(const std::filesystem::path &ifc, const std::filesystem::path &path) {
-  const detail::Store store(0);
+  const detail::Store store(std::make_shared<detail::Session>(0));
   const auto from = ifc.u8string(), to = path.u8string();
   return static_cast<uint64_t>(store.check(ifcdata_pack(store.session, detail::bytes(from), from.size(), detail::bytes(to), to.size())));
 }

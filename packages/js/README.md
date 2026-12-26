@@ -2,7 +2,7 @@
 
 # @aeco-dev/bloody-ifc
 
-An `.ifcdata` is an IFC file as a store on a disk. It opens at once, and reads only what is asked for. This is the package for
+An `.ifcdata` is an IFC file as a store on a disk. It opens at once, reads only what is asked for, and can be changed. This is the package for
 TypeScript and JavaScript, in a browser and in Node. [How it works](https://myoualid.github.io/bloody-ifc/) has the format, the
 process and the numbers, and there is a [page to try it](https://myoualid.github.io/bloody-ifc/demo/).
 
@@ -10,7 +10,7 @@ process and the numbers, and there is a [page to try it](https://myoualid.github
 npm install @aeco-dev/bloody-ifc
 ```
 
-It has no dependencies. `dist` is one module, its types, and one wasm: 206 KB together when a server compresses them. A page
+It has no dependencies. `dist` is one module, its types, and one wasm: 269 KB together when a server compresses them. A page
 or a worker can import `dist/index.js` as it is, with `ifcdata.wasm` beside it.
 
 ```js
@@ -31,10 +31,27 @@ A file has `byId`, `byGuid`, `byType`, `getInverse` and `traverse`, and an entit
 IfcOpenShell. Two are for large models: `countOf(ifcClass)` counts without a read, and `page(ifcClass, from, to)` gives a part of
 the entities, where `byType()` makes an object for each one.
 
+## Change it
+
+```js
+const wall = file.create('IfcWall', { Name: 'Garden wall' }); // or a list of its attributes
+wall.Description = 'Behind the house';
+file.remove(file.byId(12));
+
+const end = file.save(); // put these bytes behind the file
+```
+
+`save()` gives only what is new, because the rest of the file stays as it is. So a program in Node appends it to the file, and a page
+can put the parts together: `new Blob([bytes, end])`. `toIfc()` gives the `.ifc` with all changes. `add(entity)` copies an entity of
+another open file with all that it refers to, and `beginTransaction()`, `endTransaction()` and `discardTransaction()` work as in
+IfcOpenShell. What the schema does not allow is an error: `IFC4.IfcWall.Name cannot be 5`.
+
+A value with a type, such as an `IfcLabel`, comes from `create('IfcLabel', ['It'])`, and is not in the file by itself.
+
 ## With the functions of IfcOpenShell
 
-Because the names are the same, `ifcopenshell.util` works on these files. Install `@aeco-dev/ifcopenshell` for that. Its wasm is
-not loaded:
+Because the names are the same, `util` and `api` of `@aeco-dev/ifcopenshell` work on these files. Install it for that. Its wasm is
+not loaded for most of `util`:
 
 ```js
 import { getPsets, getType } from '@aeco-dev/ifcopenshell/util/element';
@@ -42,11 +59,35 @@ import { getPsets, getType } from '@aeco-dev/ifcopenshell/util/element';
 console.log(getType(wall)?.Name, getPsets(wall));
 ```
 
-- Some functions ask for the class of an object, such as `getElementValue` and `isRepresentationOfContext`, and give a wrong
-  answer for ours. This line, once, with `EntityInstance` of `@aeco-dev/ifcopenshell/core`, makes ours one of theirs:
-  `Object.setPrototypeOf(ifcdata.Entity.prototype, EntityInstance.prototype)`
-- Functions that change a file or ask for the `declaration()` of an entity do not work. `getPropertyUnit` does that for a quantity.
-- For TypeScript the two are different types, so a cast is needed.
+Some functions ask if an object is one of their own classes, and those of `api` do that often. `joinIfcOpenShell`, once, makes them
+take ours:
+
+```js
+import { EntityInstance, File, init, schemaByName } from '@aeco-dev/ifcopenshell';
+import { addPset, editPset } from '@aeco-dev/ifcopenshell/api/pset';
+
+await init();
+ifcdata.joinIfcOpenShell({ EntityInstance, File, schemaByName });
+editPset(file, addPset(file, wall, 'Pset_WallCommon'), { properties: { IsExternal: true } });
+```
+
+For TypeScript the two are different types, so a cast is needed.
+
+### Shapes
+
+The iterator of IfcOpenShell needs the entities in its own memory. `part()` gives an `.ifc` with some products and only what their
+shapes need, so the rest of the model stays on the disk:
+
+```js
+import { Iterator, Settings } from '@aeco-dev/ifcopenshell/geom';
+
+const part = File.fromString(file.part([wall]));
+const shapes = new Iterator(new Settings(), part, { include: [wall.id()] });
+if (shapes.initialize()) do show(shapes.get()); while (shapes.next());
+part.destroy();
+```
+
+The ids are those of the model. Give it many products at a time: what they share, such as a type or a style, is then there only once.
 
 [What it does not do](https://myoualid.github.io/bloody-ifc/#limits) has the few other differences.
 

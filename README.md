@@ -3,11 +3,13 @@
 # bloody-ifc
 
 An `.ifcdata` is an IFC file as a store on a disk. It has all that the `.ifc` has: each entity, attribute, relation and
-shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes.
+shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes. You can
+change it and save it, and IfcOpenShell can make shapes from a part of it.
 
 [![An .ifc of 164 MB becomes an .ifcdata of 25 MB in 1,284 blocks. A question reads only the blocks that have the answer.](docs/overview.svg)](https://myoualid.github.io/bloody-ifc/)
 
-**[How it works: the format, the process and the numbers](https://myoualid.github.io/bloody-ifc/)**, with figures.
+**[How it works: the format, the process and the numbers](https://myoualid.github.io/bloody-ifc/)**, with a graph that shows what
+is in memory and what is on the disk.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
 
 ## Use it
@@ -18,8 +20,8 @@ give it the names and the objects that people there expect.
 
 | For | What it is | What to get |
 | --- | --- | --- |
-| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 0.8 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
-| [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 8 functions | the same |
+| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 1.1 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
+| [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 9 functions | the same |
 | [C++17](packages/c/README.md#c) | `ifcdata.hpp` on top of that | the same |
 | [Python 3.9 and later](packages/python/README.md) | `ifcdata`, with the names of IfcOpenShell | `bloody_ifc-*.whl` |
 | [TypeScript and JavaScript](packages/js/README.md), in a browser and in Node | `@aeco-dev/bloody-ifc`, in WebAssembly | npm |
@@ -34,7 +36,13 @@ ifcdata.pack("house.ifc", "house.ifcdata")
 with ifcdata.open("house.ifcdata") as file:
     for wall in file.by_type("IfcWall"):
         print(wall.id(), wall.Name, wall.IsTypedBy)
+    file.create_entity("IfcWall", Name="Garden wall")
+    file.save()
 ```
+
+The packages for Python and TypeScript have the names of IfcOpenShell, so `ifcopenshell.util` and `ifcopenshell.api` work on these
+files. [With IfcOpenShell](https://myoualid.github.io/bloody-ifc/#ifcopenshell) says how, and how its iterator gets only what the
+shapes of some products need.
 
 The largest model that we measured has 164 MB and 766,998 entities:
 
@@ -42,7 +50,7 @@ The largest model that we measured has 164 MB and 766,998 entities:
 | --- | --- | --- |
 | Size on the disk | 25 MB | 164 MB |
 | Read to open it | 25 KB in 3 reads, 2 ms | all of it, 6.5 s |
-| Memory of the module after that | 1.8 MB | 687 MB |
+| Memory of the module after that | 1.9 MB | 687 MB |
 
 This is the first release, and the format can still change: keep the `.ifc` of each `.ifcdata`.
 
@@ -51,7 +59,7 @@ This is the first release, and the format can still change: keep the `.ifc` of e
 | | |
 | --- | --- |
 | `schema/` | the IFC schemas as tables. `schema.py` makes them with IfcOpenShell, and `pack.mjs` puts them in the code |
-| `src/store/` | the format, the schemas and all questions, in Blood. It knows no disk |
+| `src/store/` | the format, the schemas, and all questions and changes, in Blood. It knows no disk |
 | `src/native/` | the disk of a computer, with the program and the library |
 | `src/wasm/` | the WebAssembly module, where the page or Node is the disk |
 | `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
@@ -76,7 +84,7 @@ On GitHub, `.github/workflows/build.yml` does all of this on each system for eac
 GitHub Pages. Start it by hand with `publish` on, and it puts the version of `packages/js/package.json` on npm and makes a
 release with the other files.
 
-`packages/js/tests/compare.mjs` compares any `.ifc` with what IfcOpenShell says.
+`packages/js/tests/compare.mjs` compares any `.ifc` with what IfcOpenShell says, also after changes by chance.
 
 ## License
 

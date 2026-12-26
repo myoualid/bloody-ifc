@@ -17,7 +17,7 @@ pub const ROW_IDS: u64 = 4
 pub const FAMILIES: u64 = 5
 
 pub const MAGIC: str = "ifcdata\u{3}"
-/// At the end of a file: how long the directory is, its sum, and the magic again.
+/// At the end of a file: how long the directory with the changes is, its sum, and the magic again.
 pub const FOOTER: u64 = 16
 
 @inline
@@ -85,9 +85,9 @@ pub fn Directory.pack(d: Directory, mut out: Vec<u8>) {
     }
 }
 
-pub fn Directory.unpack(b: [u8]) -> Directory {
+/// It is at the front of these bytes, and `at` is where it ends.
+pub fn Directory.unpack(b: [u8], mut at: u64) -> Directory {
     let d = Directory.new()
-    let at: u64 = 0
     let length = take(b, mut at)
     d.schema.push_bytes(b[at..at + length])
     at += length

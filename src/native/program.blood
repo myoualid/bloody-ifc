@@ -3,7 +3,10 @@ namespace ifcdata_native
 
 const HELP: str = r#"ifcdata pack <file.ifc> [<file.ifcdata>]
 ifcdata unpack <file.ifcdata> [<file.ifc>]
-ifcdata <file.ifcdata> <question>
+ifcdata part <file.ifcdata> <file.ifc> <entity>...
+ifcdata <file.ifcdata> <question or change>
+
+A part is an .ifc with these entities, and with all that IfcOpenShell needs to make their shapes.
 
 Questions, and each answer is one line of JSON:
 
@@ -16,8 +19,16 @@ Questions, and each answer is one line of JSON:
   traverse <entity> [<depth>]
                              the entity and all that it refers to
 
-An entity is #12 or a GlobalId. Without a question, ifcdata reads questions, one on each line, until there are no more.
-Then a question without an answer gives {"error": "the reason"}.
+Changes, with values in the same JSON:
+
+  create {"type": "IfcWall", "Name": "It"}
+                             makes an entity, and gives it
+  set <entity> <attribute> <value>
+                             gives an attribute a value: "It", 1.5, null, {"id": 12}, {"type": "IfcLabel", "value": "It"}
+  remove <entity>            takes an entity away, also from what refers to it
+
+An entity is #12 or a GlobalId. Without a question, ifcdata reads questions and changes, one on each line, until there are no
+more. Then what does not work gives {"error": "the reason"}, and the changes go into the file with the word save.
 "#
 
 pub fn main() -> u8 {
@@ -41,10 +52,29 @@ pub fn main() -> u8 {
                 std.sys.Stdio.write_out("$to, $size bytes\n")?
                 return 0
             }
+            if args[0] == "part" && args.len() >= 4 {
+                let s = Session.new(ROOM)
+                let file = s.open(std.bytes.of_str(args[1]))?
+                let ids = "["
+                for word in args[3..] {
+                    let entity: Vec<u32> = []
+                    provide { OnDisk(s.files.clone(), NONE) } {
+                        find(mut s.reader, file, std.bytes.of_str(word), mut entity)?
+                        ids.push(if ids.len() > 1 { ",${s.reader.id(file, entity[0] >> 4)?}" } else { "${s.reader.id(file, entity[0] >> 4)?}" })
+                    }
+                }
+                ids.push("]")
+                let out: Vec<u8> = []
+                provide { OnDisk(s.files.clone(), NONE) } { s.reader.part(file, std.bytes.of_str(ids), mut out)? }
+                std.sys.Fs.write(args[2], out.clone())?
+                std.sys.Stdio.write_out("${args[2]}, ${out.len()} bytes\n")?
+                return 0
+            }
             let s = Session.new(ROOM)
             let file = s.open(std.bytes.of_str(args[0]))?
             if args.len() > 1 {
-                provide { OnDisk(s.file(file), NONE) } { answer(mut s.reader, file, args[1..])? }
+                provide { OnDisk(s.files.clone(), NONE) } { answer(mut s.reader, file, args[1..])? }
+                let _ = s.save(file)?
                 return 0
             }
             let bytes = std.bytes.Bytes.new()
@@ -57,6 +87,8 @@ pub fn main() -> u8 {
                 let at: u64 = 0
                 while at < end {
                     let from = at
+                    // JSON goes to the end of the line
+                    if line[at] == '{' || line[at] == '[' || line[at] == '"' { at = end }
                     while at < end && line[at] > ' ' { at += 1 }
                     if at > from { words.push(std.bytes.to_str(line[from..at]) catch { _ => "" }) }
                     at += 1
@@ -65,7 +97,10 @@ pub fn main() -> u8 {
                 bytes.clear()
                 bytes.push_bytes(rest)
                 if words.is_empty() { continue }
-                try { provide { OnDisk(s.file(file), NONE) } { answer(mut s.reader, file, words)? } } catch { ifcdata.Refused { why } => {
+                try {
+                    if words.len() == 1 && words[0] == "save" { std.sys.Stdio.write_out("${s.save(file)?}\n")? }
+                    else { provide { OnDisk(s.files.clone(), NONE) } { answer(mut s.reader, file, words)? } }
+                } catch { ifcdata.Refused { why } => {
                     let said: Vec<u8> = []
                     said.push_str("{\"error\":")
                     ifcdata.say_json(std.bytes.of_str(why), mut said)
@@ -98,16 +133,25 @@ priv fn other_name(path: str, ending: str) -> str {
     "${path[0..dot]}$ending"
 }
 
-/// Writes the answer to a question.
+/// Adds the entity of a word: #12 or a GlobalId.
+priv fn find(mut r: ifcdata.Reader, file: u32, word: [u8], mut said: Vec<u32>) needs { ifcdata.Disk } fails { ifcdata.Refused } {
+    if !word.is_empty() && word[0] == '#' {
+        let id: u64 = 1
+        r.say(file, ifcdata.ASK_BY_ID, ifcdata.digits(word, mut id).to_u32(), 0, 0, [], mut said)?
+    } else { r.say(file, ifcdata.ASK_BY_GUID, 0, 0, 0, word, mut said)? }
+}
+
+/// Writes the answer to a question, or what a change gives.
 priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.Disk, std.sys.Stdio } fails { ifcdata.Refused, std.sys.IoError } {
     let question = words[0]
     let known = if question == "about" { words.len() == 1 }
-        else if question == "class" || question == "count" || question == "get" { words.len() == 2 }
+        else if question == "class" || question == "count" || question == "get" || question == "create" || question == "remove" { words.len() == 2 }
+        else if question == "set" { words.len() == 4 }
         else { (question == "inverse" || question == "traverse") && (words.len() == 2 || words.len() == 3) }
     if !known {
         let all = ""
         for word in words { all.push(" $word") }
-        fail ifcdata.Refused { why: "there is no question$all. See ifcdata --help" }
+        fail ifcdata.Refused { why: "there is no question or change$all. See ifcdata --help" }
     }
     let of = if words.len() > 1 { std.bytes.of_str(words[1]) } else { [] }
     let last = if words.len() > 2 { std.bytes.of_str(words[2]) } else { [] }
@@ -164,7 +208,7 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
         out.push_byte('[')
         while at < said.len() {
             if at > 1 { out.push_byte(',') }
-            r.entity(file, said[at] >> 4, ifcdata.JSON, mut out)?
+            r.entity(file, said[at] >> 4, ifcdata.JSON, [], mut out)?
             at += 2
             if out.len() >= ifcdata.BLOCK {
                 std.sys.Stdio.write_out(out)?
@@ -172,13 +216,26 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
             }
         }
         out.push_byte(']')
+    } else if question == "create" {
+        r.say(file, ifcdata.ASK_CREATE, 0, 0, 0, of, mut said)?
+        at = 0
+        r.value(file, said, mut at, ifcdata.JSON, mut out)?
     } else {
-        if of[0] == '#' {
-            let id: u64 = 1
-            r.say(file, ifcdata.ASK_BY_ID, ifcdata.digits(of, mut id).to_u32(), 0, 0, [], mut said)?
-        } else { r.say(file, ifcdata.ASK_BY_GUID, 0, 0, 0, of, mut said)? }
+        find(mut r, file, of, mut said)?
         let row = said[0] >> 4
-        if question == "get" { r.entity(file, row, ifcdata.JSON, mut out)? }
+        if question == "get" { r.entity(file, row, ifcdata.JSON, [], mut out)? }
+        else if question == "remove" {
+            r.say(file, ifcdata.ASK_REMOVE, row, 0, 0, [], mut said)?
+            out.push_str("null")
+        } else if question == "set" {
+            let s = r.files[file.to_u64()].schema - 1
+            let width = r.schemas[s].lines[said[1].to_u64()].width
+            let attribute: u32 = 0
+            while attribute < width && !std.bytes.eq(r.schemas[s].name(r.schemas[s].attribute(said[1], attribute).name), last) { attribute += 1 }
+            if attribute == width { fail ifcdata.Refused { why: "${words[1]} has no attribute '${words[2]}'" } }
+            r.say(file, ifcdata.ASK_SET, row, attribute, 0, std.bytes.of_str(words[3]), mut said)?
+            r.entity(file, row, ifcdata.JSON, [], mut out)?
+        }
         else if question == "traverse" {
             let digit: u64 = 0
             let depth = if last.is_empty() { ifcdata.NO_ROW } else { ifcdata.digits(last, mut digit).to_u32() }
@@ -215,7 +272,7 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
                     let s = r.files[file.to_u64()].schema - 1
                     out.truncate(out.len() - 1)
                     out.push_str(",\"attribute\":\"")
-                    out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, said[at] >> 4)))
+                    out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, said[at] >> 4).name))
                     out.push_str("\"}")
                     at += 1
                 }
