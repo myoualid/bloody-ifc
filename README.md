@@ -25,12 +25,16 @@ is in memory and what is on the disk.
 
 ## What it is for
 
-The `.ifc` stays the file that you keep and give to others. The `.ifcdata` is made from it and lies beside it, so that a program
-can work with the model fast. You can delete it and make it again. This is the same idea as the `.ifcview` of the IfcOpenShell
-viewer, but an `.ifcview` has triangles to look at, and an `.ifcdata` has all data. So a program can also change it, and write
-the `.ifc` again. [What each file is for](https://myoualid.github.io/bloody-ifc/#role) has the details.
+It is for large models that you open again and again:
 
-IfcOpenShell reads an `.ifc` into objects in memory, and its functions work with these objects. An `.ifcdata` takes their place.
+1. **Once**, a program makes two files from the `.ifc`: an `.ifcview` with all shapes, which IfcOpenShell makes, and an `.ifcdata`
+   with all data.
+2. **Each time you work**, it opens only these two, and the `.ifc` stays closed. The `.ifcview` shows the model. The `.ifcdata`
+   answers all questions and keeps your changes. `ifcopenshell.util` and `ifcopenshell.api` work with it, and the engine of
+   IfcOpenShell is only needed when a shape changes.
+3. **When you share it**, it writes the `.ifcdata` as an `.ifc` again.
+
+[This page](https://myoualid.github.io/bloody-ifc/#role) shows it as a graph, with the times.
 [The stack](https://myoualid.github.io/bloody-ifc/#stack) shows each layer, from your code down to the disk.
 
 ## Use it

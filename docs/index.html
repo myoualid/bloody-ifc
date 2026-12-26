@@ -93,6 +93,7 @@
   .page nav ul ul { padding-left: 1rem; color: var(--faint); }
 
   figure { margin: 1.5rem 0 2rem; }
+  .tall { display: none; }
   figcaption { color: var(--faint); font-size: .95rem; margin-top: .75rem; max-width: 72ch; }
   .wide { overflow-x: auto; }
   pre { margin: 0; padding: 1rem 1.15rem; background: var(--steel); overflow-x: auto; line-height: 1.55; tab-size: 2; }
@@ -187,6 +188,8 @@
     h2 { margin-top: 4rem; }
   }
   @media (max-width: 44rem) {
+    .row { display: none; }
+    .tall { display: block; max-width: 24rem; }
     .map { --size: 5px; }
     .blocks { gap: 1px; }
     .bars { grid-template-columns: minmax(0, 1fr); }
@@ -232,14 +235,15 @@
 <div class="page">
 <nav aria-label="On this page">
   <ul>
-    <li><a href="#idea">The idea</a></li>
-    <li><a href="#role">What each file is for</a>
+    <li><a href="#role">What it is for</a>
       <ul>
+        <li><a href="#files">The three files</a></li>
         <li><a href="#source">Which one is the source</a></li>
         <li><a href="#when">Which one to open</a></li>
         <li><a href="#back">What the way back keeps</a></li>
       </ul>
     </li>
+    <li><a href="#idea">The idea</a></li>
     <li><a href="#process">From a wall to bytes</a>
       <ul>
         <li><a href="#text">1. A line of text</a></li>
@@ -279,44 +283,64 @@
 </nav>
 
 <main>
-<h2 id="idea">The idea</h2>
-<p>An <code>.ifc</code> is a text. A program that wants one property of one wall has to read all of that text first, and it keeps every entity in memory. For a large model in a browser, that is most of the time and most of the memory that there is.</p>
-<p>An <code>.ifcdata</code> has the same entities, attributes, relations and shapes. The difference is that they are sorted, and that a small list says where each part is. So a program reads that list, and then only the parts that it needs. The size of the model no longer decides how much memory it takes.</p>
-<p>How they are sorted follows from four facts:</p>
-<div class="wide"><table>
-  <thead><tr><th>What is true</th><th>What the format does</th><th>What it gives</th></tr></thead>
+<h2 id="role">What it is for</h2>
+<p>A large <code>.ifc</code> takes a lot of memory, and a program has to read all of it each time. So a program reads it once, and makes two files from it: one with what you see, and one with what the model knows. From then on it works with these two, and the <code>.ifc</code> stays closed.</p>
+<figure>
+  <div class="wide row" tabindex="0"><svg viewBox="0 0 760 308" style="min-width:42rem;display:block" role="img" aria-label="Step 1, once: from the .ifc come an .ifcview with the shapes and an .ifcdata with the data. Step 2, each time you work: only these two are open. After a change of the data, new shapes go into the .ifcview. Step 3, when you share it: the .ifcdata is written as an .ifc again.">
+    <defs><marker id="to" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <text x="0" y="16" style="font-weight:600;font-size:16px">1. Once</text>
+    <text class="faint" x="0" y="37" text-anchor="start">Make two files.</text>
+    <text x="256" y="16" style="font-weight:600;font-size:16px">2. Each time you work</text>
+    <text class="faint" x="256" y="37" text-anchor="start">Open only these two.</text>
+    <text x="584" y="16" style="font-weight:600;font-size:16px">3. When you share it</text>
+    <text class="faint" x="584" y="37" text-anchor="start">Write the .ifc again.</text>
+    <rect x="256" y="52" width="262" height="254" rx="6" style="fill:none;stroke:var(--faint);stroke-dasharray:5 4"/>
+    <g><rect x="0" y="138" width="176" height="82"/><text x="12" y="160" style="font-weight:600">.ifc</text><text class="faint" x="12" y="179">the file that you got</text><text class="faint" x="12" y="197">it stays closed after this</text></g>
+    <g><rect x="274" y="70" width="226" height="82"/><text x="286" y="92" style="font-weight:600">.ifcview</text><text class="faint" x="286" y="111">what you see</text><text class="faint" x="286" y="129">all shapes</text></g>
+    <g class="wall"><rect x="274" y="206" width="226" height="82"/><text x="286" y="228" style="font-weight:600">.ifcdata</text><text class="faint" x="286" y="247">what the model knows</text><text class="faint" x="286" y="265">all data, to ask and change</text></g>
+    <g><rect x="584" y="206" width="176" height="82"/><text x="596" y="228" style="font-weight:600">.ifc</text><text class="faint" x="596" y="247">with your changes</text><text class="faint" x="596" y="265">for every program</text></g>
+    <path marker-end="url(#to)" d="M176 164H216V111H267"/>
+    <path marker-end="url(#to)" d="M176 194H216V247H267"/>
+    <path marker-end="url(#to)" d="M300 206V159"/>
+    <text class="faint" x="312" y="184" text-anchor="start">new shapes after a change</text>
+    <path marker-end="url(#to)" d="M500 247H577"/>
+  </svg></div>
+  <svg class="tall" viewBox="0 0 340 412" role="img" aria-label="Step 1, once: from the .ifc come an .ifcview with the shapes and an .ifcdata with the data. Step 2, each time you work: only these two are open. After a change of the data, new shapes go into the .ifcview. Step 3, when you share it: the .ifcdata is written as an .ifc again.">
+    <defs><marker id="on" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
+    <text x="0" y="20" style="font-weight:600;font-size:16px">1. Once</text>
+    <text x="0" y="134" style="font-weight:600;font-size:16px">2. Each time</text>
+    <text x="0" y="154" style="font-weight:600;font-size:16px">you work</text>
+    <text x="0" y="360" style="font-weight:600;font-size:16px">3. When</text>
+    <text x="0" y="380" style="font-weight:600;font-size:16px">you share it</text>
+    <rect x="128" y="100" width="188" height="200" rx="6" style="fill:none;stroke:var(--faint);stroke-dasharray:5 4"/>
+    <g><rect x="140" y="0" width="164" height="64"/><text x="152" y="22" style="font-weight:600">.ifc</text><text class="faint" x="152" y="41">the file that you got</text></g>
+    <g><rect x="140" y="112" width="164" height="64"/><text x="152" y="134" style="font-weight:600">.ifcview</text><text class="faint" x="152" y="153">what you see</text></g>
+    <g class="wall"><rect x="140" y="224" width="164" height="64"/><text x="152" y="246" style="font-weight:600">.ifcdata</text><text class="faint" x="152" y="265">what the model knows</text></g>
+    <g><rect x="140" y="340" width="164" height="64"/><text x="152" y="362" style="font-weight:600">.ifc</text><text class="faint" x="152" y="381">with your changes</text></g>
+    <path marker-end="url(#on)" d="M200 64V105"/>
+    <path marker-end="url(#on)" d="M304 32H332V256H311"/>
+    <path marker-end="url(#on)" d="M160 224V183"/>
+    <text class="faint" x="170" y="205" text-anchor="start">new shapes</text>
+    <path marker-end="url(#on)" d="M222 288V333"/>
+  </svg>
+</figure>
+<ol>
+  <li><b>Once.</b> IfcOpenShell makes the shapes, and they are saved as an <code>.ifcview</code>. Our core sorts all data into an <code>.ifcdata</code>.</li>
+  <li><b>Each time you work.</b> The <code>.ifcview</code> shows the model. The <code>.ifcdata</code> answers all questions and keeps your changes. The functions <code>util</code> and <code>api</code> of IfcOpenShell work with it, <a href="#ifcopenshell">but its engine is not needed</a>. Only when you change a shape, the engine calculates that one again.</li>
+  <li><b>When you share it.</b> Our core writes all data as an <code>.ifc</code> again. Until then, your changes are only in the <code>.ifcdata</code>.</li>
+</ol>
+<p>This is how long it takes in a browser, for a model of 164 MB:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th>Step</th><th>What the program does</th><th class="number">Time</th></tr></thead>
   <tbody>
-    <tr><th>A schema is a tree</th><td>The entities are in the order of that tree</td><td>All walls, or all products, are one range of rows</td></tr>
-    <tr><th>A model is a graph</th><td>Each reference is kept from both of its ends</td><td>“What refers to this wall?” is one search</td></tr>
-    <tr><th>An object has parts</th><td>The parts of a wall are written beside each other</td><td>The whole shape of a wall is in a few blocks</td></tr>
-    <tr><th>A disk gives blocks</th><td>A small list has the first key of each block</td><td>The list stays in memory, the blocks stay on the disk</td></tr>
+    <tr><th>1. Once</th><td>Makes the <code>.ifcdata</code>. The shapes take longer, but also only once</td><td class="number">3.9 seconds</td></tr>
+    <tr><th>2. Each time you work</th><td>Opens the <code>.ifcdata</code></td><td class="number">0.007 seconds</td></tr>
+    <tr><th>3. When you share it</th><td>Writes the <code>.ifc</code></td><td class="number">2.9 seconds</td></tr>
   </tbody>
 </table></div>
-<p style="margin-top:1rem">An IFC file is read far more often than it is changed. So this order is made for reading, and a change does not touch it: a change goes behind it.</p>
-<p>Some words here have a special meaning, such as entity, block or kernel. They are explained <a href="#terms">at the end of this page</a>.</p>
+<p style="margin-top:1rem">Without these two files, IfcOpenShell opens the <code>.ifc</code> each time. That takes 0.8 seconds with threads and 3.2 seconds without, and 687 MB of memory. The <code>.ifcdata</code> takes 2 to 16 MB. For a small model, or for one that you open only once, the <code>.ifc</code> alone is enough.</p>
 
-<h2 id="role">What each file is for</h2>
-<p>An <code>.ifcdata</code> does not replace the <code>.ifc</code>. The <code>.ifc</code> is the file that you keep and give to others, because every IFC program can read it. The <code>.ifcdata</code> is made from it, and lies beside it, so that a program can work with the model fast. You can delete it and make it again.</p>
-<p>If you know the <code>.ifcview</code> of the IfcOpenShell viewer, this is the same idea with another content. An <code>.ifcview</code> has what you see. An <code>.ifcdata</code> has what the model knows.</p>
-<figure>
-  <div class="wide" tabindex="0"><svg viewBox="0 0 760 316" style="min-width:42rem;display:block" role="img" aria-label="The .ifc is packed into an .ifcdata, and an .ifcdata can be written as an .ifc again. IfcOpenShell makes shapes from the .ifc, or from a part of the .ifcdata, and they go into an .ifcview. There is no way back from an .ifcview.">
-    <defs><marker id="to" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
-    <g><rect x="0" y="24" width="220" height="82"/><text x="12" y="46" style="font-weight:600">.ifc</text><text class="faint" x="12" y="65">a text, for every program</text><text class="faint" x="12" y="83">the file that you keep</text></g>
-    <g class="wall"><rect x="540" y="24" width="220" height="82"/><text x="552" y="46" style="font-weight:600">.ifcdata</text><text class="faint" x="552" y="65">all data, in blocks</text><text class="faint" x="552" y="83">to ask and to change</text></g>
-    <path marker-end="url(#to)" d="M220 48H533"/>
-    <text class="faint" x="380" y="40" text-anchor="middle">pack: 1.6 seconds</text>
-    <path marker-end="url(#to)" d="M540 82H227"/>
-    <text class="faint" x="380" y="102" text-anchor="middle">write it again: 1.3 seconds</text>
-    <g><rect x="270" y="210" width="220" height="82"/><text x="282" y="232" style="font-weight:600">IfcOpenShell</text><text class="faint" x="282" y="251">its kernel makes</text><text class="faint" x="282" y="269">the shapes</text></g>
-    <g><rect x="540" y="210" width="220" height="82"/><text x="552" y="232" style="font-weight:600">.ifcview</text><text class="faint" x="552" y="251">triangles and names</text><text class="faint" x="552" y="269">to look at</text></g>
-    <path marker-end="url(#to)" d="M110 106V251H263"/>
-    <text class="faint" x="122" y="196" text-anchor="start">all of it</text>
-    <path marker-end="url(#to)" d="M650 106V158H380V203"/>
-    <text class="faint" x="638" y="150" text-anchor="end">only a part</text>
-    <path marker-end="url(#to)" d="M490 251H533"/>
-  </svg></div>
-  <figcaption>The arrows to and from the <code>.ifcdata</code> need no IfcOpenShell. The times are those of the model of 164 MB. From an <code>.ifcview</code> there is no way back.</figcaption>
-</figure>
+<h3 id="files">The three files</h3>
 <div class="wide"><table class="small">
   <thead><tr><th></th><th><code>.ifc</code></th><th><code>.ifcdata</code></th><th><code>.ifcview</code></th></tr></thead>
   <tbody>
@@ -381,6 +405,22 @@ def open_cache(ifc):
   <li>What was wrong in the <code>.ifc</code> is not there, such as a reference to an entity that does not exist. <a href="#wrong">This list</a> has all of these cases.</li>
 </ul>
 <p>If you pack and write the new <code>.ifc</code> once more, it gives the same bytes.</p>
+
+<h2 id="idea">The idea</h2>
+<p>An <code>.ifc</code> is a text. A program that wants one property of one wall has to read all of that text first, and it keeps every entity in memory. For a large model in a browser, that is most of the time and most of the memory that there is.</p>
+<p>An <code>.ifcdata</code> has the same entities, attributes, relations and shapes. The difference is that they are sorted, and that a small list says where each part is. So a program reads that list, and then only the parts that it needs. The size of the model no longer decides how much memory it takes.</p>
+<p>How they are sorted follows from four facts:</p>
+<div class="wide"><table>
+  <thead><tr><th>What is true</th><th>What the format does</th><th>What it gives</th></tr></thead>
+  <tbody>
+    <tr><th>A schema is a tree</th><td>The entities are in the order of that tree</td><td>All walls, or all products, are one range of rows</td></tr>
+    <tr><th>A model is a graph</th><td>Each reference is kept from both of its ends</td><td>“What refers to this wall?” is one search</td></tr>
+    <tr><th>An object has parts</th><td>The parts of a wall are written beside each other</td><td>The whole shape of a wall is in a few blocks</td></tr>
+    <tr><th>A disk gives blocks</th><td>A small list has the first key of each block</td><td>The list stays in memory, the blocks stay on the disk</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">An IFC file is read far more often than it is changed. So this order is made for reading, and a change does not touch it: a change goes behind it.</p>
+<p>Some words here have a special meaning, such as entity, block or kernel. They are explained <a href="#terms">at the end of this page</a>.</p>
 
 <h2 id="process">From a wall to bytes</h2>
 <p>The next six steps follow one wall of a very small model into the file. All numbers are the real ones of that model.</p>
@@ -1126,6 +1166,7 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th>Cache</th><td>A copy that is only there to be faster. It can be deleted at any time.</td></tr>
     <tr><th>Core</th><td>Our code in Blood that has all the logic. A package is the thin part around it for one language.</td></tr>
     <tr><th>Data model</th><td>How a program keeps the entities, so that other code can ask for them.</td></tr>
+    <tr><th>Engine</th><td>The compiled part of IfcOpenShell, in C++. It reads an <code>.ifc</code> into memory and makes shapes. <code>util</code> and <code>api</code> are not in it.</td></tr>
     <tr><th>Iterator, mapping, kernel</th><td>The three parts of IfcOpenShell that make shapes: one takes the products, one reads their IFC classes, and one calculates.</td></tr>
     <tr><th>WebAssembly</th><td>A form of compiled code that every browser can run. A module is one file of it.</td></tr>
     <tr><th>Worker</th><td>A part of a page that works beside it. It can wait for a disk while the page still answers.</td></tr>
