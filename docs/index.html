@@ -350,7 +350,8 @@ def open_cache(ifc):
         ifcdata.pack(ifc, data + ".part")   <span class="faint"># a name for a file that is not complete yet</span>
         os.replace(data + ".part", data)
     return ifcdata.open(data)</pre>
-<p>For the model of 164 MB, all of this takes less than 1 millisecond when the <code>.ifcdata</code> is there. In a browser, <code>file.size</code> and <code>file.lastModified</code> give the same two values.</p>
+<p>For the model of 164 MB, all of this takes less than 1 millisecond when the <code>.ifcdata</code> is there.</p>
+<p>The name here also has the folder and the name of the <code>.ifc</code> in it. A browser does not say the folder. It only gives <code>file.name</code>, <code>file.size</code> and <code>file.lastModified</code>, and all files from one zip can have the same date. So a page should also use the first 64 KB of the <code>.ifc</code>, which have the time of the export. To read them takes about 1 millisecond.</p>
 <p>A copy of the <code>.ifc</code> can have another date. Then the program makes the <code>.ifcdata</code> once more, and that is all. A code that is calculated from the content (a hash) would find the first one again, but for that the program has to read the whole <code>.ifc</code> each time: 0.13 seconds in Python, and 0.8 seconds in a browser.</p>
 
 <h3 id="when">Which one is faster to open?</h3>
