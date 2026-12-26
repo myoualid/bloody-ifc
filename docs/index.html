@@ -343,13 +343,16 @@
 <pre tabindex="0">import hashlib, os, ifcdata
 
 def open_cache(ifc):
+    code = hashlib.sha256()
     with open(ifc, "rb") as text:
-        fingerprint = hashlib.sha256(text.read()).hexdigest()[:16]
-    data = f"{ifc}.{fingerprint}.ifcdata"
+        while part := text.read(1 &lt;&lt; 20):   <span class="faint"># 1 MB at a time</span>
+            code.update(part)
+    data = f"{ifc}.{code.hexdigest()[:16]}.ifcdata"
     if not os.path.exists(data):
         ifcdata.pack(ifc, data + ".part")   <span class="faint"># a name for a file that is not complete yet</span>
         os.replace(data + ".part", data)
     return ifcdata.open(data)</pre>
+<p>To calculate the fingerprint, the program reads the whole <code>.ifc</code> once. For the model of 164 MB that takes 0.13 seconds in Python and 0.8 seconds in a browser, with only a small part in memory at a time.</p>
 
 <h3 id="back">What the way back keeps</h3>
 <p>Pack an <code>.ifc</code> and write it again, and it has the same entities with the same ids, classes and values, and the same header. These things are different:</p>
