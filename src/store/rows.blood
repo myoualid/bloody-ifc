@@ -2,7 +2,7 @@
 namespace ifcdata
 
 // A segment is a part of a table that explains itself: nothing in it refers to a place in another segment. There
-// are four kinds, and each is written with its `pack` and comes back as words with its `unpack`.
+// are six kinds, and each is written with its `pack` and comes back as words with its `unpack`.
 
 /// Rows of one class. The strings, the numbers and the lists that they share are in the segment once.
 pub struct Rows {
@@ -10,9 +10,11 @@ pub struct Rows {
     count: u32
     /// Row by row: the attributes.
     cells: Vec<u32>
-    numbers: Vec<u64>
+    /// The two halves of each.
+    numbers: Vec<u32>
     number_index: Index
     strings: Vec<u8>
+    /// Where each string starts, and the last one ends.
     string_ends: Vec<u32>
     string_index: Index
     /// The sequences, one after the other: a head, then its cells or numbers.
@@ -23,7 +25,7 @@ pub struct Rows {
 
 pub fn Rows.new(first: u32) -> Rows {
     Rows {
-        first, count: 0, cells: [], numbers: [], number_index: Index.new(), strings: [], string_ends: [], string_index: Index.new(),
+        first, count: 0, cells: [], numbers: [], number_index: Index.new(), strings: [], string_ends: [0], string_index: Index.new(),
         words: [], sequences: [], sequence_index: Index.new(),
     }
 }
@@ -36,7 +38,7 @@ pub fn Rows.clear(mut r: Rows) {
     r.numbers.clear()
     r.number_index.clear()
     r.strings.clear()
-    r.string_ends.clear()
+    r.string_ends.truncate(1)
     r.string_index.clear()
     r.words.clear()
     r.sequences.clear()
@@ -45,16 +47,13 @@ pub fn Rows.clear(mut r: Rows) {
 
 /// The bytes that it takes in memory when it is read.
 pub fn Rows.size(r: Rows) -> u64 {
-    4 * (r.cells.len() + r.string_ends.len() + r.words.len()) + 8 * r.numbers.len() + r.strings.len()
+    4 * (r.cells.len() + r.string_ends.len() - 1 + r.words.len() + r.numbers.len()) + r.strings.len()
 }
 
 /// The number of a string.
 pub fn Rows.string(mut r: Rows, text: [u8]) -> u64 {
     let hash = hash_bytes(text)
-    let slot = r.string_index.slot(hash, { i => {
-        let from: u64 = if i == 0 { 0 } else { r.string_ends[i - 1].to_u64() }
-        std.bytes.eq(r.strings.view_range(from, r.string_ends[i].to_u64()), text)
-    } })
+    let slot = r.string_index.slot(hash, { i => std.bytes.eq(r.strings.view_range(r.string_ends[i].to_u64(), r.string_ends[i + 1].to_u64()), text) })
     if r.string_index.slots[slot] > 0 { return r.string_index.slots[slot].to_u64() - 1 }
     r.strings.push_bytes(text)
     r.string_ends.push(r.strings.len().to_u32())
@@ -64,9 +63,10 @@ pub fn Rows.string(mut r: Rows, text: [u8]) -> u64 {
 /// The number of a number.
 pub fn Rows.number(mut r: Rows, bits: u64) -> u64 {
     let hash = mix(0, bits).to_u32()
-    let slot = r.number_index.slot(hash, { i => r.numbers[i] == bits })
+    let slot = r.number_index.slot(hash, { i => key(r.numbers[2 * i + 1], r.numbers[2 * i]) == bits })
     if r.number_index.slots[slot] > 0 { return r.number_index.slots[slot].to_u64() - 1 }
-    r.numbers.push(bits)
+    r.numbers.push(bits.to_u32())
+    r.numbers.push((bits >> 32).to_u32())
     r.number_index.add(slot, hash)
 }
 
@@ -90,13 +90,10 @@ pub fn Rows.sequence(mut r: Rows, head: u32, cells: [u32]) -> u64 {
 pub fn Rows.pack(r: Rows, mut out: Vec<u8>) {
     let count = r.count.to_u64()
     let width = r.cells.len() / count
-    for part in [count, width, r.numbers.len(), r.string_ends.len(), r.words.len()] { put(mut out, part) }
-    for i in 0..r.numbers.len() { out.push_u64_le(r.numbers[i]) }
+    for part in [count, width, r.numbers.len() / 2, r.string_ends.len() - 1, r.words.len()] { put(mut out, part) }
+    for i in 0..r.numbers.len() { out.push_u32_le(r.numbers[i]) }
     let before: u32 = 0
-    for i in 0..r.string_ends.len() {
-        put(mut out, (r.string_ends[i] - before).to_u64())
-        before = r.string_ends[i]
-    }
+    for i in 1..r.string_ends.len() { put(mut out, (r.string_ends[i] - r.string_ends[i - 1]).to_u64()) }
     out.push_bytes(r.strings)
     for a in 0..width {
         before = 0
@@ -265,6 +262,64 @@ pub fn unpack_ids(d: [u8], mut at: u64, mut words: Vec<u32>) {
         before = take_step(d, mut at, before)
         words.push(before)
     }
+}
+
+/// The order of the .ifc: runs of rows as places in the order of their ids, where the header is first. Each run is the step from
+/// the end of the one before it, and how many rows it has.
+pub fn pack_order(runs: [u32], mut out: Vec<u8>) {
+    put(mut out, runs.len() / 2)
+    let next: u32 = 0
+    for i in 0..runs.len() / 2 {
+        put_step(mut out, runs[2 * i], next)
+        put(mut out, runs[2 * i + 1].to_u64())
+        next = runs[2 * i] + runs[2 * i + 1]
+    }
+}
+
+/// The count, then the start and the length of each run.
+pub fn unpack_order(d: [u8], mut at: u64, mut words: Vec<u32>) {
+    let next: u32 = 0
+    let count = take(d, mut at)
+    words.push(count.to_u32())
+    for _ in 0..count {
+        let start = take_step(d, mut at, next)
+        let length = take(d, mut at).to_u32()
+        words.push(start)
+        words.push(length)
+        next = start + length
+    }
+}
+
+/// The patches of some rows, which ascend. `ends` has where each patch starts in the bytes, and the last one ends.
+pub fn pack_text(rows: [u32], ends: [u32], bytes: [u8], mut out: Vec<u8>) {
+    put(mut out, rows.len())
+    let before: u32 = 0
+    for i in 0..rows.len() {
+        put(mut out, (rows[i] - before).to_u64())
+        put(mut out, (ends[i + 1] - ends[i]).to_u64())
+        before = rows[i]
+    }
+    out.push_bytes(bytes[ends[0].to_u64()..ends[rows.len()].to_u64()])
+}
+
+/// The count, then the rows, then where each patch starts in the bytes and the last one ends.
+pub fn unpack_text(d: [u8], mut at: u64, mut words: Vec<u32>, mut bytes: Vec<u8>) {
+    let start = words.len() + 1
+    let count = take(d, mut at)
+    words.push(count.to_u32())
+    grow(mut words, start + 2 * count + 1)
+    let row: u32 = 0
+    let end = bytes.len()
+    words[start + count] = end.to_u32()
+    for i in 0..count {
+        row += take(d, mut at).to_u32()
+        end += take(d, mut at)
+        words[start + i] = row
+        words[start + count + i + 1] = end.to_u32()
+    }
+    let size = end - bytes.len()
+    bytes.push_bytes(d[at..at + size])
+    at += size
 }
 
 /// Keys in their order, each with a row. `runs` has the first row of each class. The next key of a class mostly has

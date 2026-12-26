@@ -1,7 +1,7 @@
 // This file was generated with the assistance of an AI coding tool.
 
 // Any text, also one that is not an .ifc, comes to an end: it gives a store that can be read, or an error that says why
-// not. The texts are the parts of the grammar of a STEP file, in any order.
+// not. And the way back gives the same bytes. The texts are the parts of the grammar of a STEP file, in any order.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as ifcdata from '../dist/index.js';
@@ -16,8 +16,9 @@ const PARTS = [
 /** Reads all of what this text gives. */
 async function readAll(text) {
   let file;
+  const bytes = new TextEncoder().encode(text);
   try {
-    file = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(text)));
+    file = await ifcdata.open(await ifcdata.write(bytes));
   } catch (error) {
     assert.equal(error.constructor, Error, `${error.stack} for ${JSON.stringify(text.slice(0, 500))}`);
     return false;
@@ -30,6 +31,7 @@ async function readAll(text) {
     assert.ok(String(entity).startsWith(`#${id}=`));
     file.getInverse(entity);
   }
+  assert.ok(Buffer.from(bytes).equals(file.toIfc()), `another .ifc for ${JSON.stringify(text.slice(0, 500))}`);
   file.destroy();
   return true;
 }

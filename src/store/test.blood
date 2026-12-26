@@ -43,6 +43,9 @@ struct Model {
     links: Vec<(u32, u64)>
     keys: Vec<Vec<u8>>
     last: u32
+    /// Where the .ifc has each entity, and each value: from 0 if it is not there.
+    starts: Vec<u64>
+    spans: Vec<(u64, u64)>
 }
 
 /// Adds the classes below one, and the ones below those.
@@ -300,7 +303,7 @@ priv fn Model.order(m: Model) -> Vec<u32> {
 /// Draws a model. Without the rows of its entities they are class by class as in the .ifc.
 priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
     let m = Model {
-        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [], last: 0,
+        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [], last: 0, starts: [], spans: [],
     }
     m.classes(mut t, 0, 0)
     let below = m.widths.len()
@@ -341,6 +344,7 @@ priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
         if t.pick(8) == 0 { m.ifc.push_str("#77777777=NOTHING(#${m.ids[i]},'(');") }
         if t.pick(8) == 0 { m.ifc.push_str("#${m.ids[i]}=CLASS_1(#${m.ids[0]},.T.);") }
         m.gap(mut t)
+        m.starts.push(m.ifc.len())
         m.ifc.push_str("#${m.ids[i]}")
         m.gap(mut t)
         m.ifc.push_byte('=')
@@ -351,9 +355,18 @@ priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
         let line = m.lines[i]
         let width = m.widths[line.to_u64()]
         m.keys.push([])
+        // some have not all attributes, and some have more than there are
+        let there = if width > 1 && t.pick(8) == 0 { 1 + t.pick(width.to_u64()).to_u32() } else { width }
         for a in 0..width {
+            if a >= there {
+                m.spans.push((0, m.ifc.len()))
+                m.answers.push(NULL)
+                m.answer_ends.push(m.answers.len().to_u32())
+                continue
+            }
             if a > 0 { m.ifc.push_byte(',') }
             m.gap(mut t)
+            let start = m.ifc.len()
             let answers = m.answers.len()
             let edges = m.edges.len()
             if a == 0 && m.keyed[line.to_u64()] == 1 {
@@ -365,6 +378,7 @@ priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
                 m.say(STRING, guid)
                 m.keys[i] = move guid
             } else { m.value(mut t, (m.rows[i] << 5) | a, 0) }
+            m.spans.push((start, m.ifc.len()))
             m.gap(mut t)
             if m.derived[line.to_u64()] >> a & 1 == 1 {
                 m.answers.truncate(answers)
@@ -374,6 +388,7 @@ priv fn Model.draw(mut t: std.Tape, rows: [u32]) -> Model {
             }
             m.answer_ends.push(m.answers.len().to_u32())
         }
+        if there == width && t.pick(8) == 0 { m.ifc.push_str(",5,Class_1('),')") }
         m.ifc.push_str(");")
     }
     m.ifc.push_str("ENDSEC;END-ISO-10303-21;")
@@ -561,30 +576,49 @@ test "what was written comes back, for any schema and any graph of it" {
         let r = Reader.new(rooms[t.pick(3)])
         let size: u64 = 0
         let ifc: Vec<u8> = []
-        let texts: Vec<Vec<u32>> = []
         provide { Disk.Memory([m.ifc.clone(), []]) } {
             size = write(0, m.ifc.len(), m.schema(), block)?
             r.open(1, size, m.schema())?
             m.check(mut r, 1, mut t)
-            for id in m.ids {
-                let row = r.said(1, ASK_BY_ID, id, 0, "")[0] >> 4
-                texts.push(r.said(1, ASK_TEXT, row, JSON, ""))
-            }
             ifc = Vec.filled(r.unpack(1)? + size, 0)
             assert Disk.read(1, 0, mut ifc.view_of_mut())
             r.close(1)
             assert r.size == 0
             assert r.said(1, ASK_ABOUT, 0, 0, "") == []
         }
-        // the .ifc that it gives back has the same
-        let length = ifc.len() - size
-        provide { Disk.Memory([std.slice.to_vec(ifc.view_of()[size..]), []]) } {
-            let size = write(0, length, m.schema(), block)?
+        // the .ifc that it gives back is the one that it was made of
+        assert std.bytes.eq(ifc.view_of()[size..], m.ifc)
+    }
+}
+
+@tag("disk")
+test "any text that has a schema comes back byte by byte" {
+    let news: [[u8]; 16] = [
+        b"'", b"(", b")", b";", b",", b"/*", b"*/", b"#9", b"=", b"$", b"*", b".5e+007", b"00.10", b"#0=Class_1();", b"ENDSEC;\r\n", b"\xff\x00",
+    ]
+    for seed in 0..2000 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, [])
+        for _ in 0..1 + t.pick(6) {
+            // something goes, and something else or a copy of a part comes
+            let at = t.pick(m.ifc.len())
+            let end = if t.pick(2) == 0 { at } else { std.num.min(at + t.pick(40), m.ifc.len()) }
+            let ifc = std.slice.to_vec(m.ifc.view_of()[0..at])
+            let from = t.pick(m.ifc.len())
+            if t.pick(3) == 0 { ifc.push_bytes(m.ifc.view_range(from, std.num.min(from + t.pick(200), m.ifc.len()))) }
+            else { ifc.push_bytes(news[t.pick(16)]) }
+            ifc.push_bytes(m.ifc.view_of()[end..])
+            m.ifc = move ifc
+        }
+        if t.pick(4) == 0 { m.ifc.truncate(t.pick(m.ifc.len())) }
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            let size = write(0, m.ifc.len(), m.schema(), 100) catch { Refused { .. } => continue }
+            let r = Reader.new(2000)
             r.open(1, size, m.schema())?
-            for i in 0..m.ids.len() {
-                let row = r.said(1, ASK_BY_ID, m.ids[i], 0, "")[0] >> 4
-                assert r.said(1, ASK_TEXT, row, JSON, "") == texts[i]
-            }
+            let ifc = Vec.filled(r.unpack(1)?, 0u8)
+            assert Disk.read(1, size, mut ifc.view_of_mut())
+            assert std.bytes.eq(ifc, m.ifc)
         }
     }
 }
@@ -776,6 +810,72 @@ priv fn Model.change(mut m: Model, mut r: Reader, file: u32, mut t: std.Tape) ne
     }
 }
 
+/// The .ifc that this model had, with what was changed since then: in it only the attributes with another value are not as they
+/// were, one that is gone has only what was after its statement, and the new ones are at the end.
+priv fn Model.text_after(was: Model, m: Model, mut r: Reader, file: u32) -> Vec<u8> needs { Disk } fails { Refused } {
+    let s = r.files[file.to_u64()].schema - 1
+    let gap = r.files[file.to_u64()].directory.style.gaps[AFTER].clone()
+    let out = std.slice.to_vec(was.ifc.view_of()[0..was.starts[0]])
+    let k: u64 = 0
+    for i in 0..was.ids.len() {
+        let from = was.starts[i]
+        let end = if i + 1 < was.ids.len() { was.starts[i + 1] } else { was.ifc.len() }
+        let width = was.widths[was.lines[i].to_u64()]
+        let now = m.rows.find_index({ row => row == was.rows[i] })
+        if now is .Some(j) {
+            // the values that are not there come until the last one that is another
+            let last: u32 = 0
+            for a in 0..width {
+                let (x, y) = (k + a.to_u64(), m.at(j, a))
+                let old = std.slice.to_vec(was.answers.view_of()[if x == 0 { 0 } else { was.answer_ends[x - 1].to_u64() }..was.answer_ends[x].to_u64()])
+                let words = std.slice.to_vec(m.answers.view_of()[if y == 0 { 0 } else { m.answer_ends[y - 1].to_u64() }..m.answer_ends[y].to_u64()])
+                if old != words { last = a + 1 }
+            }
+            for a in 0..last {
+                let (x, y) = (k + a.to_u64(), m.at(j, a))
+                let old = std.slice.to_vec(was.answers.view_of()[if x == 0 { 0 } else { was.answer_ends[x - 1].to_u64() }..was.answer_ends[x].to_u64()])
+                let words = std.slice.to_vec(m.answers.view_of()[if y == 0 { 0 } else { m.answer_ends[y - 1].to_u64() }..m.answer_ends[y].to_u64()])
+                if old == words && was.spans[x].0 > 0 { continue }
+                out.push_bytes(was.ifc.view_range(from, if was.spans[x].0 > 0 { was.spans[x].0 } else { was.spans[x].1 }))
+                if was.spans[x].0 == 0 {
+                    out.push_byte(',')
+                    out.push_bytes(r.files[file.to_u64()].directory.style.gaps[COMMA])
+                }
+                let ids = r.ids_in(file, words)?
+                let (at, next): (u64, u64) = (0, 0)
+                r.schemas[s].value(words, mut at, ids, mut next, r.files[file.to_u64()].directory.style, mut out)
+                from = was.spans[x].1
+            }
+        } else {
+            from = if width == 0 { from } else { was.spans[k + width.to_u64() - 1].1 }
+            while was.ifc[from] != ';' { if was.ifc[from] == '/' { skip(was.ifc, mut from) } else { from += 1 } }
+            from += 1
+            if std.bytes.starts_with(was.ifc.view_range(from, end), gap) { from += gap.len() }
+        }
+        out.push_bytes(was.ifc.view_range(from, end))
+        k += width.to_u64()
+    }
+    let last = "ENDSEC;END-ISO-10303-21;"
+    assert std.bytes.ends_with(out, std.bytes.of_str(last))
+    out.truncate(out.len() - last.len())
+    let news: Vec<u64> = []
+    for i in 0..m.ids.len() { if m.rows[i] >= r.files[file.to_u64()].directory.rows { news.push(key(m.ids[i], i.to_u32())) } }
+    std.slice.sort_u64(mut news.view_of_mut())
+    for one in news {
+        let i = (one & 0xffff_ffff)
+        let from = m.at(i, 0)
+        let width = m.widths[m.lines[i].to_u64()]
+        let words: Vec<u32> = [(width << 4) | LIST]
+        if width > 0 { for word in m.answers.view_of()[if from == 0 { 0 } else { m.answer_ends[from - 1].to_u64() }..m.answer_ends[from + width.to_u64() - 1].to_u64()] { words.push(word) } }
+        let ids = r.ids_in(file, words)?
+        r.schemas[s].entity(m.lines[i], m.ids[i], words, ids, r.files[file.to_u64()].directory.style, mut out)
+        out.push_byte(';')
+        out.push_bytes(gap)
+    }
+    out.push_str(last)
+    out
+}
+
 @tag("disk")
 test "a file that was changed has the answers of a model that was changed the same way" {
     for seed in 0..300 {
@@ -784,6 +884,7 @@ test "a file that was changed has the answers of a model that was changed the sa
         let rows = Model.draw(mut t, []).order()
         t = std.tape.fresh(seed)
         let m = Model.draw(mut t, rows)
+        let was = m.clone()
         provide { Disk.Memory([m.ifc.clone(), []]) } {
             let size = write(0, m.ifc.len(), m.schema(), 100)?
             for round in 0..3 {
@@ -821,6 +922,7 @@ test "a file that was changed has the answers of a model that was changed the sa
             let length = r.unpack(1)?
             let ifc = Vec.filled(length, 0u8)
             assert Disk.read(1, size, mut ifc.view_of_mut())
+            assert std.bytes.eq(ifc, was.text_after(m, mut r, 1)?)
             let texts = Vec.from_fn(m.ids.len(), { i => r.said(1, ASK_TEXT, m.rows[i], JSON, "") })
             provide { Disk.Memory([ifc.clone(), []]) } {
                 let other = Reader.new(2000)
@@ -860,7 +962,7 @@ test "a file that ends too early, or that has another byte, is damaged" {
                     let _ = r.id(0, row)?
                     let _ = r.references(0, row, 1, MOST_ROWS.to_u32(), 32)?
                 }
-                for family in [ROWS, IDS, KEYS] {
+                for family in [ROWS, IDS, KEYS, ORDER, TEXT] {
                     for i in 0..r.files[0].directory.families[family].firsts.len() { let _ = r.segment(0, family, i)? }
                 }
                 true
@@ -910,6 +1012,60 @@ test "a text goes into a STEP file and comes back" {
     }
 }
 
+test "a style is learned from what programs write, and then there is nothing to keep" {
+    // Revit, a program that writes 17 digits, IfcOpenShell, one with six decimals, and one in C#
+    let files: [str; 5] = [
+        "\r\n#1= IFCX(0.,-1.,12.5,100000.,1.00000000000000E-9,3.14159265358979,-2.71405065255190E-9,0.25,123456.75,3.14159265358979E-9,-0.);",
+        "\n#1=IFCX(4500.,304.80000000000001,1.0000000000000001E-005,0.5,-616.60000000000002,2.5000000000000001E-005);",
+        "\n#1=IFCX(1.E-04,0.00015,1.E+05,123456.,0.1,-2.5,1.E-05,2.5E+20);",
+        "\n#1 = IFCX(0.500000, 12.250000, 100.123456, 0.000000, 3.000000);",
+        "\n#1=IFCX(1.5E-05,1E-05,2.25E-07,1.E+20,0.001);",
+    ]
+    for i in 0..5 {
+        let style = Style.new(STEP)
+        let d = std.bytes.of_str(files[i])
+        let from = std.bytes.find_byte(d, 0, d.len(), '#')
+        for _ in 0..4 { style.learn(d[0..from], d[from..]) }
+        style.finish()
+        assert std.bytes.eq(style.gaps[AFTER], d[0..from])
+        assert std.bytes.eq(style.gaps[EQUAL], if i == 0 || i == 3 { " " } else { "" })
+        assert std.bytes.eq(style.gaps[COMMA], if i == 3 { " " } else { "" })
+        let at = std.bytes.find_byte(d, 0, d.len(), '(')
+        while d[at] != ')' {
+            at += 1
+            skip(d, mut at)
+            let end = at
+            let _ = skip_value(d, mut end)
+            let said: Vec<u8> = []
+            let power: i64 = 0
+            say_real(std.num.parse_f64_bytes(d[at..end])?, style, mut power, mut said)
+            // C# leaves the point out at times, and that is no real of a STEP file
+            assert std.bytes.eq(said, if i == 4 && d[at + 1] == 'E' { "1.E-05" } else { d[at..end] })
+            at = end
+        }
+    }
+}
+
+test "a patch makes one text of another, whatever they are" {
+    let parts: [str; 14] = ["#12", "=", "IFCX", "(", ")", ",", ";", "1.5", "'a (b'", "/* c */", " ", "$", "'", "/"]
+    for seed in 0..500 {
+        let t = std.tape.fresh(seed)
+        let texts: Vec<Vec<u8>> = [[], []]
+        for _ in 0..t.pick(30) {
+            let both = t.pick(4) > 0
+            let part = parts[t.pick(14)]
+            if both || t.pick(2) == 0 { texts[0].push_str(part) }
+            if both || t.pick(2) == 0 { texts[1].push_str(part) }
+        }
+        let all: Vec<u8> = []
+        patch(texts[0], texts[1], mut all)
+        let back: Vec<u8> = []
+        patched(texts[0], all, mut back)
+        assert std.bytes.eq(back, texts[1])
+        if std.bytes.eq(texts[0], texts[1]) { assert all.is_empty() }
+    }
+}
+
 test "a number has a point and a power in a STEP file, and is the same in JSON" {
     let cases: [(f64, str, str); 18] = [
         (0.0, "0.", "0"), (-2.5, "-2.5", "-2.5"), (0.00001, "1.E-05", "1e-5"), (1.5e22, "1.5E+22", "1.5e22"), (1e-300, "1.E-300", "1e-300"), (3000.0, "3000.", "3000"),
@@ -918,14 +1074,22 @@ test "a number has a point and a power in a STEP file, and is the same in JSON" 
         (0.001, "0.001", "0.001"), (0.0001, "1.E-04", "0.0001"), (0.00015, "0.00015", "0.00015"), (10000.0, "10000.", "10000"), (100000.0, "1.E+05", "100000"),
         (-210000000.0, "-2.1E+08", "-210000000"), (1230000.0, "1230000.", "1230000"), (12300000.0, "12300000.", "12300000"), (0.0000001234, "1.234E-07", "1.234e-7"),
     ]
+    let t = std.tape.fresh(0)
+    let any = Model.draw(mut t, []).schema() ?? fail Refused { why: "" }
     for one in cases {
         let said: Vec<u8> = []
-        say_number(one.0, false, STEP, mut said)
-        said.push_byte(' ')
-        say_number(one.0, false, JSON, mut said)
+        for form in [STEP, JSON] {
+            let bits = one.0.to_bits()
+            let (at, next): (u64, u64) = (0, 0)
+            any.value([REAL, bits.to_u32(), (bits >> 32).to_u32()], mut at, [], mut next, Style.new(form), mut said)
+            if form == STEP { said.push_byte(' ') }
+        }
         assert std.bytes.eq(said, std.bytes.of_str("${one.1} ${one.2}"))
     }
     let large: Vec<u8> = []
-    say_number(100000000000000000000.0, true, STEP, mut large)
+    let number: f64 = 100000000000000000000.0
+    let bits = number.to_bits()
+    let (at, next): (u64, u64) = (0, 0)
+    any.value([LARGE, bits.to_u32(), (bits >> 32).to_u32()], mut at, [], mut next, Style.new(STEP), mut large)
     assert std.bytes.eq(large, "100000000000000000000")
 }

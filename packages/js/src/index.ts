@@ -499,7 +499,7 @@ export class DataFile {
     return together(to => this.session.save(number, to));
   }
 
-  /** The `.ifc` of the file with its changes. */
+  /** The `.ifc` of the file with its changes. What was not changed has the same bytes as in the `.ifc` that it was made of. */
   toIfc(): Uint8Array<ArrayBuffer>;
   /** The same part by part, and gives its size. A part is only there during the call. */
   toIfc(to: (part: Uint8Array) => void): number;

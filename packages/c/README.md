@@ -15,7 +15,7 @@ format, the process and the numbers.
 
 ```sh
 ifcdata pack house.ifc            # writes house.ifcdata
-ifcdata unpack house.ifcdata      # writes the .ifc back
+ifcdata unpack house.ifcdata      # writes the .ifc back, byte by byte
 
 ifcdata house.ifcdata about       # the schema, the header, and how many entities of each class
 ifcdata house.ifcdata count IfcWall

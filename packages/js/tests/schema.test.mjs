@@ -23,7 +23,11 @@ describe('each form of each attribute of each class', { concurrency: true }, () 
     const expected = expectedOf(schema, model, identifier);
     const write = ifc => ifcdata.write(new TextEncoder().encode(ifc));
 
-    it(`${identifier}, as the .ifc has it`, async () => check(schema, model, expected, identifier, await ifcdata.open(await write(model.ifc))));
+    it(`${identifier}, as the .ifc has it`, async () => {
+      const file = await ifcdata.open(await write(model.ifc));
+      assert.ok(file.toString() === model.ifc, 'the way back gives the same .ifc');
+      check(schema, model, expected, identifier, file);
+    });
 
     it(`${identifier}, entity by entity`, async () => {
       const empty = await write(model.ifc.replace(/DATA;[^]*(?=ENDSEC;)/, 'DATA;\n'));

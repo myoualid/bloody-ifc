@@ -1,7 +1,7 @@
 // This file was generated with the assistance of an AI coding tool.
 namespace ifcdata
 
-// The five families of segments. The key of a family is two numbers of 32 bits, and its segments follow each other
+// The seven families of segments. The key of a family is two numbers of 32 bits, and its segments follow each other
 // in the order of their keys.
 
 /// Row -> what it has. The key is the row and 0.
@@ -14,9 +14,14 @@ pub const IDS: u64 = 2
 pub const KEYS: u64 = 3
 /// Row -> id. The key is the row and 0.
 pub const ROW_IDS: u64 = 4
-pub const FAMILIES: u64 = 5
+/// Place in the .ifc -> row. The key is the place and 0.
+pub const ORDER: u64 = 5
+/// Row -> what its text in the .ifc has and its data does not say: see `patch`. The key is the row and 0. What the .ifc
+/// begins with is the text of the row after the last one.
+pub const TEXT: u64 = 6
+pub const FAMILIES: u64 = 7
 
-pub const MAGIC: str = "ifcdata\u{3}"
+pub const MAGIC: str = "ifcdata\u{4}"
 /// At the end of a file: how long the directory with the changes is, its sum, and the magic again.
 pub const FOOTER: u64 = 16
 
@@ -42,6 +47,7 @@ pub struct Directory {
     mixed: Vec<u32>
     rows: u32
     last_id: u32
+    style: Style
     families: Vec<Family>
     /// Where each block starts in the file and the last one ends.
     starts: Vec<u64>
@@ -52,7 +58,7 @@ pub fn Directory.new() -> Directory {
     let families: Vec<Family> = []
     for _ in 0..FAMILIES { families.push(Family { firsts: [], blocks: [], places: [] }) }
     Directory {
-        schema: [], schema_lines: 0, lines: [], runs: [], mixed: [], rows: 0, last_id: 0, families: move families, starts: [MAGIC.len()], sums: [],
+        schema: [], schema_lines: 0, lines: [], runs: [], mixed: [], rows: 0, last_id: 0, style: Style.new(STEP), families: move families, starts: [MAGIC.len()], sums: [],
     }
 }
 
@@ -62,6 +68,7 @@ pub fn Directory.pack(d: Directory, mut out: Vec<u8>) {
     put(mut out, d.schema_lines.to_u64())
     put(mut out, d.rows.to_u64())
     put(mut out, d.last_id.to_u64())
+    d.style.pack(mut out)
     put(mut out, d.lines.len())
     for i in 0..d.lines.len() {
         put(mut out, d.lines[i].to_u64())
@@ -94,6 +101,7 @@ pub fn Directory.unpack(b: [u8], mut at: u64) -> Directory {
     d.schema_lines = take(b, mut at).to_u32()
     d.rows = take(b, mut at).to_u32()
     d.last_id = take(b, mut at).to_u32()
+    d.style = Style.unpack(b, mut at)
     for _ in 0..take(b, mut at) {
         d.lines.push(take(b, mut at).to_u32())
         d.runs.push(take(b, mut at).to_u32())

@@ -173,6 +173,26 @@ describe('an .ifcdata', () => {
     }
   });
 
+  it('gives the .ifc back byte by byte, and a change is only where it was made', async () => {
+    // no program writes it like this: a comment, spaces, numbers in other forms, another order, what is wrong, and no end
+    const lines = [
+      "ISO-10303-21;\r\nHEADER; /* by hand */ FILE_SCHEMA (('IFC4'));\r\nENDSEC;\r\nDATA;\r\n",
+      "#7 = IFCCARTESIANPOINT( ( 0.0001 , +1.50, 1.E-04, 2.0e3 ) );\r\n#3=IFCWALL('of two with an id the last one counts');\r\n",
+      "#3=IFCWALL('0000000000000000000003',#99,'\\X\\E9 \\X2\\00E9\\X0\\',$ /* the wall */ ,$,#007,$,$,$);\r\n",
+      '#5=IFCNOTHING(1,,2);\r\n',
+      "#4=IFCWALL('0000000000000000000004',$,5,.T.,$,$,$,$,.NO.,'more');\r\n",
+      "#6=IFCWALL('not at its e",
+    ];
+    const file = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(lines.join(''))));
+    assert.equal(file.toString(), lines.join(''));
+    file.byId(3).Description = 'It';
+    file.remove(file.byId(4));
+    lines[2] = lines[2].replace('$ /*', "'It' /*");
+    lines[4] = '';
+    assert.equal(file.toString(), lines.join(''));
+    file.destroy();
+  });
+
   it('copies an entity of another file with what it refers to', async () => {
     const other = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(IFC.replace(/DATA;[^]*(?=ENDSEC;)/, 'DATA;'))));
     const wall = other.add(file.byId(10));

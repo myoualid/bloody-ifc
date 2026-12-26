@@ -199,8 +199,15 @@ pub fn rows_in(words: [u32]) -> Vec<u32> {
 /// The string that starts here.
 pub fn text_in(words: [u32], at: u64) -> Vec<u8> {
     let text: Vec<u8> = []
-    for i in 0..(words[at] >> 4).to_u64() { text.push_byte((words[at + 1 + i / 4] >> (8 * (i % 4)).to_u32()).to_u8()) }
+    push_text(words, at, mut text)
     text
+}
+
+pub fn push_text(words: [u32], at: u64, mut out: Vec<u8>) {
+    let from = out.len()
+    let size = (words[at] >> 4).to_u64()
+    for i in 0..(size + 3) / 4 { out.push_u32_le(words[at + 1 + i]) }
+    out.truncate(from + size)
 }
 
 /// Adds the value that starts here without the entities that are not to stay: a list has one less, and what is not a list

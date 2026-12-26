@@ -13,33 +13,61 @@ pub const JSON: u32 = 2
 /// Adds the text of an entity with its attributes. If `inside` is not empty it has a bit for each row, and
 /// the lists have only the entities with a 1.
 pub fn Reader.entity(mut r: Reader, file: u32, row: u32, form: u32, inside: [u32], mut out: Vec<u8>) needs { Disk } fails { Refused } {
-    let f = file.to_u64()
-    let s = r.files[f].schema - 1
-    let line = r.line(file, row)
-    let width = r.schemas[s].lines[line.to_u64()].width
-    let id = r.id(file, row)?
-    if form == JSON { out.push_str("{\"id\":$id,\"type\":\"") } else if id > 0 { out.push_str("#$id=") }
-    r.schemas[s].say_name(line, form, mut out)
-    out.push_str(if form == JSON { "\"" } else { "(" })
     let words: Vec<u32> = []
-    for k in 0..width {
-        if form == JSON {
-            out.push_str(",\"")
-            out.push_bytes(r.schemas[s].name(r.schemas[s].attribute(line, k).name))
-            out.push_str("\":")
-        } else if k > 0 { out.push_byte(',') }
-        words.clear()
-        r.attribute(file, row, k, mut words)?
-        let at: u64 = 0
-        if !inside.is_empty() {
-            let cut: Vec<u32> = []
-            say_only(words, mut at, { one => inside[(one >> 5).to_u64()] >> (one & 31) & 1 == 1 }, mut cut)
-            words = move cut
-            at = 0
-        }
-        r.value(file, words, mut at, form, mut out)?
+    r.attribute(file, row, 32, mut words)?
+    if !inside.is_empty() {
+        let cut: Vec<u32> = [words[0]]
+        let at: u64 = 1
+        while at < words.len() { say_only(words, mut at, { one => inside[(one >> 5).to_u64()] >> (one & 31) & 1 == 1 }, mut cut) }
+        words = move cut
     }
-    out.push_byte(if form == JSON { '}' } else { ')' })
+    let id = r.id(file, row)?
+    let ids = r.ids_in(file, words)?
+    r.schemas[r.files[file.to_u64()].schema - 1].entity(r.line(file, row), id, words, ids, r.styles[form.to_u64()], mut out)
+}
+
+/// Adds the text of the value that starts here in an answer.
+pub fn Reader.value(mut r: Reader, file: u32, words: [u32], mut at: u64, form: u32, mut out: Vec<u8>) needs { Disk } fails { Refused } {
+    let end = at
+    over(words, mut end)
+    let ids = r.ids_in(file, words[at..end])?
+    let next: u64 = 0
+    r.schemas[r.files[file.to_u64()].schema - 1].value(words, mut at, ids, mut next, r.styles[form.to_u64()], mut out)
+}
+
+/// The ids of the entities in a value.
+fn Reader.ids_in(mut r: Reader, file: u32, words: [u32]) -> Vec<u32> needs { Disk } fails { Refused } {
+    let ids: Vec<u32> = []
+    for row in rows_in(words) { ids.push(r.id(file, row)?) }
+    ids
+}
+
+/// Adds the text of an entity with this id, or none for 0. `words` has its attributes, and `ids` the ids of the entities in them.
+pub fn Schema.entity(s: Schema, line: u32, id: u32, words: [u32], ids: [u32], style: Style, mut out: Vec<u8>) {
+    if style.form == JSON { out.push_str("{\"id\":$id,\"type\":\"") }
+    else if id > 0 {
+        out.push_byte('#')
+        out.push_u64(id.to_u64())
+        out.push_bytes(style.gaps[NAMED])
+        out.push_byte('=')
+        out.push_bytes(style.gaps[EQUAL])
+    }
+    s.say_name(line, style.form, mut out)
+    out.push_str(if style.form == JSON { "\"" } else { "(" })
+    let at: u64 = 1
+    let next: u64 = 0
+    for k in 0..words[0] >> 4 {
+        if style.form == JSON {
+            out.push_str(",\"")
+            out.push_bytes(s.name(s.attribute(line, k).name))
+            out.push_str("\":")
+        } else if k > 0 {
+            out.push_byte(',')
+            out.push_bytes(style.gaps[COMMA])
+        }
+        s.value(words, mut at, ids, mut next, style, mut out)
+    }
+    out.push_byte(if style.form == JSON { '}' } else { ')' })
 }
 
 priv fn Schema.say_name(s: Schema, line: u32, form: u32, mut out: Vec<u8>) {
@@ -48,52 +76,78 @@ priv fn Schema.say_name(s: Schema, line: u32, form: u32, mut out: Vec<u8>) {
     if form == STEP { for i in start..out.len() { out[i] = upper(out[i]) } }
 }
 
-/// Adds the text of the value that starts here in an answer.
-pub fn Reader.value(mut r: Reader, file: u32, words: [u32], mut at: u64, form: u32, mut out: Vec<u8>) needs { Disk } fails { Refused } {
-    let f = file.to_u64()
+/// The same with a style. The next entity in it has the next id.
+pub fn Schema.value(s: Schema, words: [u32], mut at: u64, ids: [u32], mut next: u64, style: Style, mut out: Vec<u8>) {
+    let json = style.form == JSON
     let kind = words[at] & 15
     let number = words[at] >> 4
     at += 1
-    if kind == NULL || kind == DERIVED { out.push_str(if form == JSON { "null" } else if kind == NULL { "$" } else { "*" }) }
+    if kind == NULL || kind == DERIVED { out.push_str(if json { "null" } else if kind == NULL { "$" } else { "*" }) }
     else if kind == ROW {
         at += 1
-        let id = r.id(file, number)?
-        if form == JSON {
-            out.push_str("{\"id\":$id,\"type\":\"")
-            r.schemas[r.files[f].schema - 1].say_name(words[at - 1], form, mut out)
+        next += 1
+        if json {
+            out.push_str("{\"id\":${ids[next - 1]},\"type\":\"")
+            s.say_name(words[at - 1], JSON, mut out)
             out.push_str("\"}")
-        } else { out.push_str("#$id") }
+        } else {
+            out.push_byte('#')
+            out.push_u64(ids[next - 1].to_u64())
+        }
     } else if kind == STRING || kind == ENUM || kind == BINARY {
-        let text = text_in(words, at - 1)
-        at += (number.to_u64() + 3) / 4
-        if form == JSON { say_json(if kind == BINARY { bits_of(text) } else { move text }, mut out) }
-        else {
+        if json {
+            let text = text_in(words, at - 1)
+            say_json(if kind == BINARY { bits_of(text) } else { move text }, mut out)
+        } else {
             let quote: u8 = if kind == STRING { '\'' } else if kind == ENUM { '.' } else { '"' }
             out.push_byte(quote)
-            if form == STEP && kind == STRING { encode(text, mut out) } else { out.push_bytes(text) }
+            let from = out.len()
+            push_text(words, at - 1, mut out)
+            let plain = style.form != STEP || kind != STRING
+            if !plain {
+                let i = from
+                while i < out.len() && out[i] >= ' ' && out[i] < 127 && out[i] != '\'' && out[i] != '\\' { i += 1 }
+                plain = i == out.len()
+            }
+            if !plain {
+                let text = std.slice.to_vec(out.view_of()[from..])
+                out.truncate(from)
+                encode(text, mut out)
+            }
             out.push_byte(quote)
         }
+        at += (number.to_u64() + 3) / 4
     } else if kind == REAL || kind == LARGE {
         let value = std.f64.from_bits(key(words[at + 1], words[at]))
         at += 2
-        say_number(value, kind == LARGE, form, mut out)
-    } else if kind == INTEGER { out.push_str("${(words[at - 1]).to_i32() >> 4}") }
+        // a real has a point in a STEP file, and an integer has not. What has no room in a number is too large for JSON too, but
+        // what reads 1e999 comes to the same
+        let power: i64 = 0
+        let text = ""
+        if value.abs() > 1.7976931348623157e308 { text = if value > 0.0 { "1e999" } else { "-1e999" } }
+        else if kind == LARGE { std.text.push_f64(mut text, value, 0) }
+        else if json { std.text.push_f64_shortest_compact(mut text, value) }
+        if json || kind == LARGE && value.abs() <= 1.7976931348623157e308 { out.push_str(text) } else { say_real(value, style, mut power, mut out) }
+    } else if kind == INTEGER { out.push_i64((words[at - 1].to_i32() >> 4).to_i64()) }
     else if kind == LOGICAL {
         let said: [str; 6] = [".F.", ".T.", ".U.", "false", "true", "\"UNKNOWN\""]
-        out.push_str(said[number.to_u64() + (if form == JSON { 3 } else { 0 })])
+        out.push_str(said[number.to_u64() + (if json { 3 } else { 0 })])
     } else if kind == LIST {
-        out.push_byte(if form == JSON { '[' } else { '(' })
+        out.push_byte(if json { '[' } else { '(' })
         for i in 0..number {
-            if i > 0 { out.push_byte(',') }
-            r.value(file, words, mut at, form, mut out)?
+            if i > 0 {
+                out.push_byte(',')
+                out.push_bytes(style.gaps[COMMA])
+            }
+            s.value(words, mut at, ids, mut next, style, mut out)
         }
-        out.push_byte(if form == JSON { ']' } else { ')' })
+        out.push_byte(if json { ']' } else { ')' })
     } else {
-        if form == JSON { out.push_str("{\"type\":\"") }
-        r.schemas[r.files[f].schema - 1].say_name(number, form, mut out)
-        out.push_str(if form == JSON { "\",\"value\":" } else { "(" })
-        r.value(file, words, mut at, form, mut out)?
-        out.push_byte(if form == JSON { '}' } else { ')' })
+        if json { out.push_str("{\"type\":\"") }
+        s.say_name(number, style.form, mut out)
+        out.push_str(if json { "\",\"value\":" } else { "(" })
+        s.value(words, mut at, ids, mut next, style, mut out)
+        out.push_byte(if json { '}' } else { ')' })
     }
 }
 
@@ -101,66 +155,6 @@ pub fn say_json(text: [u8], mut out: Vec<u8>) {
     let said = std.bytes.Bytes.new()
     std.json.push_str_bytes(mut said, text)
     out.push_bytes(said.view_of())
-}
-
-/// A real has a point in a STEP file, and an integer has not. What has no room in a number is too large for JSON too, but
-/// what reads 1e999 comes to the same.
-priv fn say_number(value: f64, integer: bool, form: u32, mut out: Vec<u8>) {
-    let text = ""
-    if value > 1.7976931348623157e308 { text = "1e999" }
-    else if value < -1.7976931348623157e308 { text = "-1e999" }
-    else if integer { std.text.push_f64(mut text, value, 0) }
-    else { std.text.push_f64_shortest_compact(mut text, value) }
-    if form == JSON || integer && value.abs() <= 1.7976931348623157e308 {
-        out.push_str(text)
-        return
-    }
-    let b = std.bytes.of_str(text)
-    let e = std.bytes.find_byte(b, 0, b.len(), 'e')
-    let all: Vec<u8> = []
-    let power: i64 = -1 // of the first digit
-    let point = false
-    for i in 0..e {
-        if b[i] == '-' { out.push_byte('-') }
-        else if b[i] == '.' { point = true }
-        else {
-            if all.len() > 0 || b[i] != '0' { all.push(b[i]) }
-            if all.len() > 0 && !point { power += 1 }
-            if all.is_empty() && point { power -= 1 }
-        }
-    }
-    while all.len() > 0 && all[all.len() - 1] == '0' { all.truncate(all.len() - 1) }
-    if all.is_empty() {
-        out.push_str("0.")
-        return
-    }
-    if e < b.len() {
-        let at = e + (if b[e + 1] == '-' || b[e + 1] == '+' { 2u64 } else { 1u64 })
-        let more = digits(b, mut at).to_i64()
-        power += if b[e + 1] == '-' { -more } else { more }
-    }
-    // the shorter of 210000000. and 2.1E+08, as in IfcOpenShell
-    let count = all.len().to_i64()
-    let plain = if power < 0 { 1 + count - power } else if power < count - 1 { count + 1 } else { power + 1 }
-    let short = count + (if count > 1 { 1i64 } else { 0i64 }) + (if power.abs() > 99 { 5i64 } else { 4i64 })
-    if short < plain {
-        out.push_byte(all[0])
-        out.push_byte('.')
-        out.push_bytes(all.view_of()[1..])
-        out.push_str(if power < 0 { "E-" } else { "E+" })
-        if power.abs() < 10 { out.push_byte('0') }
-        out.push_str("${power.abs()}")
-        return
-    }
-    if power < 0 {
-        out.push_str("0.")
-        for _ in 1..-power { out.push_byte('0') }
-        out.push_bytes(all)
-        return
-    }
-    for i in 0..power + 1 { out.push_byte(if i < count { all[i.to_u64()] } else { '0' }) }
-    out.push_byte('.')
-    if count > power + 1 { out.push_bytes(all.view_of()[(power + 1).to_u64()..]) }
 }
 
 /// The digits of a binary value as a character for each bit. The first digit is how many of them do not count.
@@ -223,29 +217,148 @@ fn Reader.header(mut r: Reader, file: u32, mut out: Vec<u8>) needs { Disk } fail
     out.push_str("ENDSEC;\nDATA;\n")
 }
 
-/// Writes the .ifc of a file with its changes, and gives its size. What `write` left out it has not.
+/// Writes the .ifc of a file with its changes, and gives its size. What was not changed is byte by byte as it was.
 pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Refused } {
     let f = file.to_u64()
     if f >= r.files.len() || r.files[f].schema == 0 { fail Refused { why: "This file is closed" } }
     let out: Vec<u8> = []
     let size: u64 = 0
-    r.header(file, mut out)?
-    let from: u32 = 0
-    loop {
-        let some = r.ids(file, from)?
-        if some.is_empty() { break }
-        for id in some {
-            r.entity(file, r.row_of_id(file, id)?.to_u32(), STEP, [], mut out)?
-            out.push_str(";\n")
+    let first = r.files[f].directory.row_from(r.schemas[r.files[f].schema - 1].header)
+    let header = r.files[f].directory.rows - first
+    let part: u64 = 0
+    // what comes before the first entity, and then each of them
+    let last = r.source(file, r.files[f].directory.rows)?
+    for i in 0..r.files[f].directory.families[ORDER].firsts.len() {
+        let runs: Vec<u32> = []
+        let (e, start) = r.segment(file, ORDER, i)?
+        for k in 0..2 * r.entries[e].words[start].to_u64() { runs.push(r.entries[e].words[start + 1 + k]) }
+        for run in 0..runs.len() / 2 { for place in runs[2 * run]..runs[2 * run] + runs[2 * run + 1] {
+            let row = first + place
+            if place >= header {
+                let one = (place - header).to_u64()
+                if part == 0 {
+                    let (e, start) = r.segment(file, IDS, 0)?
+                    part = r.entries[e].words[start].to_u64()
+                }
+                let (e, start) = r.segment(file, IDS, one / part)?
+                row = r.entries[e].words[start + 1 + r.entries[e].words[start].to_u64() + one % part]
+            }
+            out.push_bytes(last)
             if out.len() >= BLOCK {
                 size += out.len()
                 write_out(out)?
                 out.clear()
             }
-            from = id + 1
-        }
+            last = r.source(file, row)?
+        } }
     }
-    out.push_str(LAST)
+    // the new ones go before the end of the last section, or after the last statement if that has no end
+    let place: u64 = 0
+    let ended = false
+    let at: u64 = 0
+    loop {
+        skip(last, mut at)
+        let from = at
+        skip_statement(last, mut at)
+        if at >= last.len() { break }
+        at += 1
+        let ends = at - from > 6 && may_be(last[from..at], b"ENDSEC")
+        if ends { place = from } else if !ended { place = at }
+        ended = ended || ends
+    }
+    out.push_bytes(last[0..place])
+    let news: Vec<u64> = []
+    for one in r.files[f].changes.news(r.files[f].directory.rows, 1, r.schemas[r.files[f].schema - 1].header) { news.push(key(one.0.to_u32(), one.1)) }
+    std.slice.sort_u64(mut news.view_of_mut())
+    for one in news {
+        let words: Vec<u32> = []
+        r.attribute(file, one.to_u32(), 32, mut words)?
+        let ids = r.ids_in(file, words)?
+        r.schemas[r.files[f].schema - 1].entity(r.line(file, one.to_u32()), (one >> 32).to_u32(), words, ids, r.files[f].directory.style, mut out)
+        out.push_byte(';')
+        out.push_bytes(r.files[f].directory.style.gaps[AFTER])
+    }
+    out.push_bytes(last[place..])
     write_out(out)?
     size + out.len()
+}
+
+/// The text that the .ifc has for a row of the blocks: its statement, and all until the next one. For the row after the last one
+/// it is what the .ifc begins with.
+priv fn Reader.source(mut r: Reader, file: u32, row: u32) -> Vec<u8> needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    let s = r.files[f].schema - 1
+    let said: Vec<u8> = []
+    let old: Vec<u32> = []
+    if row < r.files[f].directory.rows {
+        r.stored(file, row, 32, mut old)?
+        let id = r.id(file, row)?
+        let ids = r.ids_in(file, old)?
+        r.schemas[s].entity(r.line(file, row), id, old, ids, r.files[f].directory.style, mut said)
+        said.push_byte(';')
+        said.push_bytes(r.files[f].directory.style.gaps[AFTER])
+    }
+    if !r.files[f].directory.families[TEXT].firsts.is_empty() {
+        let (e, start) = r.segment(file, TEXT, r.before(file, TEXT, key(row, 1)))?
+        let words = r.entries[e].words.view_of()
+        let count = words[start].to_u64()
+        let k = std.slice.partition_point(words[start + 1..start + 1 + count], { one => one < row })
+        if k < count && words[start + 1 + k] == row {
+            let real: Vec<u8> = []
+            patched(said, r.entries[e].bytes.view_range(words[start + 1 + count + k].to_u64(), words[start + 2 + count + k].to_u64()), mut real)
+            said = move real
+        }
+    }
+    // the first new entity has the same row as the text before all
+    let n = if row < r.files[f].directory.rows { r.files[f].changes.of(row) } else { 0u64 }
+    if n == 0 { return said }
+    // it was changed: an attribute with another value has another text, and all else stays
+    let end: u64 = 0
+    skip_statement(said, mut end)
+    let gap = r.files[f].directory.style.gaps[AFTER]
+    if r.files[f].changes.all[n - 1].gone {
+        if end < said.len() { end += 1 }
+        if std.bytes.starts_with(said[end..], gap) { end += gap.len() }
+        return std.slice.to_vec(said[end..])
+    }
+    let words = r.files[f].changes.all[n - 1].words.clone()
+    // where each value starts, or 0 if it is as it was, and where it ends
+    let values: Vec<(u64, u64)> = []
+    let count: u64 = 0
+    let a: u64 = 1
+    let b: u64 = 1
+    while b < words.len() {
+        let (x, y) = (a, b)
+        over(old, mut a)
+        over(words, mut b)
+        let same = std.slice.eq(old.view_of()[x..a], words.view_of()[y..b])
+        values.push((if same { 0 } else { y }, b))
+        if !same { count = values.len() }
+    }
+    let at: u64 = 0
+    let _ = r.schemas[s].head_at(said, mut at)
+    let out: Vec<u8> = []
+    let from: u64 = 0
+    let there = true // if the text has as many
+    for k in 0..count {
+        if there { skip(said, mut at) }
+        let start = at
+        let after = if there { skip_value(said, mut at) } else { at }
+        if values[k].0 > 0 || !there {
+            out.push_bytes(said[from..start])
+            from = after
+            if !there {
+                out.push_byte(',')
+                out.push_bytes(r.files[f].directory.style.gaps[COMMA])
+            }
+            let value: Vec<u32> = if values[k].0 > 0 { std.slice.to_vec(words.view_of()[values[k].0..values[k].1]) } else { [NULL] }
+            let ids = r.ids_in(file, value)?
+            let (one, next): (u64, u64) = (0, 0)
+            r.schemas[s].value(value, mut one, ids, mut next, r.files[f].directory.style, mut out)
+        }
+        there = there && at < said.len() && said[at] == ','
+        if there { at += 1 }
+    }
+    out.push_bytes(said[from..])
+    out
 }

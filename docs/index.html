@@ -327,15 +327,15 @@
 <ol>
   <li><b>Once.</b> IfcOpenShell makes the shapes, and they are saved as an <code>.ifcview</code>. Our core sorts all data into an <code>.ifcdata</code>.</li>
   <li><b>Each time you work.</b> The <code>.ifcview</code> shows the model. The <code>.ifcdata</code> answers all questions and keeps your changes. The functions <code>util</code> and <code>api</code> of IfcOpenShell work with it, <a href="#ifcopenshell">but its engine is not needed</a>. Only when you change a shape, the engine calculates that one again.</li>
-  <li><b>When you share it.</b> Our core writes all data as an <code>.ifc</code> again. Until then, your changes are only in the <code>.ifcdata</code>.</li>
+  <li><b>When you share it.</b> Our core writes the <code>.ifc</code> again. It is the same file, byte by byte, and only what you changed is different. Until then, your changes are only in the <code>.ifcdata</code>.</li>
 </ol>
 <p>This is how long it takes in a browser, for a model of 164 MB:</p>
 <div class="wide"><table class="small">
   <thead><tr><th>Step</th><th>What the program does</th><th class="number">Time</th></tr></thead>
   <tbody>
-    <tr><th>1. Once</th><td>Makes the <code>.ifcdata</code>. The shapes take longer, but also only once</td><td class="number">3.9 seconds</td></tr>
+    <tr><th>1. Once</th><td>Makes the <code>.ifcdata</code>. The shapes take longer, but also only once</td><td class="number">5.4 seconds</td></tr>
     <tr><th>2. Each time you work</th><td>Opens the <code>.ifcdata</code></td><td class="number">0.007 seconds</td></tr>
-    <tr><th>3. When you share it</th><td>Writes the <code>.ifc</code></td><td class="number">2.9 seconds</td></tr>
+    <tr><th>3. When you share it</th><td>Writes the <code>.ifc</code></td><td class="number">2.5 seconds</td></tr>
   </tbody>
 </table></div>
 <p style="margin-top:1rem">Without these two files, IfcOpenShell opens the <code>.ifc</code> each time. That takes 0.8 seconds with threads and 3.2 seconds without, and 687 MB of memory. The <code>.ifcdata</code> takes 2 to 16 MB. For a small model, or for one that you open only once, the <code>.ifc</code> alone is enough.</p>
@@ -344,10 +344,10 @@
 <div class="wide"><table class="small">
   <thead><tr><th></th><th><code>.ifc</code></th><th><code>.ifcdata</code></th><th><code>.ifcview</code></th></tr></thead>
   <tbody>
-    <tr><th>What it is</th><td>The model as a text, an ISO standard</td><td>The same model, sorted into blocks</td><td>Triangles, with the name, class and GlobalId of each element</td></tr>
+    <tr><th>What it is</th><td>The model as a text, an ISO standard</td><td>The same model, taken apart and sorted into blocks</td><td>Triangles, with the name, class and GlobalId of each element</td></tr>
     <tr><th>It is good to</th><td>keep, and give to others</td><td>ask questions, and change</td><td>look at</td></tr>
     <tr><th>Properties and relations</th><td>All</td><td>All</td><td>None</td></tr>
-    <tr><th>Can it be an <code>.ifc</code> again?</th><td>It is one</td><td>Yes, with all data</td><td>No</td></tr>
+    <tr><th>Can it be an <code>.ifc</code> again?</th><td>It is one</td><td>Yes, <a href="#back">the same file byte by byte</a></td><td>No</td></tr>
     <tr><th>To open it, a program reads</th><td>All of it</td><td>The directory: 25 KB of 25 MB</td><td>Its lists, and then the triangles part by part</td></tr>
   </tbody>
 </table></div>
@@ -358,7 +358,7 @@
   <li><b>As a cache.</b> The program makes the <code>.ifcdata</code> when it needs one, asks it, and never changes it. The <code>.ifc</code> is always the source. When there is a new <code>.ifc</code>, the program makes a new <code>.ifcdata</code>. This is right for a viewer or a report.</li>
   <li><b>As a working copy.</b> The program changes the <code>.ifcdata</code> and saves it, which takes milliseconds. From the first save on, the <code>.ifcdata</code> is newer than the <code>.ifc</code>. When the work is done, the program writes the <code>.ifc</code> again. This is right for an editor.</li>
 </ul>
-<p>An <code>.ifcdata</code> does not have the text of the <code>.ifc</code> in it, and it does not know from which file it came. So a program that uses it as a cache needs a way to see that the <code>.ifc</code> has changed. This must not take time, because a cache is there to be fast.</p>
+<p>An <code>.ifcdata</code> can give the text of its <code>.ifc</code> again, but it does not know where that file is, or if it was changed since then. So a program that uses it as a cache needs a way to see that the <code>.ifc</code> has changed. This must not take time, because a cache is there to be fast.</p>
 <p>The disk already has the answer: it knows the size and the date of each file, so nothing has to be read. The program puts both into the name of the <code>.ifcdata</code>:</p>
 <ul>
   <li>It asks the disk for the size and the date of the <code>.ifc</code>.</li>
@@ -385,7 +385,7 @@ def open_cache(ifc):
   <tbody>
     <tr><th>IfcOpenShell opens the <code>.ifc</code>, one thread</th><td class="number">0.5 s</td><td class="number">0.8 s</td><td class="number">1.9 s</td><td class="number">3.2 s</td></tr>
     <tr><th>The same, with threads</th><td class="number">0.3 s</td><td class="number">0.4 s</td><td class="number">0.8 s</td><td class="number">0.8 s</td></tr>
-    <tr><th>Make the <code>.ifcdata</code> and open it</th><td class="number">0.6 s</td><td class="number">1.1 s</td><td class="number">2.2 s</td><td class="number">3.9 s</td></tr>
+    <tr><th>Make the <code>.ifcdata</code> and open it</th><td class="number">1.0 s</td><td class="number">1.6 s</td><td class="number">3.4 s</td><td class="number">5.4 s</td></tr>
     <tr><th>Open an <code>.ifcdata</code> that is there</th><td class="number">2 ms</td><td class="number">3 ms</td><td class="number">5 ms</td><td class="number">7 ms</td></tr>
   </tbody>
 </table></div>
@@ -393,18 +393,28 @@ def open_cache(ifc):
   <li><b>For questions and changes:</b> open the <code>.ifcdata</code> if it is there. If not, open the <code>.ifc</code>, and make the <code>.ifcdata</code> in the background for the next time.</li>
   <li><b>For the shapes of the whole model:</b> open the <code>.ifc</code>. IfcOpenShell needs nearly all of it, and an <code>.ifcdata</code> would have to become an <code>.ifc</code> again first.</li>
   <li><b>For the shapes of some products:</b> <a href="#shapes">a part of the <code>.ifcdata</code></a> is enough.</li>
-  <li><b>When there is not much memory:</b> make the <code>.ifcdata</code>, also the first time. For the model of 164 MB that takes 78 MB, and not the 687 MB of IfcOpenShell.</li>
+  <li><b>When there is not much memory:</b> make the <code>.ifcdata</code>, also the first time. For the model of 164 MB that takes 83 MB, and not the 687 MB of IfcOpenShell.</li>
 </ul>
 
 <h3 id="back">What the way back keeps</h3>
-<p>Pack an <code>.ifc</code> and write it again, and it has the same entities with the same ids, classes and values, and the same header. These things are different:</p>
+<p>Everything. Pack an <code>.ifc</code> and write it again, and it is the same file, byte by byte: the order of the lines, the way each number is written, the spaces, the comments, and also what is wrong in it. The <code>.ifc</code> is taken apart and put together again. Nothing in it is corrected.</p>
+<p>For that, the <code>.ifcdata</code> does not have to keep the text. A program writes nearly everything in one style, so the core learns that style first. Then it makes the text of each entity from its data and compares it with the real one. Only where they are different, it keeps the difference: a <b>patch</b>.</p>
+<div class="wide"><table class="small">
+  <thead><tr><th>In the <code>.ifc</code></th><th>Made from the data</th><th>What is kept</th></tr></thead>
+  <tbody>
+    <tr><td><code>'North wall'</code></td><td><code>'North wall'</code></td><td>Nothing</td></tr>
+    <tr><td><code>0.0001</code>, and all others are like <code>1.E-04</code></td><td><code>1.E-04</code></td><td><code>0.0001</code>, and where it goes</td></tr>
+    <tr><td><code>$ /* by hand */</code></td><td><code>$</code></td><td>The comment, and where it goes</td></tr>
+    <tr><td><code>#99</code>, and there is no such entity</td><td><code>$</code></td><td><code>#99</code>, and where it goes</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">In the model of 164 MB, all patches together have 3 KB, and the order of the lines has 29 KB. That is 0.1 % of the <code>.ifcdata</code>. Only comments can be more, because no data says anything about them. A question never reads a patch.</p>
+<p>When you change something, the rest of the file still stays as it was:</p>
 <ul>
-  <li>Comments and empty space are gone.</li>
-  <li>The lines are in the order of their ids.</li>
-  <li>The same number can be written in another way: <code>0.0001</code> becomes <code>1.E-04</code>.</li>
-  <li>What was wrong in the <code>.ifc</code> is not there, such as a reference to an entity that does not exist. <a href="#wrong">This list</a> has all of these cases.</li>
+  <li>An attribute with a new value gets a new text. All others in that line keep theirs.</li>
+  <li>A new entity comes after the last one, in the style of the file.</li>
+  <li>If an entity is taken away, its line is gone. What referred to it has <code>$</code> there, and a list has one entity less.</li>
 </ul>
-<p>If you pack and write the new <code>.ifc</code> once more, it gives the same bytes.</p>
 
 <h2 id="idea">The idea</h2>
 <p>An <code>.ifc</code> is a text. A program that wants one property of one wall has to read all of that text first, and it keeps every entity in memory. For a large model in a browser, that is most of the time and most of the memory that there is.</p>
@@ -557,18 +567,18 @@ def open_cache(ifc):
 </figure>
 
 <h3 id="block">6. Blocks, and then the file</h3>
-<p>There are now five sorted tables: rows, the ids of the rows, references, ids, and GlobalIds. They are cut into segments, and the segments go into blocks of about 64 KB. Each block is compressed alone, so that it can be read alone. At the end of the file comes the directory: where each block is, and the first key of each segment.</p>
+<p>There are now five sorted tables: rows, the ids of the rows, references, ids, and GlobalIds. Two more are only for the way back: the order of the lines in the <code>.ifc</code>, and <a href="#back">the patches of its text</a>. All of them are cut into segments, and the segments go into blocks of about 64 KB. Each block is compressed alone, so that it can be read alone. At the end of the file comes the directory: where each block is, and the first key of each segment.</p>
 <figure>
-  <div class="strip" role="img" aria-label="The file: 8 bytes of start, 452 of blocks, 138 of directory and 16 of end">
-    <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i><i style="flex:452" data-tip="Blocks: 452 bytes, here only one block"></i><i class="directory" style="flex:138" data-tip="Directory: 138 bytes"></i><i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
+  <div class="strip" role="img" aria-label="The file: 8 bytes of start, 455 and 63 of blocks, 170 of directory and 16 of end">
+    <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i><i style="flex:455" data-tip="A block with the data: 455 bytes"></i><i style="flex:63" data-tip="A block with the patches of the text: 63 bytes"></i><i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i><i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
   </div>
-  <p class="keys"><span><i class="key read"></i>Blocks, 452 bytes</span><span><i class="key now"></i>Directory, 138 bytes</span><span><i class="key end"></i>Start and end, 8 and 16 bytes</span></p>
-  <p style="margin:1.75rem 0 .35rem">What is in the block, before it is compressed:</p>
-  <div class="strip" role="img" aria-label="The block: 608 bytes of rows in 14 segments, 36 of references, 55 of ids and 72 of GlobalIds">
-    <i class="c" style="flex:17" data-tip="Ids of rows: 17 bytes"></i><i class="a" style="flex:24" data-tip="Rows of IfcPropertySingleValue: 24 bytes"></i><i class="a" style="flex:15" data-tip="Rows of FILE_DESCRIPTION: 15 bytes"></i><i class="a" style="flex:26" data-tip="Rows of FILE_NAME: 26 bytes"></i><i class="a" style="flex:14" data-tip="Rows of FILE_SCHEMA: 14 bytes"></i><i class="a" style="flex:44" data-tip="Rows of IfcProject: 44 bytes"></i><i class="a" style="flex:49" data-tip="Rows of IfcSlab: 49 bytes"></i><i class="a" style="flex:102" data-tip="Rows of IfcWall: 102 bytes"></i><i class="a" style="flex:68" data-tip="Rows of IfcBuildingStorey: 68 bytes"></i><i class="a" style="flex:59" data-tip="Rows of IfcWallType: 59 bytes"></i><i class="a" style="flex:52" data-tip="Rows of IfcPropertySet: 52 bytes"></i><i class="a" style="flex:40" data-tip="Rows of IfcRelContainedInSpatialStructure: 40 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelAggregates: 38 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelDefinesByProperties: 38 bytes"></i><i class="a" style="flex:39" data-tip="Rows of IfcRelDefinesByType: 39 bytes"></i><i class="b" style="flex:36" data-tip="References: 36 bytes"></i><i class="c" style="flex:38" data-tip="Ids: 38 bytes"></i><i class="d" style="flex:72" data-tip="GlobalIds: 72 bytes"></i>
+  <p class="keys"><span><i class="key read"></i>Two blocks, 455 and 63 bytes</span><span><i class="key now"></i>Directory, 170 bytes</span><span><i class="key end"></i>Start and end, 8 and 16 bytes</span></p>
+  <p style="margin:1.75rem 0 .35rem">What is in the first block, before it is compressed:</p>
+  <div class="strip" role="img" aria-label="The block: 608 bytes of rows in 14 segments, 36 of references, 55 of ids, 72 of GlobalIds and 4 of the order">
+    <i class="c" style="flex:17" data-tip="Ids of rows: 17 bytes"></i><i class="c" style="flex:4" data-tip="Order of the lines: 4 bytes"></i><i class="a" style="flex:24" data-tip="Rows of IfcPropertySingleValue: 24 bytes"></i><i class="a" style="flex:15" data-tip="Rows of FILE_DESCRIPTION: 15 bytes"></i><i class="a" style="flex:26" data-tip="Rows of FILE_NAME: 26 bytes"></i><i class="a" style="flex:14" data-tip="Rows of FILE_SCHEMA: 14 bytes"></i><i class="a" style="flex:44" data-tip="Rows of IfcProject: 44 bytes"></i><i class="a" style="flex:49" data-tip="Rows of IfcSlab: 49 bytes"></i><i class="a" style="flex:102" data-tip="Rows of IfcWall: 102 bytes"></i><i class="a" style="flex:68" data-tip="Rows of IfcBuildingStorey: 68 bytes"></i><i class="a" style="flex:59" data-tip="Rows of IfcWallType: 59 bytes"></i><i class="a" style="flex:52" data-tip="Rows of IfcPropertySet: 52 bytes"></i><i class="a" style="flex:40" data-tip="Rows of IfcRelContainedInSpatialStructure: 40 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelAggregates: 38 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelDefinesByProperties: 38 bytes"></i><i class="a" style="flex:39" data-tip="Rows of IfcRelDefinesByType: 39 bytes"></i><i class="b" style="flex:36" data-tip="References: 36 bytes"></i><i class="c" style="flex:38" data-tip="Ids: 38 bytes"></i><i class="d" style="flex:72" data-tip="GlobalIds: 72 bytes"></i>
   </div>
-  <p class="keys"><span><i class="key read"></i>Rows, 608 bytes, a segment for each class</span><span><i class="key now"></i>References, 36 bytes</span><span><i class="key end"></i>Ids, 17 and 38 bytes</span><span><i class="key"></i>GlobalIds, 72 bytes</span></p>
-  <figcaption>The whole file of the small model, 614 bytes, with each part as wide as it is long. The <code>.ifc</code> has 1,031 bytes. The large model at the top of this page has 1,284 blocks, and its directory has 25 KB.</figcaption>
+  <p class="keys"><span><i class="key read"></i>Rows, 608 bytes, a segment for each class</span><span><i class="key now"></i>References, 36 bytes</span><span><i class="key end"></i>Ids, 17 and 38 bytes, and the order of the lines, 4 bytes</span><span><i class="key"></i>GlobalIds, 72 bytes</span></p>
+  <figcaption>The whole file of the small model, 712 bytes, with each part as wide as it is long. The <code>.ifc</code> has 1,031 bytes. The large model at the top of this page has 1,287 blocks, and its directory has 25 KB.</figcaption>
 </figure>
 <p>Entities with a GlobalId fill their blocks class by class, because a program often wants all walls or all doors. The others go by what they belong to: all that serves the walls is in the same blocks, with a segment for each class. A new block begins between two walls, so a wall is only cut if it does not fit in two blocks.</p>
 <figure>
@@ -596,15 +606,15 @@ def open_cache(ifc):
 <p>A reference is written as a row, and the row of an entity is only known when all entities before it are counted. So the <code>.ifc</code> is read two times, with a walk through the graph between them. It is never in memory as a whole.</p>
 <figure>
   <ol class="flow">
-    <li><b>First read</b>The id and the class of each entity, and what it refers to.</li>
+    <li><b>First read</b>The id and the class of each entity, what it refers to, and the style of the text.</li>
     <li><b>The walk</b>From each entity with a GlobalId to all that it needs. Now each entity has its row.</li>
-    <li><b>Second read</b>The values, in the order of the walk. When a block is full, it goes to the disk.</li>
+    <li><b>Second read</b>The values, in the order of the walk, and what the text has more than these. When a block is full, it goes to the disk.</li>
     <li><b>The other tables</b>The references from their other ends, the ids, and the GlobalIds.</li>
     <li><b>The end</b>The directory. From then on the file is complete.</li>
   </ol>
-  <figcaption>For the <code>.ifc</code> of 164 MB this takes 1.6 seconds and 57 MB of memory. The second read goes where the walk goes, so it can come to the same place again: all in all, about 3 times the size of that file was read.</figcaption>
+  <figcaption>For the <code>.ifc</code> of 164 MB this takes 2.3 seconds and 62 MB of memory. The second read goes where the walk goes, so it can come to the same place again: all in all, about 3 times the size of that file was read.</figcaption>
 </figure>
-<p>The same <code>.ifc</code> always gives the same bytes, on each system and in each language. The way back exists too: from the store to an <code>.ifc</code> that has the same in it.</p>
+<p>The same <code>.ifc</code> always gives the same bytes, on each system and in each language. The way back exists too, and it gives <a href="#back">the same <code>.ifc</code>, byte by byte</a>.</p>
 
 <h2 id="question">How a question is answered</h2>
 <p>“What is the name of the wall with the GlobalId <code>0000000000000000000010</code>?”</p>
@@ -641,26 +651,27 @@ def open_cache(ifc):
   </ol>
 </figure>
 <figure>
-  <div class="strip" role="img" aria-label="Before: 8 bytes start, 452 bytes blocks, 138 bytes directory, 16 bytes end" style="width:75%">
+  <div class="strip" role="img" aria-label="Before: 8 bytes start, 518 bytes blocks, 170 bytes directory, 16 bytes end" style="width:75%">
 <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i>
-    <i class="a" style="flex:452" data-tip="Blocks: 452 bytes"></i>
-    <i class="directory" style="flex:138" data-tip="Directory: 138 bytes"></i>
+    <i class="a" style="flex:518" data-tip="Blocks: 518 bytes"></i>
+    <i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i>
     <i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
   </div>
-  <div class="strip" role="img" aria-label="After: the same bytes, and then 188 bytes with the directory and the change, and 16 bytes end">
+  <div class="strip" role="img" aria-label="After: the same bytes, and then 222 bytes with the directory and the change, and 16 bytes end">
 <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i>
-    <i class="a" style="flex:452" data-tip="Blocks: 452 bytes"></i>
-    <i class="directory" style="flex:138" data-tip="Directory: 138 bytes"></i>
+    <i class="a" style="flex:518" data-tip="Blocks: 518 bytes"></i>
+    <i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i>
     <i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
-    <i class="directory" style="flex:188" data-tip="Directory with the change: 188 bytes"></i>
+    <i class="directory" style="flex:222" data-tip="Directory with the change: 222 bytes"></i>
     <i class="end" style="flex:16" data-tip="New end: 16 bytes"></i>
   </div>
   <p class="keys"><span><i class="key read"></i>Blocks</span><span><i class="key now"></i>Directory</span><span><i class="key end"></i>Start and end</span></p>
-  <figcaption>The small house of this page: 614 bytes, and 204 bytes more after “North wall” got the name “Garden wall”. In the model of 164 MB, one new name adds 25 KB, almost all of it the directory, and 1,000 new names add 63 KB.</figcaption>
+  <figcaption>The small house of this page: 712 bytes, and 238 bytes more after “North wall” got the name “Garden wall”. In the model of 164 MB, one new name adds 25 KB, almost all of it the directory, and 1,000 new names add 45 KB.</figcaption>
 </figure>
 <p>There are four kinds of change: make an entity, give an attribute a value, take an entity away, and copy an entity from another file with all that it refers to. A transaction can hold many of them, and take them all back.</p>
 <ul>
   <li>When an entity is taken away, what referred to it has no value there, and a list has one entity less.</li>
+  <li>In the <code>.ifc</code> that comes back, only the text of what was changed is another one. After 1,000 new names in the large model, exactly 1,000 of its 767,029 lines are different.</li>
   <li>Each save writes all changes since the file was packed, so a file that is saved many times grows. To make it compact, write the <code>.ifc</code> and pack that.</li>
   <li>If another program saved the file after you opened it, your save is refused, so no change is lost without a word.</li>
 </ul>
@@ -751,7 +762,7 @@ with ifcdata.open("house.ifcdata") as file:
   <div class="bars">
     <div>
       <h4>Size on the disk</h4>
-      <div class="bar">.ifcdata<div tabindex="0" data-tip="25,134,880 bytes, 15 % of the .ifc"><i class="ours" style="--part:0.1530"></i><b>25 MB</b></div></div>
+      <div class="bar">.ifcdata<div tabindex="0" data-tip="25,166,818 bytes, 15 % of the .ifc"><i class="ours" style="--part:0.1536"></i><b>25 MB</b></div></div>
       <div class="bar">.ifc in IfcOpenShell<div tabindex="0" data-tip="164 MB"><i style="--part:1"></i><b>164 MB</b></div></div>
     </div>
     <div>
@@ -777,8 +788,8 @@ with ifcdata.open("house.ifcdata") as file:
     <tr><th>Memory after all values were read</th><td></td><td class="number">16 MB</td><td></td></tr>
     <tr><th>An entity by its GlobalId, with what refers to it</th><td></td><td class="number">0.05 ms</td><td></td></tr>
     <tr><th>To save one new name</th><td></td><td class="number">3 ms, 25 KB</td><td></td></tr>
-    <tr><th>To write the .ifcdata</th><td class="number">1.6 s, 57 MB</td><td class="number">3.0 s, 78 MB (3.9 s in a browser)</td><td></td></tr>
-    <tr><th>To write the .ifc back</th><td class="number">1.3 s, 15 MB</td><td></td><td></td></tr>
+    <tr><th>To write the .ifcdata</th><td class="number">2.3 s, 62 MB</td><td class="number">4.5 s, 83 MB (5.4 s in a browser)</td><td></td></tr>
+    <tr><th>To write the .ifc back</th><td class="number">1.1 s, 15 MB</td><td class="number">2.2 s (2.5 s in a browser)</td><td></td></tr>
   </tbody>
 </table></div>
 <p style="margin-top:1rem">In Python, a list of all 60,636 products takes 31 ms. A name takes 3 millionths of a second, and an inverse attribute takes 6. An empty place in the table is something that we did not measure.</p>
@@ -857,9 +868,9 @@ with ifcdata.open("house.ifcdata") as file:
     <path marker-end="url(#head)" d="M190 130C225 130 225 40 253 40"/>
     <path marker-end="url(#head)" d="M190 150H253"/>
     <path marker-end="url(#head)" d="M190 170C225 170 225 260 253 260"/>
-    <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 1.1 MB</text></g>
-    <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">9 functions, 1.0 MB</text></g>
-    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 473 KB</text></g>
+    <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 1.2 MB</text></g>
+    <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">9 functions, 1.1 MB</text></g>
+    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 508 KB</text></g>
     <path marker-end="url(#head)" d="M450 40H513"/>
     <path marker-end="url(#head)" d="M450 150H513"/>
     <path marker-end="url(#head)" d="M450 260H513"/>
@@ -975,13 +986,13 @@ file.destroy();</pre>
 </table></div>
 
 <h2 id="format">The format, byte by byte</h2>
-<p>This is all that is needed to write another reader. It is version 3. While this is an early release, the format can still change.</p>
+<p>This is all that is needed to write another reader. It is version 4. While this is an early release, the format can still change.</p>
 <p>All numbers have their lowest byte first. A <b>varint</b> has 7 bits in a byte, the lowest first, and the highest bit says that more come. A <b>step</b> is a varint too: the difference to the value before, or to 0 if there is none, with the sign in the lowest bit.</p>
 <h3>The file</h3>
 <div class="wide"><table class="small">
   <thead><tr><th>Part</th><th>What it is</th></tr></thead>
   <tbody>
-    <tr><th>Start</th><td>8 bytes: <code>ifcdata</code> and the version, 3</td></tr>
+    <tr><th>Start</th><td>8 bytes: <code>ifcdata</code> and the version, 4</td></tr>
     <tr><th>Blocks</th><td>One after the other, each compressed with raw deflate</td></tr>
     <tr><th>Directory</th><td>Compressed in the same way</td></tr>
     <tr><th>End</th><td>16 bytes: the length of the directory and its CRC-32 (<code>u32</code> each), and then the first 8 bytes again</td></tr>
@@ -991,10 +1002,10 @@ file.destroy();</pre>
 <h3>The directory</h3>
 <ol>
   <li>The name of the schema: its length, then its bytes.</li>
-  <li>The count of the lines of the schema, the count of the rows, and the last id.</li>
+  <li>The count of the lines of the schema, the count of the rows, the last id, and the <a href="#style">style</a> of the text.</li>
   <li>The count of the classes that have rows. Of each class: its line, its first row, and 1 if its ids do not ascend.</li>
   <li>The count of the blocks. Of each block: its length in the file and its CRC-32 (<code>u32</code>).</li>
-  <li>The five tables. Of each table: the count of its segments. Of each segment: its first key, as the difference to the one before, its block, and its place in that block.</li>
+  <li>The seven tables. Of each table: the count of its segments. Of each segment: its first key, as the difference to the one before, its block, and its place in that block.</li>
   <li>If something was changed: the count of the changed entities. Of each one: its row, the line of its class, its id, 1 if it was taken away, the count of its words, and these.</li>
 </ol>
 <p>All of these are varints, except the bytes of the name and each CRC-32. A key has 64 bits: two numbers of 32 bits, the first one above.</p>
@@ -1008,6 +1019,8 @@ file.destroy();</pre>
     <tr><td class="number">2</td><th>Id, row</th><td>Ids with their rows. The count, each id as the difference to the one before, the place of the class of each row in the directory, and then each row as a step from the row after the last one of that class.</td></tr>
     <tr><td class="number">3</td><th>Hash, row</th><td>The same, with the hash of a GlobalId instead of an id. <code>hash_bytes</code> in <a href="https://github.com/myoualid/bloody-ifc/blob/main/src/store/table.blood"><code>src/store/table.blood</code></a> makes the hash.</td></tr>
     <tr><td class="number">4</td><th>Row, 0</th><td>The ids of some rows. The count, and then each id as a step from the one before. A row of the header has the id 0.</td></tr>
+    <tr><td class="number">5</td><th>Place, 0</th><td>The order of the entities in the <code>.ifc</code>. A place is a number: the rows of the header come first, and then all others in the order of their ids. The count of the runs. Of each run: its first place, as a step from the end of the run before, and how many places follow each other.</td></tr>
+    <tr><td class="number">6</td><th>Row, 0</th><td>The patches of the text. The count. Of each one: its row, as the difference to the one before, and how many bytes it has. Then the <a href="#style">patches</a>. What the <code>.ifc</code> has before its first entity is the text of the row after the last one.</td></tr>
   </tbody>
 </table></div>
 <h3>The cells</h3>
@@ -1064,12 +1077,32 @@ file.destroy();</pre>
   <li>From an entity, it goes to each reference in the order of the text, and first to all that is below that one. It does not go to a class with a GlobalId, and not to an entity where it was before.</li>
   <li>What the walk finds belongs to the entity where it began. In a class, the rows are in the order of the class of that entity, and then in the order of the walk.</li>
 </ol>
+<h3 id="style">The text</h3>
+<p>A reader needs this only to give the <code>.ifc</code> back. Each byte of the <code>.ifc</code> belongs to one entity: from the start of its statement to the start of the next one that has a row. So a comment, or an entity of an unknown class, belongs to the one before it. Here the lines of the header are entities too. The text of an entity is made in this way, and then its patch changes it:</p>
+<ol>
+  <li><code>#</code>, the id, a gap, <code>=</code> and a gap. A line of the header does not have this.</li>
+  <li>The name of the class in capitals, and in brackets all attributes, with a comma and a gap between them. Then <code>;</code> and a gap.</li>
+  <li>A value is written as in a STEP file. A list also has a comma and a gap between its values.</li>
+  <li>In a string, <code>'</code> and <code>\</code> are there twice. All characters that are not between 32 and 126 are written in <code>\X2\</code>, or in <code>\X4\</code> if they need more than four digits. Characters of the same kind share one.</li>
+</ol>
+<p>The style in the directory has the four gaps: after <code>;</code>, before <code>=</code>, after <code>=</code>, and after a comma. Of each one: how many bytes, and these. Then it says 51 times how a real is written: by the power of its first digit, from -25 to 25. A smaller power has the style of -25, and a larger one that of 25. Each one has five numbers:</p>
+<ol>
+  <li>0 if a real has a power when that is shorter, 1 if it never has one, 2 if it always has one. To see what is shorter, a power counts as 4 characters, or as 5 if it has three digits, and a point with no digit after it does not count.</li>
+  <li>How many digits a real is rounded to, without the zeros at its end. If this is 0, or if it would make another number of it, a real has as few digits as it needs.</li>
+  <li>How many digits there are after the point at least. Zeros fill them up.</li>
+  <li>1 if a power that is not below 0 has a <code>+</code>.</li>
+  <li>How many digits a power has at least.</li>
+</ol>
+<p>A number that is too large for a <code>f64</code> is written as 1 with the power 999.</p>
+<p>A patch goes through that text from its start. It has three numbers: how many bytes stay, how many go, and how many come. After these are the ones that come. This is repeated until the patch ends, and the rest of the text stays. All of these numbers are varints.</p>
 <h3 id="wrong">What happens to an .ifc that is not correct</h3>
+<p>Its text comes back as it was, with everything that is wrong in it. But an answer has to fit the schema, so this is what the data says:</p>
 <ul>
-  <li>What is not in the schema is not in the store.</li>
+  <li>An entity whose class is not in the schema is only a text. No question finds it.</li>
   <li>An attribute that the schema derives is <code>*</code>, also if the <code>.ifc</code> has a value there.</li>
   <li>A reference to an entity that the file does not have is empty, and a list leaves it out.</li>
-  <li>If two entities have the same id, the last one counts.</li>
+  <li>If two entities have the same id, the last one counts. The other one is only a text.</li>
+  <li>If an entity has more attributes than its class, the ones after that are only a text.</li>
   <li>There is room for 134 million rows.</li>
 </ul>
 
@@ -1084,11 +1117,12 @@ file.destroy();</pre>
   </ol>
 </figure>
 <ul>
-  <li><b>Schemas and graphs by chance.</b> They are written with blocks of 1 to 65,536 bytes and a memory of 0 to 1 MB. What comes back is compared with the graph.</li>
+  <li><b>Schemas and graphs by chance.</b> They are written with blocks of 1 to 65,536 bytes and a memory of 0 to 1 MB. What comes back is compared with the graph, and the <code>.ifc</code> has to be the same byte by byte.</li>
+  <li><b>Changes by chance.</b> The same schemas and graphs are changed. In the new <code>.ifc</code> only the text of these changes may be different.</li>
   <li><b>Damage.</b> One byte is changed, or the file is cut. Then the reader has to say that it is damaged.</li>
-  <li><b>Any text.</b> The parts of the grammar come in any order. Each text has to end in a store that can be read, or in an error that says why not.</li>
+  <li><b>Any text.</b> The parts of the grammar come in any order. Each text has to end in a store that can be read and that gives the same text back, or in an error that says why not.</li>
   <li><b>Entity by entity.</b> The same models are made again with changes only, from an empty file: in JavaScript, in Python, in C++ and in the program. Then the same answers have to be correct, and the files of Python, C++ and the program have to be the same bytes.</li>
-  <li><b>A second witness.</b> A script compares any <code>.ifc</code> with what IfcOpenShell says. We did this with 220 models and 8.2 million answers. One thing was different: an inverse of a derived attribute. It can also make 1,500 changes by chance in both first. After 80,000 changes in 54 models, all answers were the same.</li>
+  <li><b>A second witness.</b> A script compares any <code>.ifc</code> with what IfcOpenShell says. We did this with 220 models and 8.2 million answers. One thing was different: an inverse of a derived attribute. It can also make 1,500 changes by chance in both first. After 80,000 changes in 54 models, all answers were the same. The way there and back was tried with 626 models: 582 gave the same bytes, and 44 were refused, because their schema is not one of the three.</li>
 </ul>
 
 <h2 id="build">How it is built and released</h2>
@@ -1183,20 +1217,20 @@ const $ = id => document.getElementById(id);
 const thousands = number => Math.round(number).toLocaleString('en');
 
 // what is read of a real file, one question after the other. A block has its number, and this is the size of each in KB
-const SIZES = '14 14 5 5 5 9 12 14 14 9 6 11 16 14 13 16 6 15 13 8 7 5 11 14 12 5 6 11 9 15 15 14 5 5 7 4 4 3 5 8 5 4 4 4 3 4 4 22 25 20 24 22 25 12 17 13 12 12 16 16 103 66 62 122 304 147 276 17 25 66 51 23 107 108 31 14 24 29 22 26 23 23 13 108 21 27 21 22 25 20 13 19 13 10 30 19 27 30 33 25 36 24 26 25 24 15 16 21 18 25 5 22 11 11 6 14 12 22 25 38 14 39 21 13 24 32 29 13 27 8 22 22 21 21 25 21 13 17 40 23 4 23 27 30 24 12 22 22 30 27 25 20 22 20 6 24 15 16 24 13 24 12 25 22 21 20 24 23 14 38 21 13 17 25 5 13 23 34 21 21 14 26 22 21 24 108 6 13 21 22 109 12 25 13 20 13 22 22 8 12 25 25 4 13 21 22 26 25 13 22 12 22 25 22 30 26 22 5 17 24 27 27 25 31 25 26 21 24 16 13 24 20 21 4 26 12 22 26 27 27 12 11 25 23 21 12 28 41 123 304 24 29 20 51 14 25 20 5 22 21 13 22 22 8 23 25 14 25 4 22 13 11 24 23 14 22 24 24 23 16 22 24 24 15 22 24 12 25 5 24 22 4 21 29 14 22 24 23 19 41 22 35 26 38 24 40 41 24 41 13 32 14 38 17 37 35 22 36 39 23 40 38 41 40 40 20 28 30 37 16 24 22 21 37 33 25 13 19 21 11 41 14 35 34 29 18 31 10 16 19 13 8 22 6 23 25 34 22 44 17 14 14 26 38 38 41 5 15 15 15 25 22 12 20 13 18 17 13 17 26 26 26 23 11 24 32 32 24 32 31 21 35 37 33 29 27 32 41 32 32 22 25 25 22 39 15 22 17 25 22 24 30 6 25 36 25 35 24 13 21 45 13 35 28 23 30 29 25 21 5 14 11 25 21 25 25 37 24 40 14 32 33 16 21 24 5 8 28 30 13 49 15 20 25 31 29 33 22 33 24 14 21 24 4 26 45 33 11 20 15 36 21 25 12 29 25 28 32 15 30 27 28 25 37 39 22 25 28 27 25 41 31 16 22 25 6 13 24 38 40 42 34 26 14 21 28 24 24 28 13 5 39 22 13 24 30 13 108 21 27 50 13 27 25 25 32 24 8 28 13 25 27 5 23 24 21 26 28 32 27 29 14 23 25 40 25 23 20 14 21 5 22 25 13 29 30 21 25 12 37 33 14 34 23 25 36 31 13 22 23 37 22 7 5 28 28 27 25 16 36 27 26 26 33 46 14 12 12 21 13 12 4 12 40 37 38 22 24 25 34 14 31 25 29 26 26 26 27 38 42 21 29 21 25 38 23 23 40 14 25 42 34 8 13 12 31 21 6 25 34 24 41 24 13 34 28 21 28 27 11 15 5 11 42 17 24 37 33 42 22 29 12 21 38 33 29 35 24 25 34 34 40 12 32 46 17 27 28 22 12 21 29 25 38 12 6 20 31 26 39 37 24 26 23 12 29 24 22 38 24 29 28 42 29 21 30 30 26 29 33 15 33 30 26 40 28 23 5 24 26 15 21 24 15 7 22 13 13 11 13 11 15 23 25 13 19 14 11 12 23 13 25 14 4 23 14 11 25 15 19 23 14 10 15 12 17 17 13 9 11 14 24 23 13 4 12 5 10 23 11 11 2 24 25 19 11 22 25 22 8 25 22 21 4 12 5 22 9 25 12 10 22 25 5 21 22 7 25 5 22 4 9 12 14 22 25 18 21 18 22 32 17 22 17 32 17 20 32 17 17 21 32 17 22 17 32 22 17 32 17 23 17 32 22 17 17 32 22 17 24 32 17 21 17 32 17 22 17 32 21 17 32 17 22 17 32 22 17 17 32 21 17 32 17 19 17 21 32 17 17 32 19 17 21 32 17 22 17 32 17 22 32 17 21 17 32 17 21 17 32 22 17 32 21 17 17 21 32 17 20 17 32 17 20 32 17 22 17 32 22 22 21 22 22 22 22 22 21 21 21 21 21 21 21 21 15 15 3 18 2 9 21 12 10 12 12 7 9 7 1 1 4 1 1 1 1 2 22 5 1 2 7 4 1 1 22 1 7 1 8 1 10 1 1 22 6 1 1 22 1 8 11 1 2 1 1 20 10 14 1 2 9 8 8 15 3 3 13 11 9 11 6 10 9 5 17 2 12 9 6 9 17 5 10 16 16 5 4 6 1 7 7 2 5 5 5 6 4 3 7 17 12 13 13 7 13 24 3 16 18 11 19 3 6 26 27 25 24 12 1 1 1 1 3 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 7 9 3 3 2 5 4 1 1 1 1 1 1 1 2 1 4 2 10 11 10 6 4 9 9 10 3 3 1 2 1 1 1 1 1 1 1 1 2 2 1 1 1 1 1 1 1 1 5 3 1 9 15 6 1 8 20 18 15 18 18 18 18 17 15 14 14 14 21 20 21 21 20 20 21 21 21 21 1 1 1 1 1 1 1 2 2 3 1 1 1 1 1 1 1 1 6 6 5 5 5 5 5 4 5 5 6 5 5 5 5 5 6 5 5 5 5 5 5 5 5 4 4 5 5 5 5 5 5 5 5 5 5 5 5 5 4 5 5 4 5 5 4 4 4 4 4 4 4 1 2 4 4 5 5 4 4 5 4 5 5 4 4 2 2 1 2 2 2 2 2 2 2 2 1 1 1 2 2 2 2 2 1 1 2 1 1 1 4 4 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 31'.split(' ');
-const TOTAL = 25134880;
-const TABLES = [['Rows', 47, 1022], ['Ids of rows', 0, 47], ['References', 1022, 1157], ['Ids', 1157, 1251], ['GlobalIds', 1251, 1284]];
+const SIZES = '14 14 5 5 5 9 12 14 14 9 6 11 16 14 13 16 6 15 13 8 7 5 11 14 12 5 6 11 9 15 15 14 5 5 7 4 4 3 5 8 5 4 4 4 3 4 4 24 5 22 25 20 24 22 25 12 17 13 12 12 16 16 103 66 62 122 304 147 276 17 25 66 51 23 107 108 31 14 24 29 22 26 23 23 13 108 21 27 21 22 25 20 13 19 13 10 30 19 27 30 33 25 36 24 26 25 24 15 16 21 18 25 5 22 11 11 6 14 12 22 25 38 14 39 21 13 24 32 29 13 27 8 22 22 21 21 25 21 13 17 40 23 4 23 27 30 24 12 22 22 30 27 25 20 22 20 6 24 15 16 24 13 24 12 25 22 21 20 24 23 14 38 21 13 17 25 5 13 23 34 21 21 14 26 22 21 24 108 6 13 21 22 109 12 25 13 20 13 22 22 8 12 25 25 4 13 21 22 26 25 13 22 12 22 25 22 30 26 22 5 17 24 27 27 25 31 25 26 21 24 16 13 24 20 21 4 26 12 22 26 27 27 12 11 25 23 21 12 28 41 123 304 24 29 20 51 14 25 20 5 22 21 13 22 22 8 23 25 14 25 4 22 13 11 24 23 14 22 24 24 23 16 22 24 24 15 22 24 12 25 5 24 22 4 21 29 14 22 24 23 19 41 22 35 26 38 24 40 41 24 41 13 32 14 38 17 37 35 22 36 39 23 40 38 41 40 40 20 28 30 37 16 24 22 21 37 33 25 13 19 21 11 41 14 35 34 29 18 31 10 16 19 13 8 22 6 23 25 34 22 44 17 14 14 26 38 38 41 5 15 15 15 25 22 12 20 13 18 17 13 17 26 26 26 23 11 24 32 32 24 32 31 21 35 37 33 29 27 32 41 32 32 22 25 25 22 39 15 22 17 25 22 24 30 6 25 36 25 35 24 13 21 45 13 35 28 23 30 29 25 21 5 14 11 25 21 25 25 37 24 40 14 32 33 16 21 24 5 8 28 30 13 49 15 20 25 31 29 33 22 33 24 14 21 24 4 26 45 33 11 20 15 36 21 25 12 29 25 28 32 15 30 27 28 25 37 39 22 25 28 27 25 41 31 16 22 25 6 13 24 38 40 42 34 26 14 21 28 24 24 28 13 5 39 22 13 24 30 13 108 21 27 50 13 27 25 25 32 24 8 28 13 25 27 5 23 24 21 26 28 32 27 29 14 23 25 40 25 23 20 14 21 5 22 25 13 29 30 21 25 12 37 33 14 34 23 25 36 31 13 22 23 37 22 7 5 28 28 27 25 16 36 27 26 26 33 46 14 12 12 21 13 12 4 12 40 37 38 22 24 25 34 14 31 25 29 26 26 26 27 38 42 21 29 21 25 38 23 23 40 14 25 42 34 8 13 12 31 21 6 25 34 24 41 24 13 34 28 21 28 27 11 15 5 11 42 17 24 37 33 42 22 29 12 21 38 33 29 35 24 25 34 34 40 12 32 46 17 27 28 22 12 21 29 25 38 12 6 20 31 26 39 37 24 26 23 12 29 24 22 38 24 29 28 42 29 21 30 30 26 29 33 15 33 30 26 40 28 23 5 24 26 15 21 24 15 7 22 13 13 11 13 11 15 23 25 13 19 14 11 12 23 13 25 14 4 23 14 11 25 15 19 23 14 10 15 12 17 17 13 9 11 14 24 23 13 4 12 5 10 23 11 11 2 24 25 19 11 22 25 22 8 25 22 21 4 12 5 22 9 25 12 10 22 25 5 21 22 7 25 5 22 4 9 12 14 22 25 18 21 18 22 32 17 22 17 32 17 20 32 17 17 21 32 17 22 17 32 22 17 32 17 23 17 32 22 17 17 32 22 17 24 32 17 21 17 32 17 22 17 32 21 17 32 17 22 17 32 22 17 17 32 21 17 32 17 19 17 21 32 17 17 32 19 17 21 32 17 22 17 32 17 22 32 17 21 17 32 17 21 17 32 22 17 32 21 17 17 21 32 17 20 17 32 17 20 32 17 22 17 32 22 22 21 22 22 22 22 22 21 21 21 21 21 21 21 21 15 15 3 18 2 9 21 12 10 12 12 7 9 7 1 1 4 1 1 1 1 2 22 5 1 2 7 4 1 1 22 1 7 1 8 1 10 1 1 22 6 1 1 22 1 8 11 1 2 1 1 20 10 14 1 2 9 8 8 15 3 3 13 11 9 11 6 10 9 5 17 2 12 9 6 9 17 5 10 16 16 5 4 6 1 7 7 2 5 5 5 6 4 3 7 17 12 13 13 7 13 24 3 16 18 11 19 3 6 26 27 25 24 12 1 1 1 1 3 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 7 9 3 3 2 5 4 1 1 1 1 1 1 1 2 1 4 2 10 11 10 6 4 9 9 10 3 3 1 2 1 1 1 1 1 1 1 1 2 2 1 1 1 1 1 1 1 1 5 3 1 9 15 6 1 8 20 18 15 18 18 18 18 17 15 14 14 14 21 20 21 21 20 20 21 21 21 21 1 1 1 1 1 1 1 2 2 3 1 1 1 1 1 1 1 1 6 6 5 5 5 5 5 4 5 5 6 5 5 5 5 5 6 5 5 5 5 5 5 5 5 4 4 5 5 5 5 5 5 5 5 5 5 5 5 5 4 5 5 4 5 5 4 4 4 4 4 4 4 1 2 4 4 5 5 4 4 5 4 5 5 4 4 2 2 1 2 2 2 2 2 2 2 2 1 1 1 2 2 2 2 2 1 1 2 1 1 1 4 4 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 31 3'.split(' ');
+const TOTAL = 25166818;
+const TABLES = [['Rows', 49, 1024], ['Ids of rows', 0, 47], ['References', 1024, 1159], ['Ids', 1159, 1253], ['GlobalIds', 1253, 1286], ['Order of the lines', 47, 49], ['Patches', 1286, 1287]];
 const ASKED = [
-  { ask: 'Open the file', parts: [0, 1, 2], bytes: 24791, blocks: [], say: 'The start, the end and the directory. The count of each class is known now, and no entity is in memory.' },
-  { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1262, 756], say: 'Other walls of this storey are in the same block, so they come with it.' },
-  { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1119, 45, 740, 737, 714, 761, 351] },
-  { ask: 'What is its type?', bytes: 33642, blocks: [921, 1012] },
-  { ask: 'On which storey is it?', bytes: 31572, blocks: [915, 1010], say: 'The building and the site are in the block of the storey.' },
-  { ask: 'What is its shape?', bytes: 67999, blocks: [972, 738, 985, 55, 713], say: '35 entities, down to the last point.' },
-  { ask: 'Give all that its geometry needs to IfcOpenShell', bytes: 462981, blocks: [30, 1209, 918, 40, 34, 1138, 1017, 1000, 1117, 46, 0, 13, 1071, 970, 796, 1073, 15, 1079, 17, 1090, 23, 1101, 4, 8, 12, 28, 1112, 6, 14, 1075, 927, 22, 1099, 26, 1109, 38, 712, 1146, 10, 39, 919, 1022, 7, 11, 27, 967, 1116, 1084, 18, 1077, 1085, 1102], say: 'Also openings, styles, materials and units: a small .ifc of 135 entities. IfcOpenShell makes the triangles.' },
-  { ask: 'What are the names of all 1,440 walls?', bytes: 9408, blocks: [733, 1004], say: 'A part of them is in memory already.' },
+  { ask: 'Open the file', parts: [0, 1, 2], bytes: 24912, blocks: [], say: 'The start, the end and the directory. The count of each class is known now, and no entity is in memory.' },
+  { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1264, 758], say: 'Other walls of this storey are in the same block, so they come with it.' },
+  { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1121, 45, 742, 739, 716, 763, 353] },
+  { ask: 'What is its type?', bytes: 33642, blocks: [923, 1014] },
+  { ask: 'On which storey is it?', bytes: 31572, blocks: [917, 1012], say: 'The building and the site are in the block of the storey.' },
+  { ask: 'What is its shape?', bytes: 67999, blocks: [974, 740, 987, 57, 715], say: '35 entities, down to the last point.' },
+  { ask: 'Give all that its geometry needs to IfcOpenShell', bytes: 462981, blocks: [30, 1211, 920, 40, 34, 1140, 1019, 1002, 1119, 46, 0, 13, 1073, 972, 798, 1075, 15, 1081, 17, 1092, 23, 1103, 4, 8, 12, 28, 1114, 6, 14, 1077, 929, 22, 1101, 26, 1111, 38, 714, 1148, 10, 39, 921, 1024, 7, 11, 27, 969, 1118, 1086, 18, 1079, 1087, 1104], say: 'Also openings, styles, materials and units: a small .ifc of 135 entities. IfcOpenShell makes the triangles.' },
+  { ask: 'What are the names of all 1,440 walls?', bytes: 9408, blocks: [735, 1006], say: 'A part of them is in memory already.' },
   { ask: 'Change the name of the wall', bytes: 0, blocks: [], changed: true, say: 'The new name is in memory. Nothing is written yet.' },
-  { ask: 'Save', parts: [3, 4], bytes: 0, written: 24901, blocks: [], changed: true, say: 'The file has a new end, with the change in it. No other byte of the file is different.' },
+  { ask: 'Save', parts: [3, 4], bytes: 0, written: 25039, blocks: [], changed: true, say: 'The file has a new end, with the change in it. No other byte of the file is different.' },
 ];
 const squares = [];
 const area = (name, count, tip) => {
@@ -1215,7 +1249,7 @@ parts[0].parentNode.previousSibling.lastChild.remove(); // its number says nothi
 $('map').insertAdjacentHTML('beforeend', '<p class="keys"><span>A model of 164 MB. Each square is a block of its .ifcdata.</span><span><i class="key now"></i>Read or written in this step</span><span><i class="key read"></i>Read before</span><span><i class="key"></i>Not read</span></p>');
 
 // each entity: its class, its block, its place in the picture, and the name of a property
-const { nodes: NODES, edges: EDGES_OF, texts: TEXTS } = {"nodes":[["IfcWall",756,398,251],["IfcRelDefinesByProperties",740,271,292],["IfcElementQuantity",739,180,317,"Qto_WallBaseQuantities"],["IfcRelDefinesByProperties",740,303,341],["IfcPropertySet",737,225,391,"Pset_EnvironmentalImpactIndicators"],["IfcPropertySingleValue",714,164,412,"Reference"],["IfcRelDefinesByProperties",740,224,270],["IfcPropertySet",737,110,282,"Pset_ReinforcementBarPitchOfWall"],["IfcPropertySingleValue",761,48,258,"Description"],["IfcPropertySingleValue",761,32,304,"Reference"],["IfcRelDefinesByProperties",740,238,333],["IfcPropertySet",737,115,381,"Pset_WallCommon"],["IfcPropertySingleValue",351,73,348,"IsExternal"],["IfcPropertySingleValue",351,50,418,"LoadBearing"],["IfcPropertySingleValue",351,101,440,"ExtendToStructure"],["IfcPropertySingleValue",761,26,376,"ThermalTransmittance"],["IfcRelDefinesByType",921,239,149],["IfcWallType",1012,134,110],["IfcWall",733,227,88],["IfcWall",733,269,105],["IfcWall",733,221,189],["IfcWall",733,198,114],["IfcWall",733,183,157],["IfcRelContainedInSpatialStructure",915,455,95],["IfcBuildingStorey",1010,567,137],["IfcPipeSegment",366,413,30],["IfcPipeSegment",366,512,100],["IfcPipeFitting",412,485,30],["IfcPipeFitting",412,452,30],["IfcDuctSegment",1007,424,62],["IfcPipeSegment",1007,373,30],["IfcWall",756,353,80],["IfcWall",756,391,103],["IfcWall",756,402,151],["IfcWall",756,355,119],["IfcDoor",754,481,146],["IfcDoor",754,536,71],["IfcWall",1004,558,30],["IfcSlab",1004,518,30],["IfcRelAggregates",1017,614,84],["IfcBuilding",1010,668,110],["IfcRelAggregates",1017,633,139],["IfcSite",1010,707,138],["IfcRelAggregates",1017,729,74],["IfcProject",1000,797,106],["IfcRelAssociatesMaterial",918,304,166],["IfcMaterial",919,322,265],["IfcStyledItem",967,564,389],["IfcSurfaceStyle",967,441,429],["IfcSurfaceStyleRendering",967,376,464],["IfcColourRgb",967,315,470],["IfcOwnerHistory",972,494,365],["IfcPersonAndOrganization",972,517,429],["IfcPerson",972,496,470],["IfcOrganization",972,561,470],["IfcApplication",972,582,428],["IfcOrganization",972,634,470],["IfcLocalPlacement",738,579,264],["IfcLocalPlacement",985,657,196],["IfcLocalPlacement",985,716,198],["IfcLocalPlacement",985,748,233],["IfcAxis2Placement3D",985,817,286],["IfcCartesianPoint",972,874,295],["IfcAxis2Placement3D",985,805,243],["IfcAxis2Placement3D",985,767,157],["IfcCartesianPoint",985,847,124],["IfcAxis2Placement3D",738,678,300],["IfcCartesianPoint",738,769,325],["IfcDirection",55,719,334],["IfcDirection",55,672,352],["IfcProductDefinitionShape",738,641,249],["IfcShapeRepresentation",738,789,199],["IfcGeometricRepresentationSubContext",713,851,197],["IfcGeometricRepresentationContext",972,900,201],["IfcAxis2Placement3D",972,931,261],["IfcDirection",972,974,218],["IfcIndexedPolyCurve",738,888,158],["IfcCartesianPointList3D",738,957,152],["IfcShapeRepresentation",738,749,284],["IfcGeometricRepresentationSubContext",985,856,251],["IfcExtrudedAreaSolid",738,742,370],["IfcArbitraryClosedProfileDef",738,837,390],["IfcIndexedPolyCurve",738,912,368],["IfcCartesianPointList2D",738,967,336],["IfcAxis2Placement3D",738,830,344]],"edges":[[0,51],[0,57],[0,70],[1,0],[1,2],[3,0],[3,4],[4,5],[6,0],[6,7],[7,8],[7,9],[10,0],[10,11],[11,12],[11,13],[11,14],[11,5],[11,15],[16,18],[16,19],[16,20],[16,21],[16,22],[16,0],[16,17],[23,25],[23,26],[23,27],[23,28],[23,29],[23,30],[23,31],[23,32],[23,33],[23,34],[23,0],[23,35],[23,36],[23,37],[23,38],[23,24],[24,58],[39,40],[39,24],[40,59],[41,42],[41,40],[42,60],[43,44],[43,42],[44,73],[45,18],[45,19],[45,20],[45,21],[45,22],[45,31],[45,32],[45,33],[45,34],[45,0],[45,46],[47,80],[47,48],[48,49],[49,50],[51,52],[51,55],[52,53],[52,54],[55,56],[57,58],[57,66],[58,59],[58,64],[59,60],[59,63],[60,61],[61,62],[63,62],[64,65],[66,67],[66,68],[66,69],[70,71],[70,78],[71,72],[71,76],[72,73],[73,74],[73,75],[74,62],[76,77],[78,79],[78,80],[79,73],[80,81],[80,84],[80,68],[81,82],[82,83],[84,62]],"texts":[[422,231,"The wall","start"],[27,228,"Its properties","start"],[150,78,"Its type","end"],[180,64,"Walls of this type","start"],[342,28,"On the same storey","end"],[590,50,"Storey, building, site, project","start"],[984,112,"Its shape","end"],[388,508,"Material and style","middle"],[666,476,"Who made it","start"]]};
+const { nodes: NODES, edges: EDGES_OF, texts: TEXTS } = {"nodes":[["IfcWall",758,398,251],["IfcRelDefinesByProperties",742,271,292],["IfcElementQuantity",741,180,317,"Qto_WallBaseQuantities"],["IfcRelDefinesByProperties",742,303,341],["IfcPropertySet",739,225,391,"Pset_EnvironmentalImpactIndicators"],["IfcPropertySingleValue",716,164,412,"Reference"],["IfcRelDefinesByProperties",742,224,270],["IfcPropertySet",739,110,282,"Pset_ReinforcementBarPitchOfWall"],["IfcPropertySingleValue",763,48,258,"Description"],["IfcPropertySingleValue",763,32,304,"Reference"],["IfcRelDefinesByProperties",742,238,333],["IfcPropertySet",739,115,381,"Pset_WallCommon"],["IfcPropertySingleValue",353,73,348,"IsExternal"],["IfcPropertySingleValue",353,50,418,"LoadBearing"],["IfcPropertySingleValue",353,101,440,"ExtendToStructure"],["IfcPropertySingleValue",763,26,376,"ThermalTransmittance"],["IfcRelDefinesByType",923,239,149],["IfcWallType",1014,134,110],["IfcWall",735,227,88],["IfcWall",735,269,105],["IfcWall",735,221,189],["IfcWall",735,198,114],["IfcWall",735,183,157],["IfcRelContainedInSpatialStructure",917,455,95],["IfcBuildingStorey",1012,567,137],["IfcPipeSegment",368,413,30],["IfcPipeSegment",368,512,100],["IfcPipeFitting",414,485,30],["IfcPipeFitting",414,452,30],["IfcDuctSegment",1009,424,62],["IfcPipeSegment",1009,373,30],["IfcWall",758,353,80],["IfcWall",758,391,103],["IfcWall",758,402,151],["IfcWall",758,355,119],["IfcDoor",756,481,146],["IfcDoor",756,536,71],["IfcWall",1006,558,30],["IfcSlab",1006,518,30],["IfcRelAggregates",1019,614,84],["IfcBuilding",1012,668,110],["IfcRelAggregates",1019,633,139],["IfcSite",1012,707,138],["IfcRelAggregates",1019,729,74],["IfcProject",1002,797,106],["IfcRelAssociatesMaterial",920,304,166],["IfcMaterial",921,322,265],["IfcStyledItem",969,564,389],["IfcSurfaceStyle",969,441,429],["IfcSurfaceStyleRendering",969,376,464],["IfcColourRgb",969,315,470],["IfcOwnerHistory",974,494,365],["IfcPersonAndOrganization",974,517,429],["IfcPerson",974,496,470],["IfcOrganization",974,561,470],["IfcApplication",974,582,428],["IfcOrganization",974,634,470],["IfcLocalPlacement",740,579,264],["IfcLocalPlacement",987,657,196],["IfcLocalPlacement",987,716,198],["IfcLocalPlacement",987,748,233],["IfcAxis2Placement3D",987,817,286],["IfcCartesianPoint",974,874,295],["IfcAxis2Placement3D",987,805,243],["IfcAxis2Placement3D",987,767,157],["IfcCartesianPoint",987,847,124],["IfcAxis2Placement3D",740,678,300],["IfcCartesianPoint",740,769,325],["IfcDirection",57,719,334],["IfcDirection",57,672,352],["IfcProductDefinitionShape",740,641,249],["IfcShapeRepresentation",740,789,199],["IfcGeometricRepresentationSubContext",715,851,197],["IfcGeometricRepresentationContext",974,900,201],["IfcAxis2Placement3D",974,931,261],["IfcDirection",974,974,218],["IfcIndexedPolyCurve",740,888,158],["IfcCartesianPointList3D",740,957,152],["IfcShapeRepresentation",740,749,284],["IfcGeometricRepresentationSubContext",987,856,251],["IfcExtrudedAreaSolid",740,742,370],["IfcArbitraryClosedProfileDef",740,837,390],["IfcIndexedPolyCurve",740,912,368],["IfcCartesianPointList2D",740,967,336],["IfcAxis2Placement3D",740,830,344]],"edges":[[0,51],[0,57],[0,70],[1,0],[1,2],[3,0],[3,4],[4,5],[6,0],[6,7],[7,8],[7,9],[10,0],[10,11],[11,12],[11,13],[11,14],[11,5],[11,15],[16,18],[16,19],[16,20],[16,21],[16,22],[16,0],[16,17],[23,25],[23,26],[23,27],[23,28],[23,29],[23,30],[23,31],[23,32],[23,33],[23,34],[23,0],[23,35],[23,36],[23,37],[23,38],[23,24],[24,58],[39,40],[39,24],[40,59],[41,42],[41,40],[42,60],[43,44],[43,42],[44,73],[45,18],[45,19],[45,20],[45,21],[45,22],[45,31],[45,32],[45,33],[45,34],[45,0],[45,46],[47,80],[47,48],[48,49],[49,50],[51,52],[51,55],[52,53],[52,54],[55,56],[57,58],[57,66],[58,59],[58,64],[59,60],[59,63],[60,61],[61,62],[63,62],[64,65],[66,67],[66,68],[66,69],[70,71],[70,78],[71,72],[71,76],[72,73],[73,74],[73,75],[74,62],[76,77],[78,79],[78,80],[79,73],[80,81],[80,84],[80,68],[81,82],[82,83],[84,62]],"texts":[[422,231,"The wall","start"],[27,228,"Its properties","start"],[150,78,"Its type","end"],[180,64,"Walls of this type","start"],[342,28,"On the same storey","end"],[590,50,"Storey, building, site, project","start"],[984,112,"Its shape","end"],[388,508,"Material and style","middle"],[666,476,"Who made it","start"]]};
 const draw = (parent, tag, set) => {
   const one = parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', tag));
   for (const [name, value] of Object.entries(set)) one.setAttribute(name, value);

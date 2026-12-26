@@ -1,0 +1,352 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// The data does not say how the .ifc writes it: 0.5 can be 0.50 there, and a comment can be anywhere. So `write` makes the
+// text of each entity of its data, in the style of the file, and keeps a patch where the .ifc has another one. With the
+// patches the .ifc comes back byte by byte, whatever is in it.
+
+/// How a real is written.
+@derive(Copy)
+pub struct Real {
+    form: u32
+    /// How many digits it has at most, or 0 for as many as it needs.
+    digits: u32
+    /// How many digits it has after the point at least.
+    decimals: u32
+    /// If a power has a +, and how many digits it has at least.
+    plus: u32
+    least: u32
+}
+
+/// With a power if that is shorter, never, or always.
+pub const SHORTER: u32 = 0
+pub const PLAIN: u32 = 1
+pub const POWER: u32 = 2
+
+/// How a text writes what can be written in more than one way.
+pub struct Style {
+    /// LINE, STEP or JSON.
+    form: u32
+    /// What is after the ; of a statement, before its = and after it, and after a comma.
+    gaps: Vec<Vec<u8>>
+    /// By the power of the first digit: see `real_at`.
+    reals: Vec<Real>
+    /// For each of both, how many more were like this than not, of those that `learn` got and that say something.
+    votes: Vec<u32>
+}
+
+pub const AFTER: u64 = 0
+pub const NAMED: u64 = 1
+pub const EQUAL: u64 = 2
+pub const COMMA: u64 = 3
+pub const GAPS: u64 = 4
+
+/// The largest power that has a style of its own, also below 0.
+priv const POWERS: i64 = 25
+
+priv const LIKE_IFCOPENSHELL: Real = Real { form: SHORTER, digits: 0, decimals: 0, plus: 1, least: 2 }
+
+/// As IfcOpenShell writes.
+pub fn Style.new(form: u32) -> Style {
+    let reals = 2 * POWERS.to_u64() + 1
+    Style { form, gaps: Vec.filled(GAPS, []), reals: Vec.filled(reals, LIKE_IFCOPENSHELL), votes: Vec.filled(GAPS + reals, 0) }
+}
+
+/// Which style the reals with this power have.
+@inline
+pub fn real_at(power: i64) -> u64 { (std.num.clamp(power, -POWERS, POWERS) + POWERS).to_u64() }
+
+/// Counts a statement and what is before it. What most of them have wins: who comes later has to win against all before it.
+pub fn Style.learn(mut s: Style, before: [u8], d: [u8]) {
+    s.learn_gap(AFTER, before)
+    let named = d.len() > 0 && d[0] == '#'
+    let last: u8 = ';'
+    let at: u64 = 0
+    while at < d.len() {
+        let from = at
+        next_part(d, mut at)
+        let b = d[from]
+        // a gap after one of these, or none
+        let gap = b <= ' ' || b == '/'
+        if named && last == '#' { s.learn_gap(NAMED, d[from..if gap { at } else { from }]) }
+        if named && last == '=' { s.learn_gap(EQUAL, d[from..if gap { at } else { from }]) }
+        if last == ',' { s.learn_gap(COMMA, d[from..if gap { at } else { from }]) }
+        if last == '=' { named = false }
+        last = b
+        if b != '-' && !is_digit(b) || std.bytes.find_byte(d, from, at, '.') == at { continue }
+        let value = std.num.parse_f64_bytes(d[from..at]) catch { _ => continue }
+        let power: i64 = 0
+        let said: Vec<u8> = []
+        say_real(value, s, mut power, mut said)
+        let i = real_at(power)
+        let real = s.reals[i]
+        let own = Real.of(d[from..at])
+        // what is so also as IfcOpenShell writes it says nothing for another style
+        let known = s.writes(i, LIKE_IFCOPENSHELL, value, d[from..at])
+        if s.writes(i, real, value, d[from..at]) { if !known || s.votes[GAPS + i] == 0 { s.votes[GAPS + i] += 1 } }
+        else if own.decimals < real.decimals && s.writes(i, Real { form: real.form, digits: real.digits, decimals: own.decimals, plus: real.plus, least: real.least }, value, d[from..at]) { continue }
+        else if s.votes[GAPS + i] > 0 {
+            s.votes[GAPS + i] -= 1
+            s.reals[i] = real
+        } else {
+            s.votes[GAPS + i] = 1
+            s.reals[i] = if known { LIKE_IFCOPENSHELL } else { own }
+        }
+    }
+}
+
+/// Takes a style for a power, and says if it writes this value as it is there.
+priv fn Style.writes(mut s: Style, i: u64, real: Real, value: f64, there: [u8]) -> bool {
+    s.reals[i] = real
+    let power: i64 = 0
+    let said: Vec<u8> = []
+    say_real(value, s, mut power, mut said)
+    std.bytes.eq(said, there)
+}
+
+priv fn Style.learn_gap(mut s: Style, i: u64, gap: [u8]) {
+    if std.bytes.eq(s.gaps[i], gap) { s.votes[i] += 1 }
+    else if s.votes[i] > 0 { s.votes[i] -= 1 }
+    else if gap.len() < 16 && std.bytes.find_byte(gap, 0, gap.len(), '/') == gap.len() {
+        s.votes[i] = 1
+        s.gaps[i] = std.slice.to_vec(gap)
+    }
+}
+
+/// How this real is written.
+priv fn Real.of(d: [u8]) -> Real {
+    let real = Real { form: PLAIN, digits: 0, decimals: 0, plus: 0, least: 1 }
+    let e = 0u64
+    while e < d.len() && upper(d[e]) != 'E' { e += 1 }
+    let point = std.bytes.find_byte(d, 0, e, '.')
+    if point < e { real.decimals = (e - point - 1).to_u32() }
+    let count: u32 = 0
+    for i in 0..e { if is_digit(d[i]) && (count > 0 || d[i] != '0') { count += 1 } }
+    if count > 15 { real.digits = std.num.min(count, 19) }
+    if e < d.len() {
+        real.form = POWER
+        let from = e + 1
+        if from < d.len() && (d[from] == '+' || d[from] == '-') {
+            if d[from] == '+' { real.plus = 1 }
+            from += 1
+        }
+        if from < d.len() && d[from] == '0' { real.least = (d.len() - from).to_u32() }
+    }
+    real
+}
+
+/// Gives the powers that no real had the style of the next one that is nearer to 0.
+pub fn Style.finish(mut s: Style) {
+    for i in 1..POWERS + 1 {
+        for power in [i, -i] {
+            let one = real_at(power)
+            if s.votes[GAPS + one] == 0 { s.reals[one] = s.reals[if power > 0 { one - 1 } else { one + 1 }] }
+        }
+    }
+}
+
+pub fn Style.pack(s: Style, mut out: Vec<u8>) {
+    for gap in s.gaps {
+        put(mut out, gap.len())
+        out.push_bytes(gap)
+    }
+    for real in s.reals { for number in [real.form, real.digits, real.decimals, real.plus, real.least] { put(mut out, number.to_u64()) } }
+}
+
+pub fn Style.unpack(b: [u8], mut at: u64) -> Style {
+    let s = Style.new(STEP)
+    for i in 0..GAPS {
+        let length = take(b, mut at)
+        s.gaps[i] = std.slice.to_vec(b[at..at + length])
+        at += length
+    }
+    for i in 0..s.reals.len() {
+        s.reals[i] = Real { form: take(b, mut at).to_u32(), digits: take(b, mut at).to_u32(), decimals: take(b, mut at).to_u32(), plus: take(b, mut at).to_u32(), least: take(b, mut at).to_u32() }
+    }
+    s
+}
+
+/// Adds a real, and gives the power of its first digit.
+pub fn say_real(value: f64, s: Style, mut power: i64, mut out: Vec<u8>) {
+    let text = ""
+    // what has no room in a number is infinite, and that has no digits
+    if value.abs() > 1.7976931348623157e308 { text = if value > 0.0 { "1e999" } else { "-1e999" } } else { std.text.push_f64_shortest_compact(mut text, value) }
+    let short_text: [u8] = std.bytes.of_str(text)
+    if value.to_bits() >> 63 == 1 {
+        out.push_byte('-')
+        short_text = short_text[1..]
+    }
+    // most have no zeros at their ends and no power, and then this is it: 12.5, 0.25 or 300 without its point
+    let point = std.bytes.find_byte(short_text, 0, short_text.len(), '.')
+    let whole = point == short_text.len()
+    if (if whole { point <= 5 } else { short_text[0] != '0' || short_text[2] != '0' }) && std.bytes.find_byte(short_text, 0, short_text.len(), 'e') == short_text.len() {
+        power = if short_text[0] == '0' && !whole { -1 } else { point.to_i64() - 1 }
+        let real = s.reals[real_at(power)]
+        if real.form != POWER && real.digits == 0 && real.decimals == 0 {
+            out.push_bytes(short_text)
+            if whole { out.push_byte('.') }
+            return
+        }
+    }
+    let all: Vec<u8> = []
+    power = digits_of(short_text, mut all)
+    let real = s.reals[real_at(power)]
+    if real.digits > 0 && value.abs() <= 1.7976931348623157e308 {
+        // only if all digits that it needs are there
+        let long = ""
+        std.text.push_f64_sci(mut long, value, (real.digits - 1).to_u8())
+        if (std.num.parse_f64(long) ?? 0.0) == value { power = digits_of(std.bytes.of_str(long), mut all) }
+    }
+    // the shorter of 210000000. and 2.1E+08
+    let count = all.len().to_i64()
+    let plain = if power < 0 { 1 + count - power } else if power < count - 1 { count + 1 } else { power + 1 }
+    let short = count + (if count > 1 { 1i64 } else { 0i64 }) + (if power.abs() > 99 { 5i64 } else { 4i64 })
+    let decimals: i64 = 0
+    if real.form == POWER || real.form == SHORTER && short < plain {
+        out.push_byte(all[0])
+        out.push_byte('.')
+        out.push_bytes(all.view_of()[1..])
+        for _ in count - 1..real.decimals.to_i64() { out.push_byte('0') }
+        out.push_byte('E')
+        if power < 0 { out.push_byte('-') } else if real.plus == 1 { out.push_byte('+') }
+        let least: u32 = if power.abs() > 99 { 3 } else if power.abs() > 9 { 2 } else { 1 }
+        for _ in least..real.least { out.push_byte('0') }
+        out.push_u64(power.abs().to_u64())
+        return
+    }
+    if power < 0 {
+        out.push_str("0.")
+        for _ in 1..-power { out.push_byte('0') }
+        out.push_bytes(all)
+        decimals = count - power - 1
+    } else {
+        for i in 0..power + 1 { out.push_byte(if i < count { all[i.to_u64()] } else { '0' }) }
+        out.push_byte('.')
+        if count > power + 1 {
+            out.push_bytes(all.view_of()[(power + 1).to_u64()..])
+            decimals = count - power - 1
+        }
+    }
+    for _ in decimals..real.decimals.to_i64() { out.push_byte('0') }
+}
+
+/// Leaves the digits of a number without the zeros around them, and gives the power of the first one.
+priv fn digits_of(b: [u8], mut all: Vec<u8>) -> i64 {
+    all.clear()
+    let e = std.bytes.find_byte(b, 0, b.len(), 'e')
+    let power: i64 = -1
+    let point = false
+    for i in 0..e {
+        if b[i] == '-' { continue }
+        if b[i] == '.' {
+            point = true
+            continue
+        }
+        if all.len() > 0 || b[i] != '0' { all.push(b[i]) }
+        if all.len() > 0 && !point { power += 1 }
+        if all.is_empty() && point { power -= 1 }
+    }
+    while all.len() > 0 && all[all.len() - 1] == '0' { all.truncate(all.len() - 1) }
+    if all.is_empty() {
+        all.push('0')
+        return 0
+    }
+    if e < b.len() {
+        let at = e + (if b[e + 1] == '-' || b[e + 1] == '+' { 2u64 } else { 1u64 })
+        let more = digits(b, mut at).to_i64()
+        power += if b[e + 1] == '-' { -more } else { more }
+    }
+    power
+}
+
+/// How many parts of two texts `patch` goes over at most to find where they are the same again.
+priv const NEAR: u64 = 64
+
+/// Adds what makes the second text of the first one. As long as they are not at their end: how many bytes stay, how many
+/// go, how many come, and the ones that come. What is after that stays.
+pub fn patch(from: [u8], to: [u8], mut out: Vec<u8>) {
+    let ours = parts_of(from)
+    let theirs = parts_of(to)
+    let i: u64 = 0
+    let k: u64 = 0
+    let start: u64 = 0
+    while i + 1 < ours.len() || k + 1 < theirs.len() {
+        if same_part(from, ours, i, to, theirs, k) {
+            i += 1
+            k += 1
+            continue
+        }
+        // the nearest place where two parts are the same, or the end
+        let (go, come) = (ours.len() - 1 - i, theirs.len() - 1 - k)
+        let found = false
+        for far in 1..NEAR {
+            for one in 0..far + 1 {
+                let (x, y) = (i + one, k + far - one)
+                if x < ours.len() && y < theirs.len() && same_part(from, ours, x, to, theirs, y) && same_part(from, ours, x + 1, to, theirs, y + 1) {
+                    go = one
+                    come = far - one
+                    found = true
+                    break
+                }
+            }
+            if found { break }
+        }
+        put(mut out, ours[i] - start)
+        put(mut out, ours[i + go] - ours[i])
+        put(mut out, theirs[k + come] - theirs[k])
+        out.push_bytes(to[theirs[k]..theirs[k + come]])
+        i += go
+        k += come
+        start = ours[i]
+    }
+}
+
+/// If a part of a text is the same as one of another text, or if both texts end there.
+priv fn same_part(a: [u8], starts: [u64], i: u64, b: [u8], others: [u64], k: u64) -> bool {
+    if i + 1 >= starts.len() || k + 1 >= others.len() { return i + 1 >= starts.len() && k + 1 >= others.len() }
+    std.bytes.eq(a[starts[i]..starts[i + 1]], b[others[k]..others[k + 1]])
+}
+
+/// Where the parts of a text start, and the end of it.
+priv fn parts_of(d: [u8]) -> Vec<u64> {
+    let starts: Vec<u64> = []
+    let at: u64 = 0
+    while at < d.len() {
+        starts.push(at)
+        next_part(d, mut at)
+    }
+    starts.push(d.len())
+    starts
+}
+
+/// Over a part of a text: a gap, a string, a word or a number, or one byte.
+priv fn next_part(d: [u8], mut at: u64) {
+    let from = at
+    skip(d, mut at)
+    if at > from { return }
+    if d[at] == '\'' {
+        skip_string(d, mut at)
+        return
+    }
+    let word = d[at] == '#' || is_word(d[at])
+    at += 1
+    while word && at < d.len() && is_word(d[at]) { at += 1 }
+}
+
+@inline
+priv fn is_word(b: u8) -> bool { is_letter(b) || is_digit(b) || b == '.' || b == '-' || b == '+' || b == '_' }
+
+/// Adds the text that a patch makes of another one.
+pub fn patched(from: [u8], patch: [u8], mut out: Vec<u8>) {
+    let place: u64 = 0
+    let at: u64 = 0
+    while at < patch.len() {
+        let stay = take(patch, mut at)
+        out.push_bytes(from[place..place + stay])
+        place += stay + take(patch, mut at)
+        let come = take(patch, mut at)
+        out.push_bytes(patch[at..at + come])
+        at += come
+    }
+    out.push_bytes(from[place..])
+}

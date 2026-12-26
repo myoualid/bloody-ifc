@@ -48,10 +48,9 @@ describe('each form of each attribute of each class', () => {
   });
   after(() => rmSync(folder, { recursive: true }));
 
-  for (const [i, one] of models.entries()) it(`${one.identifier} in Python, and the .ifc that it writes`, async () => {
+  for (const [i, one] of models.entries()) it(`${one.identifier} in Python, and the .ifc that it writes`, () => {
     same(inPython[i], one);
-    same(await dump(one.path('.again.ifc'), one.path('.again.ifcdata'), one.path('.last.ifc')), one);
-    sameBytes(one.path('.last.ifc'), one.path('.again.ifc'));
+    sameBytes(one.path('.again.ifc'), one.path('.ifc'));
   });
 
   it('all in C++', async () => {
@@ -63,7 +62,7 @@ describe('each form of each attribute of each class', () => {
     for (const [i, one] of models.entries()) {
       same(lines[i], one);
       sameBytes(one.path('.cpp.ifcdata'), one.path('.ifcdata'));
-      sameBytes(one.path('.cpp.ifc'), one.path('.again.ifc'));
+      sameBytes(one.path('.cpp.ifc'), one.path('.ifc'));
     }
   });
 
@@ -96,7 +95,7 @@ describe('each form of each attribute of each class', () => {
     await run(program, ['pack', path('.ifc'), path('.program.ifcdata')]);
     sameBytes(path('.program.ifcdata'), path('.ifcdata'));
     await run(program, ['unpack', path('.program.ifcdata')]);
-    sameBytes(path('.program.ifc'), path('.again.ifc'));
+    sameBytes(path('.program.ifc'), path('.ifc'));
   });
 
   for (const { identifier, model, expected, path } of models) {

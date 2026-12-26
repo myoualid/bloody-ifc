@@ -17,7 +17,7 @@ An `.ifcdata` is an IFC file as a store on a disk. It has all that the `.ifc` ha
 shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes. You can
 change it and save it, and IfcOpenShell can make shapes from a part of it.
 
-[![An .ifc of 164 MB becomes an .ifcdata of 25 MB in 1,284 blocks. A question reads only the blocks that have the answer.](docs/overview.svg)](https://myoualid.github.io/bloody-ifc/)
+[![An .ifc of 164 MB becomes an .ifcdata of 25 MB in 1,287 blocks. A question reads only the blocks that have the answer.](docs/overview.svg)](https://myoualid.github.io/bloody-ifc/)
 
 **[How it works: the format, the process and the numbers](https://myoualid.github.io/bloody-ifc/)**, with a graph that shows what
 is in memory and what is on the disk.
@@ -32,7 +32,8 @@ It is for large models that you open again and again:
 2. **Each time you work**, it opens only these two, and the `.ifc` stays closed. The `.ifcview` shows the model. The `.ifcdata`
    answers all questions and keeps your changes. `ifcopenshell.util` and `ifcopenshell.api` work with it, and the engine of
    IfcOpenShell is only needed when a shape changes.
-3. **When you share it**, it writes the `.ifcdata` as an `.ifc` again.
+3. **When you share it**, it writes the `.ifc` again. It is [the same file, byte by byte](https://myoualid.github.io/bloody-ifc/#back),
+   with its comments and also with its errors. Only what you changed is different.
 
 [This page](https://myoualid.github.io/bloody-ifc/#role) shows it as a graph, with the times.
 [The stack](https://myoualid.github.io/bloody-ifc/#stack) shows each layer, from your code down to the disk.
@@ -45,7 +46,7 @@ give it the names and the objects that people there expect.
 
 | For | What it is | What to get |
 | --- | --- | --- |
-| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 1.1 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
+| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 1.2 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
 | [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 9 functions | the same |
 | [C++17](packages/c/README.md#c) | `ifcdata.hpp` on top of that | the same |
 | [Python 3.9 and later](packages/python/README.md) | `ifcdata`, with the names of IfcOpenShell | `bloody_ifc-*.whl` |

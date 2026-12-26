@@ -44,7 +44,8 @@ int64_t ifcdata_save(uint64_t session, uint32_t file);
 /* Writes the .ifcdata of an .ifc, and gives its size. */
 int64_t ifcdata_pack(uint64_t session, const uint8_t *ifc, size_t ifc_size, const uint8_t *path, size_t path_size);
 
-/* Writes the .ifc of an open file with its changes, and gives its size. */
+/* Writes the .ifc of an open file with its changes, and gives its size. What was not changed has the same bytes as in the .ifc
+   that it was made of. */
 int64_t ifcdata_unpack(uint64_t session, uint32_t file, const uint8_t *path, size_t path_size);
 
 /* The questions, and what changes a file. An entity is asked about by its row, which comes from an answer. */

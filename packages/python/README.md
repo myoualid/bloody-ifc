@@ -58,7 +58,8 @@ shapes = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), part, include=
 ## For large models
 
 Two are for large models: `count(ifc_class)` counts without a read, and `page(ifc_class, start, stop)` gives a part of the
-entities. `file.write("house.ifc")` writes the `.ifc` with all changes.
+entities. `file.write("house.ifc")` writes the `.ifc` with all changes. What was not changed is there byte by byte, as it was in
+the first `.ifc`.
 
 [What it does not do](https://myoualid.github.io/bloody-ifc/#limits) has the few differences to IfcOpenShell.
 

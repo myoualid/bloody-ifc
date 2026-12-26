@@ -507,7 +507,8 @@ class File:
         return self._ask(PART, text=json.dumps([one.id() for one in entities]).encode())
 
     def write(self, path: Union[str, os.PathLike[str]]) -> int:
-        """Writes the .ifc of this file with its changes, and gives its size."""
+        """Writes the .ifc of this file with its changes, and gives its size. What was not changed has the same bytes as in the
+        .ifc that it was made of."""
         if self._number <= 0:
             raise RuntimeError("This file is closed")
         name = os.fspath(path).encode()

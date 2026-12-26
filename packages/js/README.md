@@ -46,7 +46,8 @@ const end = file.save(); // put these bytes behind the file
 ```
 
 `save()` gives only what is new, because the rest of the file stays as it is. So a program in Node appends it to the file, and a page
-can put the parts together: `new Blob([bytes, end])`. `toIfc()` gives the `.ifc` with all changes. `add(entity)` copies an entity of
+can put the parts together: `new Blob([bytes, end])`. `toIfc()` gives the `.ifc` with all changes. What was not changed is there
+byte by byte, as it was in the first `.ifc`. `add(entity)` copies an entity of
 another open file with all that it refers to, and `beginTransaction()`, `endTransaction()` and `discardTransaction()` work as in
 IfcOpenShell. What the schema does not allow is an error: `IFC4.IfcWall.Name cannot be 5`.
 

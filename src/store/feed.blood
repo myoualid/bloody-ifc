@@ -10,16 +10,19 @@ pub struct Feed {
     buffer: Vec<u8>
     end: u64
     at: u64
-    /// The entity: its id, or 0 in the header, the line of its class, and where its attributes are in the buffer.
+    /// The entity: its id, or 0 in the header, the line of its class, and where in the buffer it is, its attributes, and what is
+    /// before it.
     id: u32
     line: u32
+    before: u64
     start: u64
+    inside: u64
     stop: u64
 }
 
 /// `part` is how many bytes of the file it has in memory, if no statement has more.
 pub fn Feed.new(file: u32, size: u64, part: u64) -> Feed {
-    Feed { file, size, taken: 0, buffer: Vec.filled(std.num.min(size, part), 0), end: 0, at: 0, id: 0, line: 0, start: 0, stop: 0 }
+    Feed { file, size, taken: 0, buffer: Vec.filled(std.num.min(size, part), 0), end: 0, at: 0, id: 0, line: 0, before: 0, start: 0, inside: 0, stop: 0 }
 }
 
 /// Goes to the next one. False at the end of the file, also if that is in the middle of a statement.
@@ -28,26 +31,33 @@ pub fn Feed.next(mut f: Feed, s: Schema) -> bool needs { Disk } {
         while f.statement() {
             let d = f.buffer.view_range(0, f.stop)
             let at = f.start
-            let id: u32 = 0
-            if d[at] == '#' {
-                at += 1
-                id = digits(d, mut at).to_u32()
-                skip(d, mut at)
-                if at < d.len() && d[at] == '=' { at += 1 }
-                skip(d, mut at)
-            }
-            let line = s.line_at(d, mut at)
-            skip(d, mut at)
+            let (id, line) = s.head_at(d, mut at)
             // what is not in the schema is not an entity
-            if line > 0 && (id > 0) == (line < s.header) && at < d.len() && d[at] == '(' {
+            if line > 0 && (id > 0) == (line < s.header) && at <= d.len() && d[at - 1] == '(' {
                 f.id = id
                 f.line = line
-                f.start = at + 1
+                f.inside = at
                 return true
             }
         }
         if !f.more() { return false }
     }
+}
+
+/// The id of the statement that starts here, or 0 in the header, and the line of its class, or 0. Then come its attributes.
+pub fn Schema.head_at(s: Schema, d: [u8], mut at: u64) -> (u32, u32) {
+    let id: u32 = 0
+    if at < d.len() && d[at] == '#' {
+        at += 1
+        id = digits(d, mut at).to_u32()
+        skip(d, mut at)
+        if at < d.len() && d[at] == '=' { at += 1 }
+        skip(d, mut at)
+    }
+    let line = s.line_at(d, mut at)
+    skip(d, mut at)
+    at += 1
+    (id, line)
 }
 
 /// Puts what is left at the front of the buffer, and more of the file after it. False at the end of the file.
@@ -65,7 +75,7 @@ priv fn Feed.more(mut f: Feed) -> bool needs { Disk } {
     true
 }
 
-/// Where the attributes of the entity start in the file.
+/// Where the entity starts in the file.
 pub fn Feed.place(f: Feed) -> u64 { f.taken - f.end + f.start }
 
 /// A file that is read here and there. The pages of it that were used last stay in memory.
@@ -152,7 +162,7 @@ pub fn schema_name(file: u32, size: u64) -> Vec<u8> needs { Disk } {
 }
 
 /// If a text starts with a word, or could if there was more of it.
-priv fn may_be(d: [u8], word: [u8]) -> bool {
+fn may_be(d: [u8], word: [u8]) -> bool {
     for i in 0..std.num.min(d.len(), word.len()) {
         if upper(d[i]) != word[i] { return false }
     }
@@ -164,6 +174,7 @@ priv fn may_be(d: [u8], word: [u8]) -> bool {
 priv fn Feed.statement(mut f: Feed) -> bool {
     let d = f.buffer.view_range(0, f.end)
     let at = f.at
+    f.before = at
     f.start = f.end
     loop {
         skip(d, mut at)
@@ -186,6 +197,26 @@ pub fn skip_statement(d: [u8], mut at: u64) {
         else if d[at] == '/' && at + 1 < d.len() && d[at + 1] == '*' { skip(d, mut at) }
         else { at += 1 }
     }
+}
+
+/// To the comma or the ) after a value. It gives where the value itself ends, before spaces and comments.
+pub fn skip_value(d: [u8], mut at: u64) -> u64 {
+    let end = at
+    let depth: u64 = 0
+    while at < d.len() && (depth > 0 || d[at] != ',' && d[at] != ')') {
+        if d[at] <= ' ' || d[at] == '/' && at + 1 < d.len() && d[at + 1] == '*' {
+            skip(d, mut at)
+            continue
+        }
+        if d[at] == '\'' { skip_string(d, mut at) }
+        else {
+            if d[at] == '(' { depth += 1 }
+            if d[at] == ')' { depth -= 1 }
+            at += 1
+        }
+        end = at
+    }
+    end
 }
 
 /// Over what is between the parts of a statement.
