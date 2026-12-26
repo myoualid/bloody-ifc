@@ -13,4 +13,10 @@ python check.py house.usda                    # what is read without the shapes
 python layers.py                              # the two layers, and all shapes against IfcOpenShell
 ```
 
+`brick.py` links the house with a [Brick](https://brickschema.org) graph, `house.brick.ttl`. It needs `packages/python` of this repository, `ifcopenshell`, `rdflib` and `pyshacl`. With the file `Brick.ttl` of Brick 1.4, it also checks the rules of Brick.
+
+```
+python brick.py Brick.ttl                     # house.brick.ttl, house.linked.ifcdata, house.linked.ifc
+```
+
 `house.ifcview` was made from `house.ifc` with the program `ifcview`. `house-2.ifc` is `house.ifc` with the higher chimney, and `layers.py` needs it for its last check.

@@ -1,0 +1,35 @@
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix house: <https://example.org/house#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rec: <https://w3id.org/rec#> .
+@prefix ref: <https://brickschema.org/schema/Brick/ref#> .
+
+house:1h3LIRRmD7MfO0ere9cL3O a rec:Level ;
+    rdfs:label "Attic" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference house:1b4oSE9fvDDxAdJUHIvhGu ;
+            ref:ifcGlobalID "1h3LIRRmD7MfO0ere9cL3O" ] .
+
+house:living-temperature a brick:Air_Temperature_Sensor ;
+    rdfs:label "Temperature of the living room" ;
+    brick:isPointOf <https://example.org/house#1diEAuOdv0$8NbJWSPjU8V> ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "house/ground/temperature" ] .
+
+house:0szdNCWUTEzQZYNPGEsGHr a rec:Level ;
+    rdfs:label "Ground floor" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference house:1b4oSE9fvDDxAdJUHIvhGu ;
+            ref:ifcGlobalID "0szdNCWUTEzQZYNPGEsGHr" ] .
+
+<https://example.org/house#1diEAuOdv0$8NbJWSPjU8V> a brick:Thermostat ;
+    rdfs:label "Thermostat" ;
+    brick:hasLocation house:0szdNCWUTEzQZYNPGEsGHr ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference house:1b4oSE9fvDDxAdJUHIvhGu ;
+            ref:ifcGlobalID "1diEAuOdv0$8NbJWSPjU8V" ] .
+
+house:1b4oSE9fvDDxAdJUHIvhGu a ref:ifcProject ;
+    ref:ifcFileLocation "house.ifc" ;
+    ref:ifcProjectID "1b4oSE9fvDDxAdJUHIvhGu" .
+

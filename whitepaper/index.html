@@ -216,9 +216,11 @@
 <li><a href="#view">5. How the shapes stream</a></li>
 <li><a href="#usd">6. Working with USD</a></li>
 <li><a href="#demand">7. An .ifc on demand</a></li>
-<li><a href="#measured">8. What was measured</a></li>
-<li><a href="#others">9. What others do</a></li>
-<li><a href="#open">10. What is open</a></li>
+<li><a href="#other-data">8. Links to other data</a></li>
+<li><a href="#ai">9. What it does for AI</a></li>
+<li><a href="#measured">10. What was measured</a></li>
+<li><a href="#others">11. What others do</a></li>
+<li><a href="#open">12. What is open</a></li>
 <li><a href="#sources">Sources</a></li>
 </ol></nav>
 <main>
@@ -232,6 +234,7 @@
 <li><b class="of-ifc">.ifc</b> comes out of the <code>.ifcdata</code> on demand: the whole file, the same byte by byte, or only the part that somebody needs.</li>
 </ul>
 <p>In a model of 164 MB, the eight properties of one wall take 0.15 MB of reading and not 164 MB. A USD scene of that model, with 22,837 elements, opens in 0.2 seconds, and gets its shapes when they are needed.</p>
+<p>The same two formats help in two more places. The GlobalId links the model to other data, such as the sensors of the building. And an AI gets short and exact facts in place of a long text. In our test this did not make its answers better, but a small AI model waited 9 seconds for its programs. With the <code>.ifc</code> and IfcOpenShell, it waited 99.</p>
 <p>The two formats exist, are open source, and work today. The link to USD was tried for this paper with two models, and it is described here so that others can check it. A plugin that lets a USD program open an <code>.ifcview</code> by itself is a proposal. We say everywhere which is which.</p>
 
 <h2 id="ifc">1. What IFC really is</h2>
@@ -506,8 +509,82 @@
 <tr role="row"><th role="rowheader">The whole model, the same byte by byte</th><td role="cell" class="number" data-head="Read">25 MB</td><td role="cell" class="number" data-head=".ifc that comes out">164 MB</td><td role="cell" class="number" data-head="Time">2.3 s</td></tr>
 </tbody></table></div>
 
-<h2 id="measured">8. What was measured</h2>
-<p>All numbers come from two models: the small house, which is invented, and a real building with 766,998 objects in IFC4. They were measured on one Windows computer, in Node for the <code>.ifcdata</code> and in Python for USD.</p>
+<h2 id="other-data">8. Links to other data</h2>
+<p>A building is described in more than one place. The IFC model says what was built. Brick, a schema for the devices of a building, says which sensor belongs to which device.<sup><a href="#source-12">12</a></sup> A database has the measured values. We do not copy these into each other. We link them, and each stays where its people keep it up to date.</p>
+<h3>One name, in both directions</h3>
+<p>For such a link, two graphs need one name for the same thing. IFC has it already: the GlobalId. Bonsai, the IfcOpenShell add-on for Blender, links IFC and Brick in this way today,<sup><a href="#source-13">13</a></sup> and we did the same with the <code>.ifcdata</code> of the house.</p>
+<figure id="figure-13">
+<svg class="flow row" viewBox="0 0 960 290" role="img" aria-label="Three sources about the same house. The .ifcdata knows the thermostat, the floor and the walls. A Brick graph points to them with the GlobalId, and the .ifcdata points back with a library reference. The Brick graph points to a time series with its id. One question goes through all three."><g class="sheet data"><path d="M0 0H246l16 16V118H0z"/><path class="fold" d="M246 0v16h16z"/><text x="13" y="27" class="name">.ifcdata</text><text x="13" y="49" text-anchor="start">what was built:</text><text x="13" y="68" text-anchor="start">a thermostat on the ground floor,</text><text x="13" y="87" text-anchor="start">walls, a door and windows</text></g><g class="box "><rect x="400" y="0" width="262" height="118"/><text x="413" y="27" class="name">Brick graph</text><text x="413" y="49" text-anchor="start">what the devices do:</text><text x="413" y="68" text-anchor="start">a sensor for the temperature</text><text x="413" y="87" text-anchor="start">belongs to the thermostat</text></g><g class="box "><rect x="790" y="0" width="168" height="118"/><text x="803" y="27" class="name">Time series</text><text x="803" y="49" text-anchor="start">the values that</text><text x="803" y="68" text-anchor="start">were measured</text></g><path class="arrow" d="M396 42H266" marker-end="url(#to)"/><text x="331" y="32" text-anchor="middle" class="soft">GlobalId</text><path class="arrow" d="M262 84H396" marker-end="url(#to)"/><text x="331" y="106" text-anchor="middle" class="soft">library reference</text><path class="arrow" d="M662 60H786" marker-end="url(#to)"/><text x="724" y="50" text-anchor="middle" class="soft">series id</text><path class="same" d="M875 118V176H525M525 118V206M525 176H131V118"/><g class="box "><rect x="262" y="206" width="436" height="82"/><text x="275" y="233" class="name">One question for all three</text><text x="275" y="255" text-anchor="start">“It is too cold here. What is this floor made of to the outside?”</text></g></svg><svg class="flow tall" viewBox="0 0 340 494" role="img" aria-label="Three sources about the same house. The .ifcdata knows the thermostat, the floor and the walls. A Brick graph points to them with the GlobalId, and the .ifcdata points back with a library reference. The Brick graph points to a time series with its id. One question goes through all three."><g class="box "><rect x="0" y="0" width="326" height="92"/><text x="13" y="27" class="name">Time series</text><text x="13" y="49" text-anchor="start">the values that were measured</text></g><path class="arrow" d="M60 184V96" marker-end="url(#to)"/><text x="72" y="144" text-anchor="start" class="soft">series id</text><g class="box "><rect x="0" y="184" width="326" height="110"/><text x="13" y="211" class="name">Brick graph</text><text x="13" y="233" text-anchor="start">what the devices do: a sensor for the</text><text x="13" y="252" text-anchor="start">temperature belongs to the thermostat</text></g><path class="arrow" d="M60 294V378" marker-end="url(#to)"/><text x="72" y="342" text-anchor="start" class="soft">GlobalId</text><path class="arrow" d="M306 382V298" marker-end="url(#to)"/><text x="296" y="342" text-anchor="end" class="soft">library reference</text><g class="sheet data"><path d="M0 382H310l16 16V492H0z"/><path class="fold" d="M310 382v16h16z"/><text x="13" y="409" class="name">.ifcdata</text><text x="13" y="431" text-anchor="start">what was built: a thermostat on the</text><text x="13" y="450" text-anchor="start">ground floor, walls, a door and windows</text></g></svg>
+<figcaption><b>Figure 13.</b> The house, with a thermostat that we added to its .ifcdata, and an invented sensor that only Brick knows. The values themselves are not a part of the trial.</figcaption>
+</figure>
+<ul>
+<li><b>From Brick to the model.</b> Brick has a class for this, <code>ref:IFCReference</code>, with the GlobalId in it.</li>
+<li><b>From the model to Brick.</b> IFC has a class too, <code>IfcLibraryReference</code>, with the address of the Brick node. Because the <code>.ifcdata</code> has the whole graph and can be changed, it can keep this link, and the <code>.ifc</code> gets it on demand.</li>
+</ul>
+<pre tabindex="0"><span class="soft"># in Brick</span>
+&lt;https://example.org/house#1diEAuOdv0$8NbJWSPjU8V&gt; a brick:Thermostat ;
+    brick:hasLocation house:0szdNCWUTEzQZYNPGEsGHr ;
+    ref:hasExternalReference [ a ref:IFCReference ; ref:ifcGlobalID "<mark>1diEAuOdv0$8NbJWSPjU8V</mark>" ] .
+
+<span class="soft"># in the .ifc</span>
+#1252=IFCLIBRARYREFERENCE($,'https://example.org/house#<mark>1diEAuOdv0$8NbJWSPjU8V</mark>',
+                          'Thermostat',$,$,#1247);</pre>
+<p style="margin-top:1.05rem">Then one question can go through both. The sensor says that it is too cold. Brick knows that the sensor belongs to the thermostat, and that the thermostat is on the ground floor. The <code>.ifcdata</code> knows the rest: this floor has 12 parts to the outside, which are 4 walls, 7 windows and a door, and how much heat each of them lets through.</p>
+<h3>What was tried</h3>
+<ul>
+<li><b>The functions of IfcOpenShell worked without a change.</b> Its Python functions for Brick and for libraries ran on the <code>.ifcdata</code> as if it were an open <code>.ifc</code>.</li>
+<li><b>The result is correct.</b> The Brick graph of the house breaks no rule of Brick 1.4. When we took out the GlobalIds, the same check found all three mistakes. The <code>.ifc</code> with the links is valid too: 9 lines are new, and all others are the same.</li>
+<li><b>It is quick.</b> In the model of 164 MB, 925 devices, 356 systems and 8 floors became a Brick graph with 9,704 statements in 0.6 seconds.</li>
+<li><b>The classes do not always fit.</b> Of these 925 devices, 196 became valves. The other 729 became only “equipment”, because their class in the <code>.ifc</code> does not say more. Section 9 has an idea for this.</li>
+</ul>
+<h3>The same way for other schemas</h3>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">Source</th><th role="columnheader">What it knows</th><th role="columnheader">The link</th><th role="columnheader">State</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">Brick</th><td role="cell" data-head="What it knows">Devices, sensors, and what feeds what<sup><a href="#source-13">13</a></sup></td><td role="cell" data-head="The link">GlobalId in Brick, library reference in IFC</td><td role="cell" data-head="State"><span class="state tried">Tried for this paper</span></td></tr>
+<tr role="row"><th role="rowheader">Digital Buildings</th><td role="cell" data-head="What it knows">Google’s schema for devices and their data. Each has a UUID and a readable code<sup><a href="#source-14">14</a></sup></td><td role="cell" data-head="The link">A GlobalId is a UUID, only written shorter. All 925 in the large model were usable ones</td><td role="cell" data-head="State"><span class="state idea">Proposed</span></td></tr>
+<tr role="row"><th role="rowheader">bSDD</th><td role="cell" data-head="What it knows">The dictionary of buildingSMART. Each class and property has an address<sup><a href="#source-15">15</a></sup></td><td role="cell" data-head="The link">A classification reference in IFC, with that address</td><td role="cell" data-head="State"><span class="state idea">Proposed</span></td></tr>
+<tr role="row"><th role="rowheader">USD</th><td role="cell" data-head="What it knows">The scene, from section 6</td><td role="cell" data-head="The link">The same UUID, as the path in the scene</td><td role="cell" data-head="State"><span class="state tried">Tried for this paper</span></td></tr>
+</tbody></table></div>
+<p>All of this needs GlobalIds that stay the same. If a program gives a wall a new GlobalId at each export, each link to it is lost, and no format can repair that.</p>
+
+<h2 id="ai">9. What it does for AI</h2>
+<p>There are two kinds of AI that could use a model, and they need different things.</p>
+<figure id="figure-14">
+<svg class="flow row" viewBox="0 0 960 368" role="img" aria-label="A language model gets a question, writes a small program, and asks the .ifcdata again and again until it has the answer. A decision model gets the facts about one element from the .ifcdata, and picks one of the given answers. If it is sure, the answer goes into the .ifcdata. If not, a person looks."><text x="0" y="18" class="step">A language model</text><text x="0" y="39" class="soft">plans, and writes small programs</text><g class="box "><rect x="0" y="58" width="190" height="92"/><text x="13" y="85" class="name">Your question</text><text x="13" y="107" text-anchor="start">“How many doors</text><text x="13" y="126" text-anchor="start">have a fire rating?”</text></g><path class="arrow" d="M190 104H316" marker-end="url(#to)" marker-start="url(#from)"/><g class="box "><rect x="320" y="58" width="230" height="92"/><text x="333" y="85" class="name">Language model</text><text x="333" y="107" text-anchor="start">writes a small program,</text><text x="333" y="126" text-anchor="start">reads what comes back</text></g><path class="arrow" d="M550 104H706" marker-end="url(#to)" marker-start="url(#from)"/><text x="628" y="92" text-anchor="middle" class="soft">again and again</text><g class="sheet data"><path d="M710 58H944l16 16V150H710z"/><path class="fold" d="M944 58v16h16z"/><text x="723" y="85" class="name">.ifcdata</text><text x="723" y="107" text-anchor="start">counts, follows relations,</text><text x="723" y="126" text-anchor="start">gives back a few lines</text></g><text x="0" y="224" class="step">A decision model</text><text x="0" y="245" class="soft">picks one of the answers that you give it</text><g class="sheet data"><path d="M0 264H174l16 16V356H0z"/><path class="fold" d="M174 264v16h16z"/><text x="13" y="291" class="name">.ifcdata</text><text x="13" y="313" text-anchor="start">the facts about one</text><text x="13" y="332" text-anchor="start">element, 300 letters</text></g><path class="arrow" d="M190 310H316" marker-end="url(#to)"/><g class="box "><rect x="320" y="264" width="230" height="92"/><text x="333" y="291" class="name">Decision model</text><text x="333" y="313" text-anchor="start">“Which class is it?” One of</text><text x="333" y="332" text-anchor="start">20 answers, and how sure</text></g><path class="arrow" d="M550 310H630V276H706" marker-end="url(#to)"/><path class="arrow" d="M630 310V344H706" marker-end="url(#to)"/><text x="638" y="266" text-anchor="start" class="soft">sure</text><text x="638" y="334" text-anchor="start" class="soft">not sure</text><g class="box "><rect x="710" y="254" width="248" height="44"/><text x="723" y="281" class="name">Goes into the .ifcdata</text></g><g class="box "><rect x="710" y="322" width="248" height="44"/><text x="723" y="349" class="name">A person looks</text></g></svg><svg class="flow tall" viewBox="0 0 340 740" role="img" aria-label="A language model gets a question, writes a small program, and asks the .ifcdata again and again until it has the answer. A decision model gets the facts about one element from the .ifcdata, and picks one of the given answers. If it is sure, the answer goes into the .ifcdata. If not, a person looks."><text x="0" y="18" class="step">A language model</text><text x="0" y="39" class="soft">plans, and writes small programs</text><g class="box "><rect x="0" y="54" width="250" height="72"/><text x="13" y="81" class="name">Your question</text><text x="13" y="103" text-anchor="start">“How many fire doors?”</text></g><path class="arrow" d="M60 126V160" marker-end="url(#to)" marker-start="url(#from)"/><g class="box "><rect x="0" y="164" width="250" height="72"/><text x="13" y="191" class="name">Language model</text><text x="13" y="213" text-anchor="start">writes a small program</text></g><path class="arrow" d="M60 236V282" marker-end="url(#to)" marker-start="url(#from)"/><text x="74" y="264" text-anchor="start" class="soft">again and again</text><g class="sheet data"><path d="M0 286H234l16 16V358H0z"/><path class="fold" d="M234 286v16h16z"/><text x="13" y="313" class="name">.ifcdata</text><text x="13" y="335" text-anchor="start">counts, follows relations</text></g><text x="0" y="424" class="step">A decision model</text><text x="0" y="445" class="soft">picks one of the answers that you give it</text><g class="sheet data"><path d="M0 460H234l16 16V532H0z"/><path class="fold" d="M234 460v16h16z"/><text x="13" y="487" class="name">.ifcdata</text><text x="13" y="509" text-anchor="start">facts about one element</text></g><path class="arrow" d="M60 532V566" marker-end="url(#to)"/><g class="box "><rect x="0" y="570" width="250" height="72"/><text x="13" y="597" class="name">Decision model</text><text x="13" y="619" text-anchor="start">one of 20 answers</text></g><path class="arrow" d="M60 642V690" marker-end="url(#to)"/><text x="72" y="672" text-anchor="start" class="soft">sure</text><path class="arrow" d="M240 642V690" marker-end="url(#to)"/><text x="230" y="672" text-anchor="end" class="soft">not sure</text><g class="box "><rect x="0" y="694" width="156" height="44"/><text x="13" y="721" class="name">To the .ifcdata</text></g><g class="box "><rect x="172" y="694" width="156" height="44"/><text x="185" y="721" class="name">To a person</text></g></svg>
+<figcaption><b>Figure 14.</b> In both cases the .ifcdata does the counting and follows the relations. The AI does what needs judgement.</figcaption>
+</figure>
+<h3>A language model</h3>
+<p>We gave the same nine tasks about the model of 164 MB to a large and to a small language model, Claude Opus 5.6 and Claude Haiku 5.5. The tasks were to count the doors of a floor, find the doors in a wall, sum up areas, name the system of a pipe, notice that a value is missing, and set a fire rating for five doors. Each model did this once in each of four ways:</p>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">What the AI had</th><th role="columnheader" class="number">Right answers</th><th role="columnheader" class="number">Large model</th><th role="columnheader" class="number">Small model</th><th role="columnheader" class="number">Small model, waiting</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">The <code>.ifc</code> as text</th><td role="cell" class="number" data-head="Right answers">18 of 18</td><td role="cell" class="number" data-head="Large model">7,700 tokens, 79 s</td><td role="cell" class="number" data-head="Small model">35,400 tokens, 456 s</td><td role="cell" class="number" data-head="Small model, waiting">286 s</td></tr>
+<tr role="row"><th role="rowheader">IfcOpenShell in Python, on the <code>.ifc</code></th><td role="cell" class="number" data-head="Right answers">18 of 18</td><td role="cell" class="number" data-head="Large model">6,800 tokens, 118 s</td><td role="cell" class="number" data-head="Small model">15,200 tokens, 178 s</td><td role="cell" class="number" data-head="Small model, waiting">99 s</td></tr>
+<tr role="row"><th role="rowheader">The <code>.ifcdata</code>, only its graph</th><td role="cell" class="number" data-head="Right answers">18 of 18</td><td role="cell" class="number" data-head="Large model">6,600 tokens, 68 s</td><td role="cell" class="number" data-head="Small model">15,000 tokens, 86 s</td><td role="cell" class="number" data-head="Small model, waiting">9 s</td></tr>
+<tr role="row"><th role="rowheader">The <code>.ifcdata</code>, with the functions of IfcOpenShell</th><td role="cell" class="number" data-head="Right answers">18 of 18</td><td role="cell" class="number" data-head="Large model">6,000 tokens, 64 s</td><td role="cell" class="number" data-head="Small model">14,300 tokens, 89 s</td><td role="cell" class="number" data-head="Small model, waiting">13 s</td></tr>
+</tbody></table></div>
+<p>Tokens are the pieces of words that a language model writes. Waiting is the part of the time in which its own programs ran. We found this:</p>
+<ul>
+<li><b>The <code>.ifcdata</code> did not make the answers better.</b> With every way, both models got them right. They know IFC so well that each wrote its own small reader for the text, and it worked. But this cost the small one more than twice the tokens of the other ways.</li>
+<li><b>It took away the waiting.</b> An AI works in many small steps, and each one is a new program that opens the model again. That took IfcOpenShell some seconds each time. The <code>.ifcdata</code> was open at once. It has to be made first, which takes 4.5 seconds, once.</li>
+<li><b>The change stayed small.</b> From the <code>.ifcdata</code> came an <code>.ifc</code> with ten different lines: five new values, and the five lists that they are in. A normal write with IfcOpenShell also wrote the numbers in 22,907 other lines in another way. Their value is the same, but a person can no longer see at once what the AI did.</li>
+</ul>
+<p>One run for each way is a first look and not a study. The runs shared one computer, so the times are only roughly right. One question could be read in two ways, and we counted both as right.</p>
+<h3>First principles, or ready functions?</h3>
+<p>The AI can go along the graph by itself, from the wall to its openings and to the doors in them. Or it can call the functions of IfcOpenShell, such as <code>getPsets</code> and <code>editPset</code>. Both work on the <code>.ifcdata</code>, and here the difference was small: with the functions, the models wrote 5 to 9 percent less.</p>
+<p>In a larger study by others, with 100 tasks, the right answers were also nearly the same with ready tools and with free code, but the tools needed 2.3 to 2.6 times fewer written tokens.<sup><a href="#source-16">16</a></sup> So we would give an AI both: the functions for what people do every day, because the rules are already in them, and the graph for the question that nobody expected.</p>
+<h3>A decision model</h3>
+<p>In September 2026 a new kind of model came out, called Jev. It does not write text. It gets a question with fixed answers, and says which one is right and how sure it is.<sup><a href="#source-17">17</a></sup> Its makers say that it should not count, not follow long chains, and not get much text that does not matter.<sup><a href="#source-18">18</a></sup> A graph can do exactly these things for it:</p>
+<ul>
+<li><b>The graph makes the input small.</b> The facts about one element are about 300 letters: name, type, material, floor, system and properties. The same element as an <code>.ifc</code> of its own has about 30,000.</li>
+<li><b>It can make the decision better.</b> We hid the class of 40 elements and let the small language model choose from 20 classes. From the name alone, 31 were right. With the facts from the graph, 35 were right. Not all of the last five are clear mistakes: the file itself calls a washbasin only a “flow terminal”.</li>
+</ul>
+<p>This was a language model in the place of a decision model. We could not try Jev itself, because it needs an account. For 10,000 such questions with 300 tokens each, its list price would be about 13 US cents. That is calculated, not measured.</p>
+<p>The 729 devices from section 8 would be a good first job: for each one, pick the class in Brick. What the model is sure of goes into the <code>.ifcdata</code> as a classification reference, where the function for Brick already looks first. A person looks at the rest. <span class="state idea">Proposed</span></p>
+
+<h2 id="measured">10. What was measured</h2>
+<p>The numbers for sections 1 to 7 come from two models: the small house, which is invented, and a real building with 766,998 objects in IFC4. They were measured on one Windows computer, in Node for the <code>.ifcdata</code> and in Python for USD.</p>
 <div class="table"><table role="table">
 <thead><tr role="row"><th role="columnheader"></th><th role="columnheader" class="number">Small house</th><th role="columnheader" class="number">Large model</th></tr></thead>
 <tbody>
@@ -531,7 +608,7 @@
 </ul>
 <p>The files of the house, and the scripts that made them, are <a href="https://github.com/myoualid/bloody-ifc/tree/main/whitepaper/house">in the repository</a>, so everybody can repeat this. How the <code>.ifcdata</code> itself is tested, with models that are made from the schema, is in its documentation.<sup><a href="#source-10">10</a></sup></p>
 
-<h2 id="others">9. What others do</h2>
+<h2 id="others">11. What others do</h2>
 <p>The problem is known, and there are other answers to it. We learned from all of these.</p>
 <div class="table"><table role="table">
 <thead><tr role="row"><th role="columnheader">Work</th><th role="columnheader">What it is</th><th role="columnheader">What is different here</th></tr></thead>
@@ -539,15 +616,18 @@
 <tr role="row"><th role="rowheader">IFC in HDF5</th><td role="cell" data-head="What it is">Krijnen and Beetz wrote IFC objects into HDF5, a format for scientific data, so that a program can read them in any order.<sup><a href="#source-8">8</a></sup></td><td role="cell" data-head="What is different here">The order of the objects comes from the class tree and the graph, and references have both ends. The reader is small enough for a web page</td></tr>
 <tr role="row"><th role="rowheader">Fragments</th><td role="cell" data-head="What it is">An open format by That Open for viewers in a browser. One file has the shapes, the properties and the relations.<sup><a href="#source-9">9</a></sup></td><td role="cell" data-head="What is different here">Shapes and data are two files, because they are read in a different order. The way back to the same <code>.ifc</code> is a part of the format</td></tr>
 <tr role="row"><th role="rowheader">IFC 5</th><td role="cell" data-head="What it is">The next generation of the standard, in JSON and layers.<sup><a href="#source-3">3</a></sup></td><td role="cell" data-head="What is different here">Ours is not a standard and not a new schema. It is a way to store the models that exist</td></tr>
+<tr role="row"><th role="rowheader">IFC for AI</th><td role="cell" data-head="What it is">IfcLLM puts a model into a table database and a graph database, and lets a language model write the questions.<sup><a href="#source-19">19</a></sup> IFC-Copilot gives it tools and lets it write code.<sup><a href="#source-16">16</a></sup></td><td role="cell" data-head="What is different here">One file is the store for everything: viewers, programs and AI. Nothing is translated, so a change goes back into the <code>.ifc</code></td></tr>
 <tr role="row"><th role="rowheader">IFC as USD only</th><td role="cell" data-head="What it is">Programs that translate a model into USD, often with its properties as custom data</td><td role="cell" data-head="What is different here">The recipe and the relations are not translated. They stay where they can be asked and changed</td></tr>
 </tbody></table></div>
 
-<h2 id="open">10. What is open</h2>
+<h2 id="open">12. What is open</h2>
 <p>A proposal is only useful if its limits are known. These are the ones that we know:</p>
 <ul>
 <li><b>No USD program asks an <code>.ifcdata</code> today.</b> The link is on the stage, but each program needs a small addition that follows it. In a desktop program this is a plugin.</li>
 <li><b>Only color.</b> Textures, materials with a surface, and lights were not tried. Nor was the place of a model on the map, which an <code>.ifcview</code> does have.</li>
 <li><b>One writer at a time.</b> Two people cannot change the same <code>.ifcdata</code> at once, and there is no way yet to join their changes. USD layers do not solve this, because they only join pictures.</li>
+<li><b>No live building.</b> The sensor in section 8 is invented. No real control system, and none of Google’s tools, was a part of the trial.</li>
+<li><b>A small test with AI.</b> It was one model of a building, nine tasks, and one run for each way. No decision model was tried.</li>
 <li><b>Three schemas.</b> IFC 2x3, IFC 4 and IFC 4.3 work. Others give an error.</li>
 <li><b>The formats are young.</b> Both can still change, and then the files have to be made again. So the <code>.ifc</code> is the file to keep.</li>
 </ul>
@@ -556,6 +636,8 @@
 <li>Agree on the few names on the stage: the UUID as the path, <code>ifc:class</code>, <code>ifc:globalId</code>, and the link to the <code>.ifcdata</code>.</li>
 <li>Write the USD plugin that opens an <code>.ifcview</code> as a payload, and measure it with the large model.</li>
 <li>Add the place on the map, so that models of different sites stand right in one scene.</li>
+<li>Bring the functions for Brick to TypeScript. In Python they exist, and in a web page they do not.</li>
+<li>Let a decision model pick the missing classes, and count how often a person agrees.</li>
 <li>Bring what we measured to buildingSMART, as experience for a streaming format of IFC.</li>
 </ol>
 <p>IFC does not have to become smaller, simpler or less exact to be fast. It only has to be asked in the right way.</p>
@@ -573,6 +655,14 @@
 <li id="source-9"><a href="https://github.com/ThatOpen/engine_fragment">That Open, Fragments</a></li>
 <li id="source-10"><a href="https://myoualid.github.io/bloody-ifc/">Bloody IFC, how an .ifcdata works: the format byte by byte, and how it is tested</a></li>
 <li id="source-11"><a href="https://github.com/IfcOpenShell/IfcOpenShell">IfcOpenShell</a></li>
+<li id="source-12"><a href="https://raw.githubusercontent.com/BrickSchema/Brick/master/support/ref-schema.ttl">Brick, the schema for references to other sources, with IFC among them</a></li>
+<li id="source-13"><a href="https://github.com/IfcOpenShell/IfcOpenShell/blob/v0.9.0/src/bonsai/bonsai/core/brick.py">Bonsai, how it links IFC and Brick</a></li>
+<li id="source-14"><a href="https://github.com/google/digitalbuildings/blob/master/ontology/docs/building_config.md">Google, Digital Buildings, the building configuration</a></li>
+<li id="source-15"><a href="https://github.com/buildingSMART/bSDD/blob/master/Documentation/bSDD%20API.md">buildingSMART, the programming interface of the data dictionary (bSDD)</a></li>
+<li id="source-16"><a href="https://tsesterh.github.io/papers/IFC-Copilot.pdf">IFC-Copilot, a study of AI agents that work on IFC models (PDF)</a></li>
+<li id="source-17"><a href="https://docs.typesafe.ai/introduction">TypeSafe AI, introduction to Jev</a></li>
+<li id="source-18"><a href="https://docs.typesafe.ai/model-jaggedness.md">TypeSafe AI, what Jev is not good at</a></li>
+<li id="source-19"><a href="https://arxiv.org/html/2605.13236">IfcLLM, questions to IFC models in plain language, 2026</a></li>
 </ol>
 <p class="soft">The pictures and numbers without a source were made for this paper. This page was made with the help of an AI tool. License: LGPL-3.0-or-later.</p>
 </main>
