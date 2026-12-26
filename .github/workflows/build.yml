@@ -93,7 +93,13 @@ jobs:
         run: node build.mjs test native
 
       - name: Test the program, C++ and Python
-        run: node --test tests/native.test.mjs
+        run: |
+          # the clang++ of Visual Studio fits its headers, and the other one of the runner can be too old for them
+          if [ "$RUNNER_OS" = Windows ]; then
+            export CXX=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -find 'VC\Tools\Llvm\x64\bin\clang++.exe' | tr -d '\r')
+            "$CXX" --version
+          fi
+          node --test tests/native.test.mjs
 
       - name: Pack
         env:
