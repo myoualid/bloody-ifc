@@ -333,26 +333,24 @@
   <li><b>As a cache.</b> The program makes the <code>.ifcdata</code> when it needs one, asks it, and never changes it. The <code>.ifc</code> is always the source. When there is a new <code>.ifc</code>, the program makes a new <code>.ifcdata</code>. This is right for a viewer or a report.</li>
   <li><b>As a working copy.</b> The program changes the <code>.ifcdata</code> and saves it, which takes milliseconds. From the first save on, the <code>.ifcdata</code> is newer than the <code>.ifc</code>. When the work is done, the program writes the <code>.ifc</code> again. This is right for an editor.</li>
 </ul>
-<p>An <code>.ifcdata</code> does not have the text of the <code>.ifc</code> in it, and it does not know from which file it came. So a program that uses it as a cache needs a way to see that the <code>.ifc</code> has changed.</p>
-<p>A fingerprint does this. It is a short code, such as <code>414e50ccd8a029ca</code>, that is calculated from all bytes of the <code>.ifc</code>. When the <code>.ifc</code> changes, its fingerprint is another one. The program puts the fingerprint into the name of the <code>.ifcdata</code>:</p>
+<p>An <code>.ifcdata</code> does not have the text of the <code>.ifc</code> in it, and it does not know from which file it came. So a program that uses it as a cache needs a way to see that the <code>.ifc</code> has changed. This must not take time, because a cache is there to be fast.</p>
+<p>The disk already has the answer: it knows the size and the date of each file, so nothing has to be read. The program puts both into the name of the <code>.ifcdata</code>:</p>
 <ul>
-  <li>It calculates the fingerprint of the <code>.ifc</code> that is there now.</li>
-  <li>If there is an <code>.ifcdata</code> with this fingerprint in its name, it fits, and the program opens it.</li>
+  <li>It asks the disk for the size and the date of the <code>.ifc</code>.</li>
+  <li>If there is an <code>.ifcdata</code> with both in its name, it fits, and the program opens it.</li>
   <li>If there is none, the <code>.ifc</code> is new or was changed, and the program makes a new <code>.ifcdata</code>. The old one can be deleted.</li>
 </ul>
-<pre tabindex="0">import hashlib, os, ifcdata
+<pre tabindex="0">import os, ifcdata
 
 def open_cache(ifc):
-    code = hashlib.sha256()
-    with open(ifc, "rb") as text:
-        while part := text.read(1 &lt;&lt; 20):   <span class="faint"># 1 MB at a time</span>
-            code.update(part)
-    data = f"{ifc}.{code.hexdigest()[:16]}.ifcdata"
+    disk = os.stat(ifc)
+    data = f"{ifc}.{disk.st_size}-{disk.st_mtime_ns}.ifcdata"
     if not os.path.exists(data):
         ifcdata.pack(ifc, data + ".part")   <span class="faint"># a name for a file that is not complete yet</span>
         os.replace(data + ".part", data)
     return ifcdata.open(data)</pre>
-<p>To calculate the fingerprint, the program reads the whole <code>.ifc</code> once. For the model of 164 MB that takes 0.13 seconds in Python and 0.8 seconds in a browser, with only a small part in memory at a time.</p>
+<p>For the model of 164 MB, all of this takes less than 1 millisecond when the <code>.ifcdata</code> is there. In a browser, <code>file.size</code> and <code>file.lastModified</code> give the same two values.</p>
+<p>A copy of the <code>.ifc</code> can have another date. Then the program makes the <code>.ifcdata</code> once more, and that is all. A code that is calculated from the content (a hash) would find the first one again, but for that the program has to read the whole <code>.ifc</code> each time: 0.13 seconds in Python, and 0.8 seconds in a browser.</p>
 
 <h3 id="back">What the way back keeps</h3>
 <p>Pack an <code>.ifc</code> and write it again, and it has the same entities with the same ids, classes and values, and the same header. These things are different:</p>
@@ -1106,7 +1104,6 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th>Segment</th><td>A part of a block, with rows of one class or a part of one table.</td></tr>
     <tr><th>Directory</th><td>The list at the end of the file that says where each block is, and what it begins with.</td></tr>
     <tr><th>Cache</th><td>A copy that is only there to be faster. It can be deleted at any time.</td></tr>
-    <tr><th>Fingerprint</th><td>A short code that is calculated from all bytes of a file, also called a hash. A file with another content has another code.</td></tr>
     <tr><th>Core</th><td>Our code in Blood that has all the logic. A package is the thin part around it for one language.</td></tr>
     <tr><th>Data model</th><td>How a program keeps the entities, so that other code can ask for them.</td></tr>
     <tr><th>Iterator, mapping, kernel</th><td>The three parts of IfcOpenShell that make shapes: one takes the products, one reads their IFC classes, and one calculates.</td></tr>
