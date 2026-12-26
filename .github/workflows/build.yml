@@ -216,6 +216,7 @@ jobs:
         run: |
           mkdir -p site/demo/packages/js
           cp docs/* site/
+          cp -r whitepaper site/
           cp -r index.html viewer site/demo/
           tar -xzf "$RUNNER_TEMP"/package/*.tgz -C site/demo/packages/js --strip-components=1 package/dist
 

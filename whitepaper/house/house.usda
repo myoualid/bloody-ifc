@@ -1,0 +1,316 @@
+#usda 1.0
+(
+    defaultPrim = "Model"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Model" (
+    assetInfo = {
+        asset identifier = @./house.ifcdata@
+        string name = "house"
+    }
+    kind = "component"
+)
+{
+    def Xform "_0fd630f1_f29d_4da9_953f_48f1a09f76b5" (
+        displayName = "Lawn"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_7>
+    )
+    {
+        custom uniform token ifc:class = "IfcGeographicElement"
+        custom uniform string ifc:globalId = "0FrZ3nyfrDgPK$IF6WdtQr"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, -0.3499999940395355, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_8e81973e_0bec_47b0_b898_d190f9ebdacc" (
+        displayName = "Floor"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_8>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "2EWPS_2_n7iBYOqP3vwzhC"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, -0.25, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_92276658_1e27_41c0_8a6a_63ec24ede6a4" (
+        displayName = "Terrace"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_1>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "2I9sPO7YT1m8fgO_maxUQa"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (3.4000000953674316, -2.4000000953674316, -0.25, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_ae97ba94_d0ed_482f_8f6d_05584ef8aa38" (
+        displayName = "South wall"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_3>
+    )
+    {
+        custom uniform token ifc:class = "IfcWall"
+        custom uniform string ifc:globalId = "2kbxgKqEr8Buzj1LXE_Aeu"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.30000001192092896, 0, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_923a7369_94e3_4f91_9a61_dbe22e44158b" (
+        displayName = "North wall"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_10>
+    )
+    {
+        custom uniform token ifc:class = "IfcWall"
+        custom uniform string ifc:globalId = "2IEdDfbEDFaPfXs_8kH1MB"
+        matrix4d xformOp:transform = ( (-1, 1.2246468525851679e-16, 0, 0), (-1.2246468525851679e-16, -1, 0, 0), (0, 0, 1, 0), (8.699999809265137, 6, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_18f135d2_5f55_4203_b018_50c5a38fd547" (
+        displayName = "East wall"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_15>
+    )
+    {
+        custom uniform token ifc:class = "IfcWall"
+        custom uniform string ifc:globalId = "0OyJNINrL20x0OKCMZZzL7"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, 1, 0, 0), (-1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (9, 0, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_907a70c3_1012_4037_b64c_e4228c38fb29" (
+        displayName = "West wall"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_15>
+    )
+    {
+        custom uniform token ifc:class = "IfcWall"
+        custom uniform string ifc:globalId = "2GUd334190DxPCv2ACEFif"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, -1, 0, 0), (1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (0, 6, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_7f150524_34b9_45df_9e77_69b10f4205b4" (
+        displayName = "Inner wall"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_5>
+    )
+    {
+        custom uniform token ifc:class = "IfcWall"
+        custom uniform string ifc:globalId = "1$5GKaDBb5tvvtQR4FGWMq"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, 1, 0, 0), (-1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (3.200000047683716, 0.30000001192092896, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_c6f87718_6d76_407e_881e_d162ae2eb154" (
+        displayName = "Attic floor"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_14>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "36_7SORNP0VeWUqMAkBh5K"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.30000001192092896, 0.30000001192092896, 2.4000000953674316, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_4cdd2055_930d_4eaf_94f4_733f3e7d1bfb" (
+        displayName = "Front door"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_0>
+    )
+    {
+        custom uniform token ifc:class = "IfcDoor"
+        custom uniform string ifc:globalId = "1CtI1LamrEhvJqSpy_VHlx"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (1.100000023841858, 0.10999999940395355, 0, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_5790f82e_c1d3_4cff_aa3a_f4d46b0a18e8" (
+        displayName = "Terrace window"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_4>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "1NaFWkmTDC$wewzDHh2XZe"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (4, 0.10999999940395355, 0.019999999552965164, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_57124242_5051_41cc_917f_9acae01f5057" (
+        displayName = "Kitchen window"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_11>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "1N4a92K551p95$cihW7r1N"
+        matrix4d xformOp:transform = ( (-1, 1.2246468525851679e-16, 0, 0), (-1.2246468525851679e-16, -1, 0, 0), (0, 0, 1, 0), (7.800000190734863, 5.889999866485596, 1, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_10a3d6b2_aa05_411a_b271_5945795e8229" (
+        displayName = "Bath window"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_6>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "0GezQogWL16h9nMKLvNe8f"
+        matrix4d xformOp:transform = ( (-1, 1.2246468525851679e-16, 0, 0), (-1.2246468525851679e-16, -1, 0, 0), (0, 0, 1, 0), (2.4000000953674316, 5.889999866485596, 1.2999999523162842, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_58d5563d_ab2c_431e_a315_128862c33a4f" (
+        displayName = "Living window"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_9>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "1OrLOzgon37gCL4eXYmpfF"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, 1, 0, 0), (-1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (8.890000343322754, 2.0999999046325684, 0.8999999761581421, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_65dc9f50_3f63_4f83_bd05_61e6211c70cf" (
+        displayName = "Study window"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_9>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "1bt9zGFsDFWxq5OUOX773F"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, -1, 0, 0), (1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (0.10999999940395355, 3.9000000953674316, 0.8999999761581421, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_8cdb305f_dd2e_4609_ae36_aab0d1bc52d9" (
+        displayName = "Attic window east"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_16>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "2Csp1VtIv62Qusgh3Hl5BP"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, 1, 0, 0), (-1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (8.890000343322754, 2.4000000953674316, 3, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_a8948c89_3b61_4676_a6bb_7dbd2d1c9af0" (
+        displayName = "Attic window west"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_16>
+    )
+    {
+        custom uniform token ifc:class = "IfcWindow"
+        custom uniform string ifc:globalId = "2eb8o9Es56TgQxVRqj79hm"
+        matrix4d xformOp:transform = ( (6.123234262925839e-17, -1, 0, 0), (1, 6.123234262925839e-17, 0, 0), (0, 0, 1, 0), (0.10999999940395355, 3.5999999046325684, 3, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_482c9cbc_4343_4cc5_aeae_05cf96d0cc5f" (
+        displayName = "Roof south"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_17>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "18B9oyGqDCnQwk1S_MqCnV"
+        matrix4d xformOp:transform = ( (0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0), (-0.44999998807907104, 0, 2.5999999046325684, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_88daf401_6b40_43ef_a54b_0c4e010c4759" (
+        displayName = "Roof north"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_17>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "28slG1Qq13xwLB34u134TP"
+        matrix4d xformOp:transform = ( (0, -1, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0), (9.449999809265137, 6, 2.5999999046325684, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_519088f5_90fb_4d11_9c1c_aaf75e8766ed" (
+        displayName = "Chimney"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_18>
+    )
+    {
+        custom uniform token ifc:class = "IfcChimney"
+        custom uniform string ifc:globalId = "1Ha8ZraFjD4PmSglTUXsRj"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (6.599999904632568, 3.700000047683716, 3.5999999046325684, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_dbf4a8b2_b0c4_412d_a020_3626f3fe39c0" (
+        displayName = "Post 1"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_2>
+    )
+    {
+        custom uniform token ifc:class = "IfcColumn"
+        custom uniform string ifc:globalId = "3RzAYoiCH1BQ0WDYRp$Zd0"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (3.5999999046325684, -2.299999952316284, -0.05000000074505806, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_a7abe1c2_9e1a_4ef4_b341_e07a83f73f16" (
+        displayName = "Post 2"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_2>
+    )
+    {
+        custom uniform token ifc:class = "IfcColumn"
+        custom uniform string ifc:globalId = "2dg_72dXfEzBD1u7g3zpyM"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (5.949999809265137, -2.299999952316284, -0.05000000074505806, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_74e69a5d_0dd2_4a65_bd62_8881ad1b72db" (
+        displayName = "Post 3"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_2>
+    )
+    {
+        custom uniform token ifc:class = "IfcColumn"
+        custom uniform string ifc:globalId = "1qvffT3T9APRrYY86j6tBR"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (8.300000190734863, -2.299999952316284, -0.05000000074505806, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_f3aed0b6_c7ac_4491_9ef8_8334e647cb8f" (
+        displayName = "Beam"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_12>
+    )
+    {
+        custom uniform token ifc:class = "IfcBeam"
+        custom uniform string ifc:globalId = "3phj2snwn4aPxuWpJcHykF"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (3.450000047683716, -2.299999952316284, 2.3299999237060547, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+
+    def Xform "_8f2c6ec8_cc41_49a3_ae3a_2b7fdfe01893" (
+        displayName = "Canopy"
+        instanceable = true
+        prepend payload = @./house.shapes.usdc@</Meshes/M_13>
+    )
+    {
+        custom uniform token ifc:class = "IfcSlab"
+        custom uniform string ifc:globalId = "2FB6x8p459ewuwAt$Vu1YJ"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (3.299999952316284, -2.5199999809265137, 2.5299999713897705, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+}
+

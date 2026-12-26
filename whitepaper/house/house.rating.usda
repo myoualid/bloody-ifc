@@ -1,0 +1,47 @@
+#usda 1.0
+
+over "Model"
+{
+    over "_4cdd2055_930d_4eaf_94f4_733f3e7d1bfb"
+    {
+        color3f[] primvars:displayColor = [(0.694, 0.263, 0)] (
+            interpolation = "constant"
+        )
+    }
+
+    over "_ae97ba94_d0ed_482f_8f6d_05584ef8aa38"
+    {
+        color3f[] primvars:displayColor = [(0, 0.195, 0.102)] (
+            interpolation = "constant"
+        )
+    }
+
+    over "_923a7369_94e3_4f91_9a61_dbe22e44158b"
+    {
+        color3f[] primvars:displayColor = [(0, 0.195, 0.102)] (
+            interpolation = "constant"
+        )
+    }
+
+    over "_18f135d2_5f55_4203_b018_50c5a38fd547"
+    {
+        color3f[] primvars:displayColor = [(0.694, 0.263, 0)] (
+            interpolation = "constant"
+        )
+    }
+
+    over "_907a70c3_1012_4037_b64c_e4228c38fb29"
+    {
+        color3f[] primvars:displayColor = [(0, 0.195, 0.102)] (
+            interpolation = "constant"
+        )
+    }
+
+    over "_7f150524_34b9_45df_9e77_69b10f4205b4"
+    {
+        color3f[] primvars:displayColor = [(0.694, 0.263, 0)] (
+            interpolation = "constant"
+        )
+    }
+}
+

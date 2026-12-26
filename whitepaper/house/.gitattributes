@@ -1,0 +1,2 @@
+# The .ifcdata gives this .ifc back byte by byte, so git must not change its line ends.
+*.ifc -text
