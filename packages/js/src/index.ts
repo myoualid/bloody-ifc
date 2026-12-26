@@ -42,7 +42,7 @@ export async function write(ifc: Input): Promise<Uint8Array<ArrayBuffer>>;
 /** Makes the `.ifcdata` of an `.ifc` part by part, and gives its size. A part is only there during the call. */
 export async function write(ifc: Input, to: (part: Uint8Array) => void): Promise<number>;
 export async function write(ifc: Input, to?: (part: Uint8Array) => void): Promise<Uint8Array<ArrayBuffer> | number> {
-  const source = await sourceOf(ifc);
+  const source = await sourceOf(ifc, 1 << 20);
   // its memory is free after this
   const session = await Session.create();
   return to ? session.pack(source, to) : together(to => session.pack(source, to));
