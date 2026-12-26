@@ -96,6 +96,10 @@
   .tall { display: none; }
   figcaption { color: var(--faint); font-size: .95rem; margin-top: .75rem; max-width: 72ch; }
   .wide { overflow-x: auto; }
+  .example { position: relative; display: block; height: 44rem; border: 1px solid var(--line); background: var(--steel); }
+  .example img, .example iframe { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; object-position: top; }
+  .example b { position: absolute; inset: auto auto 11.5rem 1.25rem; padding: .6rem 1.3rem; border-radius: 3px; background: var(--now); color: #10211e; font-size: 1.2rem; font-weight: 600; }
+  .example:hover b { outline: 2px solid var(--ink); outline-offset: 2px; }
   pre { margin: 0; padding: 1rem 1.15rem; background: var(--steel); overflow-x: auto; line-height: 1.55; tab-size: 2; }
   pre + p { margin-top: 1rem; }
   pre mark { background: var(--now); color: #10211e; }
@@ -190,6 +194,8 @@
   @media (max-width: 44rem) {
     .row { display: none; }
     .tall { display: block; max-width: 24rem; }
+    .example { height: auto; }
+    .example b { bottom: 1rem; }
     .map { --size: 5px; }
     .blocks { gap: 1px; }
     .bars { grid-template-columns: minmax(0, 1fr); }
@@ -214,7 +220,7 @@
   <div class="lead">
     <p>An <b>.ifcdata</b> is a whole IFC file as a store on a disk. A model of 164 MB opens in 2 milliseconds, and each question reads only the parts that have the answer. You can also change it, and IfcOpenShell can make shapes from it. It is made from the <b>.ifc</b>, and the .ifc stays the file that you keep.</p>
   </div>
-  <p class="ways"><a href="demo/">Try it with your own model</a> <a href="https://github.com/myoualid/bloody-ifc">Source code</a> <a href="https://github.com/myoualid/bloody-ifc/releases">Downloads</a></p>
+  <p class="ways"><a href="#example">See it at work</a> <a href="demo/">Try it with your own model</a> <a href="https://github.com/myoualid/bloody-ifc">Source code</a> <a href="https://github.com/myoualid/bloody-ifc/releases">Downloads</a></p>
   <div class="live">
     <div class="map" id="map">
       <noscript>This map needs JavaScript. The rest of the page does not.</noscript>
@@ -237,6 +243,7 @@
   <ul>
     <li><a href="#role">What it is for</a>
       <ul>
+        <li><a href="#example">See it at work</a></li>
         <li><a href="#files">The three files</a></li>
         <li><a href="#source">Which one is the source</a></li>
         <li><a href="#when">Which one to open</a></li>
@@ -326,7 +333,7 @@
 </figure>
 <ol>
   <li><b>Once.</b> IfcOpenShell makes the shapes, and they are saved as an <code>.ifcview</code>. Our core sorts all data into an <code>.ifcdata</code>.</li>
-  <li><b>Each time you work.</b> The <code>.ifcview</code> shows the model. The <code>.ifcdata</code> answers all questions and keeps your changes. The functions <code>util</code> and <code>api</code> of IfcOpenShell work with it, <a href="#ifcopenshell">but its engine is not needed</a>. Only when you change a shape, the engine calculates that one again.</li>
+  <li><b>Each time you work.</b> The <code>.ifcview</code> shows the model. The <code>.ifcdata</code> answers all questions and keeps your changes. The functions <code>util</code> and <code>api</code> of IfcOpenShell work with it, <a href="#ifcopenshell">and most of them do not need its engine</a>. Only when you change a shape, the engine calculates that one again.</li>
   <li><b>When you share it.</b> Our core writes the <code>.ifc</code> again. It is the same file, byte by byte, and only what you changed is different. Until then, your changes are only in the <code>.ifcdata</code>.</li>
 </ol>
 <p>This is how long it takes in a browser, for a model of 164 MB:</p>
@@ -339,6 +346,37 @@
   </tbody>
 </table></div>
 <p style="margin-top:1rem">Without these two files, IfcOpenShell opens the <code>.ifc</code> each time. That takes 0.8 seconds with threads and 3.2 seconds without, and 687 MB of memory. The <code>.ifcdata</code> takes 2 to 16 MB. For a small model, or for one that you open only once, the <code>.ifc</code> alone is enough.</p>
+
+<h3 id="example">See it at work</h3>
+<p>This is a company with 120 building sites and one depot, all over a country of about 550 by 440 km. Each site is a model of its own, with its own <code>.ifcview</code> and <code>.ifcdata</code>, and all of them are in one view. From far, a site is a mark, as large as the number of machines that are there. Click it, and you stand in front of the site. On the day in the picture, 103 sites run. 1,468 of the 1,686 machines are on them, and the depot has the rest. The country, the sites, the machines and the dates are invented.</p>
+<figure>
+  <a class="example" id="start" href="demo/viewer/"><picture><source srcset="example-dark.webp" media="(prefers-color-scheme: dark)"><img src="example.webp" width="1440" height="1056" loading="lazy" alt="A map of an invented country with 120 marks, one for each building site, and a square for the depot in the middle. Lines show the machines that go to a site or come back in one week. In the corner is a small map with north, a scale and the place of the camera."></picture><b>Start the example</b></a>
+  <figcaption>It loads about 18 MB, and needs a browser with WebGPU, such as a current Chrome, Edge or Safari. <a href="demo/viewer/">Open it on a page of its own</a>.</figcaption>
+</figure>
+<p>As <code>.ifc</code>, these 121 models have 774 MB. No step here needs all of that. Each button is a different way to work, and each one needs only a part:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th>What you do</th><th><code>.ifcview</code>, 34 MB in 121 files</th><th><code>.ifcdata</code>, 53 MB in 121 files</th><th>IfcOpenShell</th></tr></thead>
+  <tbody>
+    <tr><th>Make the files of a site</th><td>The viewer writes it</td><td>Our core writes it</td><td>The engine makes 709 shapes in 0.6 seconds</td></tr>
+    <tr><th>Look</th><td>No shapes for the whole country, about 0.3 MB for one site</td><td>22 reads, 198 KB of the depot, to know where each machine is</td><td>Nothing</td></tr>
+    <tr><th>Follow the work of all sites</th><td>Shows and hides its shapes</td><td>1,531 reads, 13.6 MB, for 120 programmes</td><td>Nothing</td></tr>
+    <tr><th>Ask about an element</th><td>Knows which one you clicked</td><td>13 reads, 150 KB of one site</td><td>Its functions, 48 KB</td></tr>
+    <tr><th>Ask all sites for their volume</th><td>Not needed</td><td>1,306 reads, 10.6 MB, in 2.6 seconds</td><td>The same functions</td></tr>
+    <tr><th>Change a name</th><td>Stays as it is</td><td>Keeps the change</td><td>The same functions</td></tr>
+    <tr><th>Move a wall</th><td>Gets one new shape</td><td>Gives an <code>.ifc</code> of 18 KB with only this wall</td><td>The engine makes one shape in 0.03 seconds</td></tr>
+    <tr><th>Write the <code>.ifc</code> of a site</th><td>Not needed</td><td>All of it becomes 5.6 MB, in less than a second</td><td>Nothing</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">This is how 121 models fit into one page:</p>
+<ul>
+  <li><b>The viewer loads what is near.</b> For the whole country it only knows what each file has. The shapes of a site come when you go there.</li>
+  <li><b>Each question goes to the files that can answer it.</b> A click asks one site. Only a question about all sites asks all of them.</li>
+  <li><b>Only a few files are open at a time.</b> Up to six workers share the files. Each one keeps only its last file open, and the ones that you changed. So the data needs 17 MB of memory, however many sites there are.</li>
+  <li><b>What you click goes first.</b> While all sites work on a question, a click on one element still gets its answer in a quarter of a second.</li>
+</ul>
+<p>The files find each other with plain IFC. Each site has its place on the map in its own file, as an <code>IfcMapConversion</code>. A graphics card counts too roughly for that: 250 km from zero, its smallest step is 2 cm. So the zero of the viewer goes with you, and each site is exact. The depot is a model too. It has one <code>IfcTask</code> for each hire: which machine, on which site, from which day to which day. A machine has the same number in all files, so on each day it is in exactly one place. <code>company.ifcfed</code> is the list of all files, and it has the coast.</p>
+<p>The engine is loaded only when a shape is needed. It is 1.8 MB here, because it takes one schema and only the small geometry kernel, Manifold. That makes all shapes of these sites. The package of IfcOpenShell also has OpenCASCADE, which knows more kinds of shapes and has 7.3 MB.</p>
+<p>The models and these parts of IfcOpenShell are in <a href="https://github.com/myoualid/bloody-ifc/tree/main/viewer"><code>viewer/</code></a>, next to the page. Only the viewer comes from npm.</p>
 
 <h3 id="files">The three files</h3>
 <div class="wide"><table class="small">
@@ -1164,6 +1202,7 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th><code>tests/</code></th><td>The model that comes from the schema, and the test of all languages together</td></tr>
     <tr><th><code>docs/</code></th><td>This page</td></tr>
     <tr><th><code>index.html</code></th><td>The <a href="demo/">page to try it</a></td></tr>
+    <tr><th><code>viewer/</code></th><td>The <a href="demo/viewer/">example with the viewer</a>, its 121 models, and the parts of IfcOpenShell that it needs</td></tr>
   </tbody>
 </table></div>
 
@@ -1397,6 +1436,17 @@ $('tabs').onkeydown = ({ key }) => {
   tabs[next].focus();
 };
 open(0);
+
+$('start').onclick = event => {
+  if (innerWidth < 704) return; // on a phone it opens as a page
+  event.preventDefault();
+  const frame = Object.assign(document.createElement('iframe'), { src: 'demo/viewer/', title: 'The example with the viewer' });
+  const place = document.createElement('div');
+  place.className = 'example';
+  place.append(frame);
+  $('start').replaceWith(place);
+  frame.focus();
+};
 
 const tip = event => {
   const text = event.target.closest?.('[data-tip]')?.dataset.tip;

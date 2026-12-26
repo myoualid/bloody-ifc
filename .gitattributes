@@ -1,3 +1,5 @@
 # The tables and the sources have the same bytes on each computer.
 * text=auto eol=lf
 *.wasm binary
+*.ifcdata binary
+*.ifcview binary

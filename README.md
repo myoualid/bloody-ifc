@@ -21,6 +21,8 @@ change it and save it, and IfcOpenShell can make shapes from a part of it.
 
 **[How it works: the format, the process and the numbers](https://myoualid.github.io/bloody-ifc/)**, with a graph that shows what
 is in memory and what is on the disk.
+**[See it at work](https://myoualid.github.io/bloody-ifc/demo/viewer/)** with a viewer, an `.ifcview` and as little of IfcOpenShell as
+possible: see 120 building sites at once, ask them, follow two years of work, change something, and write the `.ifc` again.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
 
 ## What it is for
@@ -30,8 +32,8 @@ It is for large models that you open again and again:
 1. **Once**, a program makes two files from the `.ifc`: an `.ifcview` with all shapes, which IfcOpenShell makes, and an `.ifcdata`
    with all data.
 2. **Each time you work**, it opens only these two, and the `.ifc` stays closed. The `.ifcview` shows the model. The `.ifcdata`
-   answers all questions and keeps your changes. `ifcopenshell.util` and `ifcopenshell.api` work with it, and the engine of
-   IfcOpenShell is only needed when a shape changes.
+   answers all questions and keeps your changes. `ifcopenshell.util` and `ifcopenshell.api` work with it, and most of
+   their functions do not need the engine of IfcOpenShell. It is needed when a shape changes.
 3. **When you share it**, it writes the `.ifc` again. It is [the same file, byte by byte](https://myoualid.github.io/bloody-ifc/#back),
    with its comments and also with its errors. Only what you changed is different.
 
@@ -91,6 +93,7 @@ This is the first release, and the format can still change: keep the `.ifc` of e
 | `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
 | `docs/` | the page that explains it |
 | `index.html` | the page to try it |
+| `viewer/` | the example with the viewer, its 121 models, and the parts of IfcOpenShell that it needs |
 
 It takes Blood 0.0.23, Node, and clang:
 
@@ -106,7 +109,7 @@ npm start                                                   # the page to try it
 
 A change of a schema is `python schema/schema.py schema` and then `node schema/pack.mjs`.
 
-On GitHub, `.github/workflows/build.yml` does all of this on each system for each push to `main`, and puts the two pages on
+On GitHub, `.github/workflows/build.yml` does all of this on each system for each push to `main`, and puts the pages on
 GitHub Pages. Start it by hand with `publish` on, and it puts the version of `packages/js/package.json` on npm and makes a
 release with the other files.
 

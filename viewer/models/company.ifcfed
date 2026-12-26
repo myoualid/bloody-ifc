@@ -1,0 +1,2575 @@
+{
+	"schema": "ifcfed/1",
+	"name": "A company and its building sites",
+	"config": {
+		"unit": {
+			"name": "METRE",
+			"prefix": ""
+		}
+	},
+	"federated_false_origin": {
+		"xyz": [
+			0,
+			0,
+			0
+		],
+		"rz_deg": 0
+	},
+	"home_view": {
+		"target": [
+			27000,
+			-15000,
+			0
+		],
+		"distance": 580000,
+		"yaw": 270,
+		"pitch": 60
+	},
+	"coast": [
+		[
+			279468,
+			0
+		],
+		[
+			284431,
+			5276
+		],
+		[
+			286905,
+			10651
+		],
+		[
+			287163,
+			16008
+		],
+		[
+			286017,
+			21294
+		],
+		[
+			284104,
+			26494
+		],
+		[
+			281467,
+			31578
+		],
+		[
+			277746,
+			36463
+		],
+		[
+			272838,
+			41079
+		],
+		[
+			267532,
+			45495
+		],
+		[
+			263598,
+			50030
+		],
+		[
+			263119,
+			55207
+		],
+		[
+			267395,
+			61541
+		],
+		[
+			276052,
+			69243
+		],
+		[
+			286936,
+			78019
+		],
+		[
+			296936,
+			87121
+		],
+		[
+			303352,
+			95668
+		],
+		[
+			305057,
+			103066
+		],
+		[
+			302839,
+			109299
+		],
+		[
+			298752,
+			114898
+		],
+		[
+			294875,
+			120591
+		],
+		[
+			292197,
+			126833
+		],
+		[
+			290226,
+			133503
+		],
+		[
+			287481,
+			139953
+		],
+		[
+			282506,
+			145387
+		],
+		[
+			274764,
+			149341
+		],
+		[
+			264916,
+			151955
+		],
+		[
+			254371,
+			153888
+		],
+		[
+			244461,
+			155914
+		],
+		[
+			235770,
+			158481
+		],
+		[
+			227991,
+			161494
+		],
+		[
+			220339,
+			164467
+		],
+		[
+			212181,
+			166919
+		],
+		[
+			203449,
+			168730
+		],
+		[
+			194603,
+			170222
+		],
+		[
+			186212,
+			171895
+		],
+		[
+			178497,
+			174023
+		],
+		[
+			171167,
+			176411
+		],
+		[
+			163664,
+			178515
+		],
+		[
+			155632,
+			179894
+		],
+		[
+			147273,
+			180684
+		],
+		[
+			139314,
+			181747
+		],
+		[
+			132586,
+			184319
+		],
+		[
+			127473,
+			189304
+		],
+		[
+			123580,
+			196609
+		],
+		[
+			119851,
+			204954
+		],
+		[
+			115076,
+			212347
+		],
+		[
+			108488,
+			217005
+		],
+		[
+			100111,
+			218245
+		],
+		[
+			90677,
+			216835
+		],
+		[
+			81183,
+			214609
+		],
+		[
+			72380,
+			213552
+		],
+		[
+			64472,
+			214851
+		],
+		[
+			57155,
+			218436
+		],
+		[
+			49912,
+			223219
+		],
+		[
+			42346,
+			227836
+		],
+		[
+			34338,
+			231419
+		],
+		[
+			25993,
+			233943
+		],
+		[
+			17461,
+			235999
+		],
+		[
+			8806,
+			238191
+		],
+		[
+			0,
+			240593
+		],
+		[
+			-8969,
+			242621
+		],
+		[
+			-18009,
+			243400
+		],
+		[
+			-26926,
+			242340
+		],
+		[
+			-35543,
+			239538
+		],
+		[
+			-43811,
+			235716
+		],
+		[
+			-51820,
+			231751
+		],
+		[
+			-59688,
+			228117
+		],
+		[
+			-67407,
+			224631
+		],
+		[
+			-74800,
+			220691
+		],
+		[
+			-81658,
+			215865
+		],
+		[
+			-87994,
+			210420
+		],
+		[
+			-94224,
+			205411
+		],
+		[
+			-101087,
+			202202
+		],
+		[
+			-109286,
+			201662
+		],
+		[
+			-119017,
+			203528
+		],
+		[
+			-129687,
+			206324
+		],
+		[
+			-140038,
+			207964
+		],
+		[
+			-148693,
+			206711
+		],
+		[
+			-154835,
+			201996
+		],
+		[
+			-158647,
+			194639
+		],
+		[
+			-161239,
+			186376
+		],
+		[
+			-164086,
+			178975
+		],
+		[
+			-168280,
+			173435
+		],
+		[
+			-174039,
+			169677
+		],
+		[
+			-180734,
+			166839
+		],
+		[
+			-187394,
+			163917
+		],
+		[
+			-193348,
+			160354
+		],
+		[
+			-198594,
+			156231
+		],
+		[
+			-203678,
+			152031
+		],
+		[
+			-209194,
+			148179
+		],
+		[
+			-215275,
+			144705
+		],
+		[
+			-221438,
+			141230
+		],
+		[
+			-226896,
+			137266
+		],
+		[
+			-231133,
+			132577
+		],
+		[
+			-234303,
+			127349
+		],
+		[
+			-237161,
+			122051
+		],
+		[
+			-240512,
+			117087
+		],
+		[
+			-244534,
+			112485
+		],
+		[
+			-248462,
+			107849
+		],
+		[
+			-250896,
+			102606
+		],
+		[
+			-250627,
+			96389
+		],
+		[
+			-247460,
+			89312
+		],
+		[
+			-242508,
+			81933
+		],
+		[
+			-237676,
+			74956
+		],
+		[
+			-234577,
+			68825
+		],
+		[
+			-233511,
+			63493
+		],
+		[
+			-233139,
+			58479
+		],
+		[
+			-231114,
+			53191
+		],
+		[
+			-225374,
+			47288
+		],
+		[
+			-215388,
+			40880
+		],
+		[
+			-202632,
+			34459
+		],
+		[
+			-190020,
+			28610
+		],
+		[
+			-180601,
+			23710
+		],
+		[
+			-176221,
+			19770
+		],
+		[
+			-176883,
+			16495
+		],
+		[
+			-181059,
+			13480
+		],
+		[
+			-186697,
+			10408
+		],
+		[
+			-192262,
+			7137
+		],
+		[
+			-197220,
+			3658
+		],
+		[
+			-201775,
+			0
+		],
+		[
+			-206173,
+			-3824
+		],
+		[
+			-210125,
+			-7800
+		],
+		[
+			-212789,
+			-11862
+		],
+		[
+			-213323,
+			-15882
+		],
+		[
+			-211607,
+			-19733
+		],
+		[
+			-208571,
+			-23399
+		],
+		[
+			-205854,
+			-27025
+		],
+		[
+			-204935,
+			-30855
+		],
+		[
+			-206273,
+			-35078
+		],
+		[
+			-209026,
+			-39673
+		],
+		[
+			-211571,
+			-44391
+		],
+		[
+			-212538,
+			-48916
+		],
+		[
+			-211718,
+			-53106
+		],
+		[
+			-210273,
+			-57174
+		],
+		[
+			-210075,
+			-61636
+		],
+		[
+			-212537,
+			-67028
+		],
+		[
+			-217640,
+			-73531
+		],
+		[
+			-223760,
+			-80758
+		],
+		[
+			-228414,
+			-87847
+		],
+		[
+			-229532,
+			-93869
+		],
+		[
+			-226532,
+			-98330
+		],
+		[
+			-220601,
+			-101476
+		],
+		[
+			-214062,
+			-104210
+		],
+		[
+			-209201,
+			-107662
+		],
+		[
+			-207231,
+			-112635
+		],
+		[
+			-207917,
+			-119261
+		],
+		[
+			-209977,
+			-127031
+		],
+		[
+			-211919,
+			-135159
+		],
+		[
+			-212783,
+			-143029
+		],
+		[
+			-212378,
+			-150435
+		],
+		[
+			-210992,
+			-157490
+		],
+		[
+			-208860,
+			-164307
+		],
+		[
+			-205833,
+			-170708
+		],
+		[
+			-201446,
+			-176209
+		],
+		[
+			-195329,
+			-180312
+		],
+		[
+			-187610,
+			-182908
+		],
+		[
+			-178997,
+			-184480
+		],
+		[
+			-170454,
+			-185920
+		],
+		[
+			-162641,
+			-187996
+		],
+		[
+			-155515,
+			-190796
+		],
+		[
+			-148339,
+			-193521
+		],
+		[
+			-140127,
+			-194802
+		],
+		[
+			-130246,
+			-193422
+		],
+		[
+			-118814,
+			-189026
+		],
+		[
+			-106661,
+			-182398
+		],
+		[
+			-94884,
+			-175086
+		],
+		[
+			-84279,
+			-168582
+		],
+		[
+			-75004,
+			-163511
+		],
+		[
+			-66627,
+			-159324
+		],
+		[
+			-58509,
+			-154671
+		],
+		[
+			-50254,
+			-148272
+		],
+		[
+			-41938,
+			-139755
+		],
+		[
+			-34015,
+			-129998
+		],
+		[
+			-27000,
+			-120750
+		],
+		[
+			-21147,
+			-113780
+		],
+		[
+			-16326,
+			-110027
+		],
+		[
+			-12136,
+			-109224
+		],
+		[
+			-8151,
+			-110167
+		],
+		[
+			-4119,
+			-111408
+		],
+		[
+			0,
+			-111929
+		],
+		[
+			4119,
+			-111421
+		],
+		[
+			8144,
+			-110066
+		],
+		[
+			12008,
+			-108078
+		],
+		[
+			15634,
+			-105363
+		],
+		[
+			18882,
+			-101589
+		],
+		[
+			21598,
+			-96593
+		],
+		[
+			23766,
+			-90829
+		],
+		[
+			25650,
+			-85477
+		],
+		[
+			27809,
+			-82047
+		],
+		[
+			30886,
+			-81648
+		],
+		[
+			35278,
+			-84361
+		],
+		[
+			40870,
+			-89097
+		],
+		[
+			47044,
+			-94100
+		],
+		[
+			53007,
+			-97811
+		],
+		[
+			58264,
+			-99635
+		],
+		[
+			62947,
+			-100146
+		],
+		[
+			67763,
+			-100631
+		],
+		[
+			73548,
+			-102245
+		],
+		[
+			80684,
+			-105260
+		],
+		[
+			88738,
+			-108870
+		],
+		[
+			96576,
+			-111632
+		],
+		[
+			102932,
+			-112272
+		],
+		[
+			107108,
+			-110389
+		],
+		[
+			109390,
+			-106648
+		],
+		[
+			110917,
+			-102389
+		],
+		[
+			113078,
+			-98911
+		],
+		[
+			116785,
+			-96855
+		],
+		[
+			122055,
+			-96019
+		],
+		[
+			128133,
+			-95642
+		],
+		[
+			134027,
+			-94936
+		],
+		[
+			139108,
+			-93506
+		],
+		[
+			143359,
+			-91432
+		],
+		[
+			147172,
+			-89035
+		],
+		[
+			150854,
+			-86530
+		],
+		[
+			154273,
+			-83851
+		],
+		[
+			156923,
+			-80758
+		],
+		[
+			158422,
+			-77124
+		],
+		[
+			159094,
+			-73183
+		],
+		[
+			160176,
+			-69527
+		],
+		[
+			163389,
+			-66819
+		],
+		[
+			170037,
+			-65395
+		],
+		[
+			180129,
+			-65011
+		],
+		[
+			192106,
+			-64905
+		],
+		[
+			203432,
+			-64156
+		],
+		[
+			211783,
+			-62138
+		],
+		[
+			216226,
+			-58793
+		],
+		[
+			217677,
+			-54601
+		],
+		[
+			218389,
+			-50263
+		],
+		[
+			220712,
+			-46309
+		],
+		[
+			225847,
+			-42865
+		],
+		[
+			233290,
+			-39672
+		],
+		[
+			241255,
+			-36324
+		],
+		[
+			247808,
+			-32533
+		],
+		[
+			252010,
+			-28273
+		],
+		[
+			254405,
+			-23724
+		],
+		[
+			256586,
+			-19103
+		],
+		[
+			260164,
+			-14503
+		],
+		[
+			265779,
+			-9866
+		],
+		[
+			272737,
+			-5059
+		]
+	],
+	"groups": [
+		{
+			"id": "48bbf4e2-526b-5348-a80c-d308dcacd685",
+			"display_name": "Depot"
+		},
+		{
+			"id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"display_name": "Building sites"
+		}
+	],
+	"models": [
+		{
+			"id": "4bf45c63-81a0-58ea-af47-c2cdf70dfc81",
+			"display_name": "Depot",
+			"source": {
+				"connector": "local",
+				"path": "S000.ifcview"
+			},
+			"group_id": "48bbf4e2-526b-5348-a80c-d308dcacd685",
+			"ifcdata": {
+				"path": "S000.ifcdata",
+				"size": 691964
+			}
+		},
+		{
+			"id": "4ea3d5c1-40de-59cf-a614-d52c8686d68b",
+			"display_name": "Alder Court",
+			"source": {
+				"connector": "local",
+				"path": "S001.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S001.ifcdata",
+				"size": 362840
+			}
+		},
+		{
+			"id": "bbd8cae6-ef03-55d0-aa00-afe6a0c52468",
+			"display_name": "Heather Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S002.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S002.ifcdata",
+				"size": 503126
+			}
+		},
+		{
+			"id": "11b0d8ea-89cb-59d5-acbe-ccca91cd80c7",
+			"display_name": "Ivy Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S003.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S003.ifcdata",
+				"size": 478347
+			}
+		},
+		{
+			"id": "8d30baef-1e0b-5715-ad41-b2630580981d",
+			"display_name": "Willow Corner",
+			"source": {
+				"connector": "local",
+				"path": "S004.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S004.ifcdata",
+				"size": 398789
+			}
+		},
+		{
+			"id": "31645528-ed68-50eb-a448-e7e477e9ea7d",
+			"display_name": "Ash Court",
+			"source": {
+				"connector": "local",
+				"path": "S005.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S005.ifcdata",
+				"size": 493459
+			}
+		},
+		{
+			"id": "f8491bb2-8e06-53e6-a071-04d9db50df05",
+			"display_name": "Fern Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S006.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S006.ifcdata",
+				"size": 373985
+			}
+		},
+		{
+			"id": "f3c77cec-b80f-5a13-a1c9-190eac468763",
+			"display_name": "Clover Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S007.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S007.ifcdata",
+				"size": 353228
+			}
+		},
+		{
+			"id": "530d72b2-fd76-5aa8-a4b1-bdbbcadbb2bb",
+			"display_name": "Alder Yard",
+			"source": {
+				"connector": "local",
+				"path": "S008.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S008.ifcdata",
+				"size": 385282
+			}
+		},
+		{
+			"id": "f62302d5-03ce-50bc-a4bc-918621cf5271",
+			"display_name": "Heather Corner",
+			"source": {
+				"connector": "local",
+				"path": "S009.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S009.ifcdata",
+				"size": 353986
+			}
+		},
+		{
+			"id": "e57df636-ddbe-5608-a244-5073a3f6f255",
+			"display_name": "Aspen Court",
+			"source": {
+				"connector": "local",
+				"path": "S010.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S010.ifcdata",
+				"size": 512542
+			}
+		},
+		{
+			"id": "47da61d1-c8ad-5dc6-a381-9464c8f5bd55",
+			"display_name": "Ivy Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S011.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S011.ifcdata",
+				"size": 525703
+			}
+		},
+		{
+			"id": "f0f544d9-6a92-54a8-a14e-c50c912f495d",
+			"display_name": "Ash Yard",
+			"source": {
+				"connector": "local",
+				"path": "S012.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S012.ifcdata",
+				"size": 482529
+			}
+		},
+		{
+			"id": "c1343d39-b617-5955-a8d7-53cca3d0ce62",
+			"display_name": "Fern Corner",
+			"source": {
+				"connector": "local",
+				"path": "S013.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S013.ifcdata",
+				"size": 474313
+			}
+		},
+		{
+			"id": "7404c9df-f394-5172-ad46-372f4815e0dc",
+			"display_name": "Beech Court",
+			"source": {
+				"connector": "local",
+				"path": "S014.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S014.ifcdata",
+				"size": 513140
+			}
+		},
+		{
+			"id": "14f0afe1-aaef-5bad-af40-51a196bd198e",
+			"display_name": "Clover Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S015.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S015.ifcdata",
+				"size": 517519
+			}
+		},
+		{
+			"id": "3c78d7ef-2130-5534-a5ef-e5f10a987c3c",
+			"display_name": "Alder Place",
+			"source": {
+				"connector": "local",
+				"path": "S016.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S016.ifcdata",
+				"size": 356552
+			}
+		},
+		{
+			"id": "aaede63b-0d1d-593a-a65b-a780d2762b6a",
+			"display_name": "Aspen Yard",
+			"source": {
+				"connector": "local",
+				"path": "S017.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S017.ifcdata",
+				"size": 495805
+			}
+		},
+		{
+			"id": "b87c5d32-4611-56f9-a110-b65f3005a485",
+			"display_name": "Ivy Corner",
+			"source": {
+				"connector": "local",
+				"path": "S018.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S018.ifcdata",
+				"size": 361713
+			}
+		},
+		{
+			"id": "904359a2-8b90-52f8-ac2c-06bf7d775c05",
+			"display_name": "Birch Court",
+			"source": {
+				"connector": "local",
+				"path": "S019.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S019.ifcdata",
+				"size": 362334
+			}
+		},
+		{
+			"id": "5ca5929d-3b22-5da0-ad7b-1284e0e53615",
+			"display_name": "Ash Place",
+			"source": {
+				"connector": "local",
+				"path": "S020.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S020.ifcdata",
+				"size": 366453
+			}
+		},
+		{
+			"id": "d42024d1-8e41-582c-abac-7bd51509bf9f",
+			"display_name": "Beech Yard",
+			"source": {
+				"connector": "local",
+				"path": "S021.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S021.ifcdata",
+				"size": 448192
+			}
+		},
+		{
+			"id": "7673a6d0-ec9b-5932-a935-5122232a36e2",
+			"display_name": "Clover Corner",
+			"source": {
+				"connector": "local",
+				"path": "S022.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S022.ifcdata",
+				"size": 394680
+			}
+		},
+		{
+			"id": "e2acad0d-49bf-5b6b-ac51-334df10b324c",
+			"display_name": "Alder Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S023.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S023.ifcdata",
+				"size": 537459
+			}
+		},
+		{
+			"id": "f555ca7a-9ace-5fbd-a1cb-301d6019407e",
+			"display_name": "Cedar Court",
+			"source": {
+				"connector": "local",
+				"path": "S024.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S024.ifcdata",
+				"size": 428890
+			}
+		},
+		{
+			"id": "d7e0ce97-d7af-5c50-aab0-12cc542891c6",
+			"display_name": "Aspen Place",
+			"source": {
+				"connector": "local",
+				"path": "S025.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S025.ifcdata",
+				"size": 519967
+			}
+		},
+		{
+			"id": "54714628-1fd9-5caf-a249-00741eaab34e",
+			"display_name": "Birch Yard",
+			"source": {
+				"connector": "local",
+				"path": "S026.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S026.ifcdata",
+				"size": 465393
+			}
+		},
+		{
+			"id": "5d9f6d4f-7ff1-52cf-abbc-248631a518d0",
+			"display_name": "Ash Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S027.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S027.ifcdata",
+				"size": 483888
+			}
+		},
+		{
+			"id": "4f105475-dc84-5037-a201-71274da24efb",
+			"display_name": "Elm Court",
+			"source": {
+				"connector": "local",
+				"path": "S028.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S028.ifcdata",
+				"size": 540848
+			}
+		},
+		{
+			"id": "aa00a0b4-96f6-51d4-a637-158e25229128",
+			"display_name": "Beech Place",
+			"source": {
+				"connector": "local",
+				"path": "S029.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S029.ifcdata",
+				"size": 406319
+			}
+		},
+		{
+			"id": "59dad577-e2c4-51dc-a5c1-c98af0c8a436",
+			"display_name": "Alder Mews",
+			"source": {
+				"connector": "local",
+				"path": "S030.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S030.ifcdata",
+				"size": 489792
+			}
+		},
+		{
+			"id": "0e9f5961-44d2-5e82-a1f9-1bc2041d78a8",
+			"display_name": "Cedar Yard",
+			"source": {
+				"connector": "local",
+				"path": "S031.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S031.ifcdata",
+				"size": 352393
+			}
+		},
+		{
+			"id": "5ad25049-13d1-5f1a-ab09-053f8d47681d",
+			"display_name": "Aspen Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S032.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S032.ifcdata",
+				"size": 491503
+			}
+		},
+		{
+			"id": "e8297f96-8c9f-5baf-a7ad-293c5915ac68",
+			"display_name": "Hazel Court",
+			"source": {
+				"connector": "local",
+				"path": "S033.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S033.ifcdata",
+				"size": 337092
+			}
+		},
+		{
+			"id": "803f56dd-5005-5f3a-a951-ff1a1679db15",
+			"display_name": "Birch Place",
+			"source": {
+				"connector": "local",
+				"path": "S034.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S034.ifcdata",
+				"size": 372139
+			}
+		},
+		{
+			"id": "96351b1e-ffc3-56c6-ad32-086bf69189b6",
+			"display_name": "Ash Mews",
+			"source": {
+				"connector": "local",
+				"path": "S035.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S035.ifcdata",
+				"size": 347081
+			}
+		},
+		{
+			"id": "b1f70ffd-8cb3-592f-a989-d34e508a9597",
+			"display_name": "Elm Yard",
+			"source": {
+				"connector": "local",
+				"path": "S036.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S036.ifcdata",
+				"size": 365605
+			}
+		},
+		{
+			"id": "bc414938-91d8-58d2-a890-a1d1ab75d3e6",
+			"display_name": "Beech Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S037.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S037.ifcdata",
+				"size": 528668
+			}
+		},
+		{
+			"id": "65e691ba-4dcc-5763-a348-93cc677b8017",
+			"display_name": "Alder Row",
+			"source": {
+				"connector": "local",
+				"path": "S038.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S038.ifcdata",
+				"size": 336517
+			}
+		},
+		{
+			"id": "5023e94d-64fb-548c-ac1e-75845ecc6e6b",
+			"display_name": "Holly Court",
+			"source": {
+				"connector": "local",
+				"path": "S039.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S039.ifcdata",
+				"size": 440292
+			}
+		},
+		{
+			"id": "f43f17a1-c493-5784-a6f7-bb8d9f15d089",
+			"display_name": "Cedar Place",
+			"source": {
+				"connector": "local",
+				"path": "S040.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S040.ifcdata",
+				"size": 466151
+			}
+		},
+		{
+			"id": "8660ac0f-6668-5752-ad34-a15aabff38c9",
+			"display_name": "Aspen Mews",
+			"source": {
+				"connector": "local",
+				"path": "S041.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S041.ifcdata",
+				"size": 350944
+			}
+		},
+		{
+			"id": "a646984f-d66b-5da4-ac75-d383578c23eb",
+			"display_name": "Hazel Yard",
+			"source": {
+				"connector": "local",
+				"path": "S042.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S042.ifcdata",
+				"size": 428544
+			}
+		},
+		{
+			"id": "2e5d3101-0f91-5708-aa8f-7e10d5d18647",
+			"display_name": "Birch Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S043.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S043.ifcdata",
+				"size": 384051
+			}
+		},
+		{
+			"id": "97932778-7f6f-543c-ac69-cc15d62df59a",
+			"display_name": "Ash Row",
+			"source": {
+				"connector": "local",
+				"path": "S044.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S044.ifcdata",
+				"size": 408955
+			}
+		},
+		{
+			"id": "17665823-0e59-5e59-a000-811c90b07aeb",
+			"display_name": "Juniper Court",
+			"source": {
+				"connector": "local",
+				"path": "S045.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S045.ifcdata",
+				"size": 340265
+			}
+		},
+		{
+			"id": "e34a3d80-9214-5669-ae7c-35e009ee9e72",
+			"display_name": "Elm Place",
+			"source": {
+				"connector": "local",
+				"path": "S046.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S046.ifcdata",
+				"size": 365201
+			}
+		},
+		{
+			"id": "4a496f70-b628-5522-acf9-deadabcd5256",
+			"display_name": "Beech Mews",
+			"source": {
+				"connector": "local",
+				"path": "S047.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S047.ifcdata",
+				"size": 443625
+			}
+		},
+		{
+			"id": "e0ecc5af-18ae-5e9a-a75f-e5e1e344089b",
+			"display_name": "Alder Square",
+			"source": {
+				"connector": "local",
+				"path": "S048.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S048.ifcdata",
+				"size": 355124
+			}
+		},
+		{
+			"id": "cee05190-2926-5203-a5ad-2ae7f9adbc29",
+			"display_name": "Holly Yard",
+			"source": {
+				"connector": "local",
+				"path": "S049.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S049.ifcdata",
+				"size": 392604
+			}
+		},
+		{
+			"id": "ce94535c-58f2-5fa7-aeaa-4314b9c5979c",
+			"display_name": "Cedar Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S050.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S050.ifcdata",
+				"size": 486040
+			}
+		},
+		{
+			"id": "553f69c5-0e5d-55a4-a6ad-a451e6f915ac",
+			"display_name": "Aspen Row",
+			"source": {
+				"connector": "local",
+				"path": "S051.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S051.ifcdata",
+				"size": 512098
+			}
+		},
+		{
+			"id": "6003b8ac-f7a4-5c4e-a6c0-966be62a22c8",
+			"display_name": "Larch Court",
+			"source": {
+				"connector": "local",
+				"path": "S052.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S052.ifcdata",
+				"size": 420991
+			}
+		},
+		{
+			"id": "569a16a0-e829-550c-a492-dd2498723ac5",
+			"display_name": "Hazel Place",
+			"source": {
+				"connector": "local",
+				"path": "S053.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S053.ifcdata",
+				"size": 447983
+			}
+		},
+		{
+			"id": "3363ece9-f8d3-5662-a27f-1dd61a7a78e2",
+			"display_name": "Birch Mews",
+			"source": {
+				"connector": "local",
+				"path": "S054.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S054.ifcdata",
+				"size": 413085
+			}
+		},
+		{
+			"id": "f68a6ed9-540b-5461-a792-e0a5eeac1e59",
+			"display_name": "Ash Square",
+			"source": {
+				"connector": "local",
+				"path": "S055.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S055.ifcdata",
+				"size": 405179
+			}
+		},
+		{
+			"id": "888c7e44-5379-59fe-a0d5-0e76b6922b87",
+			"display_name": "Juniper Yard",
+			"source": {
+				"connector": "local",
+				"path": "S056.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S056.ifcdata",
+				"size": 354496
+			}
+		},
+		{
+			"id": "dcfda30f-fce2-5bce-a3a4-18d595438395",
+			"display_name": "Elm Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S057.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S057.ifcdata",
+				"size": 424046
+			}
+		},
+		{
+			"id": "225f2a5e-58bd-5a1b-a13c-7965b9658af6",
+			"display_name": "Beech Row",
+			"source": {
+				"connector": "local",
+				"path": "S058.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S058.ifcdata",
+				"size": 509869
+			}
+		},
+		{
+			"id": "9c2e6c05-d7ea-51c2-add1-8f1f682e3f5f",
+			"display_name": "Alder Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S059.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S059.ifcdata",
+				"size": 520401
+			}
+		},
+		{
+			"id": "c2208aa6-efa8-574c-ad5c-b68c388b3deb",
+			"display_name": "Maple Court",
+			"source": {
+				"connector": "local",
+				"path": "S060.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S060.ifcdata",
+				"size": 449199
+			}
+		},
+		{
+			"id": "c89c996f-e1a4-5636-ac5a-41cf43b2ac9d",
+			"display_name": "Holly Place",
+			"source": {
+				"connector": "local",
+				"path": "S061.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S061.ifcdata",
+				"size": 371191
+			}
+		},
+		{
+			"id": "2e041f73-df4a-5b42-a4bd-fa0241bb6b71",
+			"display_name": "Cedar Mews",
+			"source": {
+				"connector": "local",
+				"path": "S062.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S062.ifcdata",
+				"size": 378005
+			}
+		},
+		{
+			"id": "0af2d6de-d0fe-5036-ac1b-e7918e5ada86",
+			"display_name": "Aspen Square",
+			"source": {
+				"connector": "local",
+				"path": "S063.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S063.ifcdata",
+				"size": 347930
+			}
+		},
+		{
+			"id": "57dce6f0-bf77-53f1-a37d-2a14a93507c9",
+			"display_name": "Larch Yard",
+			"source": {
+				"connector": "local",
+				"path": "S064.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S064.ifcdata",
+				"size": 383639
+			}
+		},
+		{
+			"id": "e6299472-760e-54ed-aeb7-57a80d58a36b",
+			"display_name": "Hazel Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S065.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S065.ifcdata",
+				"size": 348796
+			}
+		},
+		{
+			"id": "35946c34-77a6-5c29-ad05-de709d1518a0",
+			"display_name": "Birch Row",
+			"source": {
+				"connector": "local",
+				"path": "S066.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S066.ifcdata",
+				"size": 389088
+			}
+		},
+		{
+			"id": "a55d44d9-3eb4-51d3-a9f2-e98189546744",
+			"display_name": "Ash Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S067.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S067.ifcdata",
+				"size": 481292
+			}
+		},
+		{
+			"id": "d426edeb-ea60-5930-af20-02f5a54bf36c",
+			"display_name": "Oak Court",
+			"source": {
+				"connector": "local",
+				"path": "S068.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S068.ifcdata",
+				"size": 541117
+			}
+		},
+		{
+			"id": "79d42e75-ef26-5c63-a641-ac8f1beb858f",
+			"display_name": "Juniper Place",
+			"source": {
+				"connector": "local",
+				"path": "S069.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S069.ifcdata",
+				"size": 543512
+			}
+		},
+		{
+			"id": "36a70d34-7fa1-5abb-a973-e5d2c54c6538",
+			"display_name": "Elm Mews",
+			"source": {
+				"connector": "local",
+				"path": "S070.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S070.ifcdata",
+				"size": 422949
+			}
+		},
+		{
+			"id": "4ab41fea-e643-570d-af1c-1761207193af",
+			"display_name": "Beech Square",
+			"source": {
+				"connector": "local",
+				"path": "S071.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S071.ifcdata",
+				"size": 448021
+			}
+		},
+		{
+			"id": "85edc15b-dddb-52e7-a8ca-e3cfcbccaec3",
+			"display_name": "Alder Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S072.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S072.ifcdata",
+				"size": 435564
+			}
+		},
+		{
+			"id": "c0a05aca-5b45-5f42-a424-cd9e7ad43b07",
+			"display_name": "Maple Yard",
+			"source": {
+				"connector": "local",
+				"path": "S073.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S073.ifcdata",
+				"size": 364672
+			}
+		},
+		{
+			"id": "601af3b3-d94d-5016-a472-9175789bac9d",
+			"display_name": "Holly Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S074.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S074.ifcdata",
+				"size": 500018
+			}
+		},
+		{
+			"id": "08243925-da65-5eb7-ad68-4be87650c7ae",
+			"display_name": "Cedar Row",
+			"source": {
+				"connector": "local",
+				"path": "S075.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S075.ifcdata",
+				"size": 482743
+			}
+		},
+		{
+			"id": "e78a39a2-4ae4-5d42-a005-f068719cc5a2",
+			"display_name": "Aspen Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S076.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S076.ifcdata",
+				"size": 381896
+			}
+		},
+		{
+			"id": "f915a675-9f75-53cd-aab1-232d4fcf22cc",
+			"display_name": "Pine Court",
+			"source": {
+				"connector": "local",
+				"path": "S077.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S077.ifcdata",
+				"size": 350305
+			}
+		},
+		{
+			"id": "7bf30eba-2d15-5468-ae9c-7faec9b733e4",
+			"display_name": "Larch Place",
+			"source": {
+				"connector": "local",
+				"path": "S078.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S078.ifcdata",
+				"size": 491498
+			}
+		},
+		{
+			"id": "1c07ca92-fb01-5c11-adb3-d2ccedbed006",
+			"display_name": "Hazel Mews",
+			"source": {
+				"connector": "local",
+				"path": "S079.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S079.ifcdata",
+				"size": 537079
+			}
+		},
+		{
+			"id": "8bbc6fcd-6f92-5c36-a33f-67bb026d8b20",
+			"display_name": "Birch Square",
+			"source": {
+				"connector": "local",
+				"path": "S080.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S080.ifcdata",
+				"size": 482204
+			}
+		},
+		{
+			"id": "ee6497c6-7e0a-59d9-a395-6cd1f6c9541b",
+			"display_name": "Ash Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S081.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S081.ifcdata",
+				"size": 504260
+			}
+		},
+		{
+			"id": "4e8ecf06-9b0d-55ab-ab01-a17b4ff0a23a",
+			"display_name": "Oak Yard",
+			"source": {
+				"connector": "local",
+				"path": "S082.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S082.ifcdata",
+				"size": 520686
+			}
+		},
+		{
+			"id": "993ed6f1-b8c3-556a-addb-d6310e6c115e",
+			"display_name": "Juniper Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S083.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S083.ifcdata",
+				"size": 357624
+			}
+		},
+		{
+			"id": "76faf832-3a91-5a63-a70d-5bd7a9179be6",
+			"display_name": "Elm Row",
+			"source": {
+				"connector": "local",
+				"path": "S084.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S084.ifcdata",
+				"size": 521905
+			}
+		},
+		{
+			"id": "e815ca6d-3c07-59d6-a45f-226728dcb488",
+			"display_name": "Beech Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S085.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S085.ifcdata",
+				"size": 505478
+			}
+		},
+		{
+			"id": "2cd77058-161f-5852-aa43-4ebcc99379df",
+			"display_name": "Rowan Court",
+			"source": {
+				"connector": "local",
+				"path": "S086.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S086.ifcdata",
+				"size": 532878
+			}
+		},
+		{
+			"id": "7b986cb5-17f4-5605-a4c5-faceee47787e",
+			"display_name": "Alder Corner",
+			"source": {
+				"connector": "local",
+				"path": "S087.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S087.ifcdata",
+				"size": 524231
+			}
+		},
+		{
+			"id": "8c6ffc6e-a821-50fc-abbe-bc9dbeaa897f",
+			"display_name": "Maple Place",
+			"source": {
+				"connector": "local",
+				"path": "S088.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S088.ifcdata",
+				"size": 537578
+			}
+		},
+		{
+			"id": "c7d3a073-9524-5d0e-a092-7ac3a07dc842",
+			"display_name": "Holly Mews",
+			"source": {
+				"connector": "local",
+				"path": "S089.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S089.ifcdata",
+				"size": 346384
+			}
+		},
+		{
+			"id": "11cbe792-4386-5295-a8e1-dc9f4b90a3d4",
+			"display_name": "Cedar Square",
+			"source": {
+				"connector": "local",
+				"path": "S090.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S090.ifcdata",
+				"size": 480678
+			}
+		},
+		{
+			"id": "318e2672-0434-56aa-a91a-6552d2d68253",
+			"display_name": "Aspen Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S091.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S091.ifcdata",
+				"size": 482320
+			}
+		},
+		{
+			"id": "d81af4e5-5999-5807-a148-70273bd9dc80",
+			"display_name": "Pine Yard",
+			"source": {
+				"connector": "local",
+				"path": "S092.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S092.ifcdata",
+				"size": 383847
+			}
+		},
+		{
+			"id": "c0ebfd18-2ea1-5971-ac08-fbca8dde24cc",
+			"display_name": "Larch Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S093.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S093.ifcdata",
+				"size": 356950
+			}
+		},
+		{
+			"id": "91d60da5-98b1-5dc4-aa21-11fab106791a",
+			"display_name": "Hazel Row",
+			"source": {
+				"connector": "local",
+				"path": "S094.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S094.ifcdata",
+				"size": 385472
+			}
+		},
+		{
+			"id": "89ae6d43-54f8-592b-a3b9-81fe23db45e7",
+			"display_name": "Birch Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S095.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S095.ifcdata",
+				"size": 357151
+			}
+		},
+		{
+			"id": "2e52dcc2-bd32-5ae3-afd3-e2018e829c3a",
+			"display_name": "Willow Court",
+			"source": {
+				"connector": "local",
+				"path": "S096.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S096.ifcdata",
+				"size": 450451
+			}
+		},
+		{
+			"id": "73332014-a81f-5544-aef9-07767a4a7286",
+			"display_name": "Ash Corner",
+			"source": {
+				"connector": "local",
+				"path": "S097.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S097.ifcdata",
+				"size": 472366
+			}
+		},
+		{
+			"id": "51272f7b-2fc4-5904-a372-556505cd2012",
+			"display_name": "Oak Place",
+			"source": {
+				"connector": "local",
+				"path": "S098.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S098.ifcdata",
+				"size": 455979
+			}
+		},
+		{
+			"id": "d903b8b9-50af-5a53-a0ca-ec389188ff9e",
+			"display_name": "Juniper Mews",
+			"source": {
+				"connector": "local",
+				"path": "S099.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S099.ifcdata",
+				"size": 468652
+			}
+		},
+		{
+			"id": "13998b1d-fb90-5699-a17e-8986c9396c20",
+			"display_name": "Elm Square",
+			"source": {
+				"connector": "local",
+				"path": "S100.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S100.ifcdata",
+				"size": 471195
+			}
+		},
+		{
+			"id": "8b19c9e9-53eb-5b32-af06-e8464365f2d8",
+			"display_name": "Beech Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S101.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S101.ifcdata",
+				"size": 330822
+			}
+		},
+		{
+			"id": "c8377e3f-c501-5a84-a10a-21e14058bfd2",
+			"display_name": "Rowan Yard",
+			"source": {
+				"connector": "local",
+				"path": "S102.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S102.ifcdata",
+				"size": 382338
+			}
+		},
+		{
+			"id": "e182941c-2778-5a68-ad06-5ccf76a7b4fd",
+			"display_name": "Maple Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S103.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S103.ifcdata",
+				"size": 518305
+			}
+		},
+		{
+			"id": "ce977ed9-48cc-597d-a36b-a8434d6c7d74",
+			"display_name": "Holly Row",
+			"source": {
+				"connector": "local",
+				"path": "S104.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S104.ifcdata",
+				"size": 365655
+			}
+		},
+		{
+			"id": "508cefc1-c4cb-589e-abae-52ac22e4a0b6",
+			"display_name": "Cedar Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S105.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S105.ifcdata",
+				"size": 369341
+			}
+		},
+		{
+			"id": "6ee0c853-8dba-5b3c-a790-5a118fa32111",
+			"display_name": "Heather Court",
+			"source": {
+				"connector": "local",
+				"path": "S106.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S106.ifcdata",
+				"size": 443422
+			}
+		},
+		{
+			"id": "8904df76-5ae5-5725-aa32-b8eec92bf0c0",
+			"display_name": "Aspen Corner",
+			"source": {
+				"connector": "local",
+				"path": "S107.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S107.ifcdata",
+				"size": 545840
+			}
+		},
+		{
+			"id": "e28d48b5-cb90-5c1e-a1b7-70a5fb83414a",
+			"display_name": "Pine Place",
+			"source": {
+				"connector": "local",
+				"path": "S108.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S108.ifcdata",
+				"size": 467232
+			}
+		},
+		{
+			"id": "1e845e88-0a62-5130-a91d-c0057c610d84",
+			"display_name": "Larch Mews",
+			"source": {
+				"connector": "local",
+				"path": "S109.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S109.ifcdata",
+				"size": 375186
+			}
+		},
+		{
+			"id": "89b35e37-c42e-56fc-afbd-84849eec4a10",
+			"display_name": "Hazel Square",
+			"source": {
+				"connector": "local",
+				"path": "S110.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S110.ifcdata",
+				"size": 456125
+			}
+		},
+		{
+			"id": "226de118-2106-569d-a063-b50cf00e4d4d",
+			"display_name": "Birch Terrace",
+			"source": {
+				"connector": "local",
+				"path": "S111.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S111.ifcdata",
+				"size": 365439
+			}
+		},
+		{
+			"id": "8e902c82-3649-5769-adb9-5f40322412f2",
+			"display_name": "Willow Yard",
+			"source": {
+				"connector": "local",
+				"path": "S112.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S112.ifcdata",
+				"size": 459129
+			}
+		},
+		{
+			"id": "7addc0ed-0f9e-527e-a42b-40e5aa255cb1",
+			"display_name": "Oak Gardens",
+			"source": {
+				"connector": "local",
+				"path": "S113.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S113.ifcdata",
+				"size": 477923
+			}
+		},
+		{
+			"id": "3f11b4c2-0d03-550a-a4ca-191e5e82b6ce",
+			"display_name": "Juniper Row",
+			"source": {
+				"connector": "local",
+				"path": "S114.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S114.ifcdata",
+				"size": 383268
+			}
+		},
+		{
+			"id": "5039d099-14ac-5570-a6d1-e3cb65f3e0af",
+			"display_name": "Elm Wharf",
+			"source": {
+				"connector": "local",
+				"path": "S115.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S115.ifcdata",
+				"size": 365401
+			}
+		},
+		{
+			"id": "439486c8-3c16-5d55-a678-96a585aed75a",
+			"display_name": "Fern Court",
+			"source": {
+				"connector": "local",
+				"path": "S116.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S116.ifcdata",
+				"size": 461627
+			}
+		},
+		{
+			"id": "230a7e5e-4c87-5ef8-aed5-f57443aa8411",
+			"display_name": "Beech Corner",
+			"source": {
+				"connector": "local",
+				"path": "S117.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S117.ifcdata",
+				"size": 381544
+			}
+		},
+		{
+			"id": "f29ccb40-83dd-5a59-adb3-219aa58913d2",
+			"display_name": "Rowan Place",
+			"source": {
+				"connector": "local",
+				"path": "S118.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S118.ifcdata",
+				"size": 327359
+			}
+		},
+		{
+			"id": "269096af-85ab-547b-a49a-c8ac3dd5b8ee",
+			"display_name": "Maple Mews",
+			"source": {
+				"connector": "local",
+				"path": "S119.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S119.ifcdata",
+				"size": 396498
+			}
+		},
+		{
+			"id": "a9b4055b-b4f7-5701-a3e7-03cceac98edd",
+			"display_name": "Holly Square",
+			"source": {
+				"connector": "local",
+				"path": "S120.ifcview"
+			},
+			"group_id": "42a8e8e1-fa53-583c-ade6-e033eea642d8",
+			"ifcdata": {
+				"path": "S120.ifcdata",
+				"size": 394501
+			}
+		}
+	]
+}

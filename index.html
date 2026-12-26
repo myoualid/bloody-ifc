@@ -312,11 +312,11 @@ const make = (tag, props, ...inside) => {
 const size = bytes => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : bytes >= 1000 ? `${Math.round(bytes / 1000)} KB` : `${bytes} bytes`);
 const counted = (count, one, more = `${one}s`) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
 
-// The utils are those of IfcOpenShell, from npm by way of jsDelivr. The package does not need them, this page does.
-const UTIL = 'https://cdn.jsdelivr.net/npm/@aeco-dev/ifcopenshell@0.9.0-horsepower.1/dist/util';
-const code = `import * as ifcdata from ${JSON.stringify(new URL('packages/js/dist/index.js', location.href).href)};\nimport * as element from '${UTIL}/element.js/+esm';\n${$('worker').textContent}`;
+// The utils are those of IfcOpenShell. The package does not need them, this page does.
+const [CORE, UTIL] = ['packages/js/dist/index.js', 'viewer/ifcopenshell/functions.js'].map(path => JSON.stringify(new URL(path, location.href).href));
+const code = `import * as ifcdata from ${CORE};\nimport * as element from ${UTIL};\n${$('worker').textContent}`;
 const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), { type: 'module' });
-worker.onerror = () => fail('The code of this page did not load. Run "npm install" and "npm run build" in this folder, check that there is a network, and then load this page again.');
+worker.onerror = () => fail('The code of this page did not load. Run "npm install" and "npm run build" in packages/js, and then load this page again.');
 
 const open = { size: 0, reads: 0, bytes: 0 }; // the model on the screen
 let cells = new Uint8Array(); // each square of the map: 0 never read, 1 read, 2 read by the last question

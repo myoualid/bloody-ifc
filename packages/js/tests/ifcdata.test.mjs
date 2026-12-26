@@ -321,6 +321,15 @@ describe('an .ifcdata beside IfcOpenShell', () => {
   });
 });
 
+it('the models of the example in viewer/ open with this version', async () => {
+  const models = new URL('../../../viewer/models/', import.meta.url);
+  for (const name of readdirSync(models).filter(name => name.endsWith('.ifcdata'))) {
+    const file = await ifcdata.open(readFileSync(new URL(name, models)));
+    assert.ok(file.byType('IfcTask').length > 20, name);
+    file.destroy();
+  }
+});
+
 it('the build is one module, its types and the wasm', () => {
   const dist = new URL('../dist/', import.meta.url);
   assert.deepEqual(readdirSync(dist).sort(), ['ifcdata.wasm', 'index.d.ts', 'index.js']);
