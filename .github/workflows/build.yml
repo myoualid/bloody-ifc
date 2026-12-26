@@ -54,6 +54,7 @@ jobs:
           - system: macos-arm64
             runner: macos-15
             blood: f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355
+    name: ${{ matrix.system }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -81,7 +82,7 @@ jobs:
           curl -fsSL -o "blood.$ending" "$BLOOD_URL-$SYSTEM.$ending"
           node -e "if (require('crypto').createHash('sha256').update(require('fs').readFileSync(process.argv[1])).digest('hex') !== process.env.SHA256) throw 'blood is not the file that we know'" "blood.$ending"
           mkdir blood
-          if [ "$RUNNER_OS" = Windows ]; then unzip -q blood.zip -d blood; else tar -xzf blood.tar.gz -C blood; fi
+          if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf blood.zip -C blood; else tar -xzf blood.tar.gz -C blood; fi
           blood=$(find "$PWD/blood" -type f \( -name blood -o -name blood.exe \) | head -1)
           "$blood" --version
           if [ "$RUNNER_OS" = Windows ]; then blood=$(cygpath -m "$blood"); fi
