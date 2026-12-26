@@ -70,7 +70,7 @@ The largest model that we measured has 164 MB and 766,998 entities:
 | | `.ifcdata` | `.ifc` in IfcOpenShell (wasm) |
 | --- | --- | --- |
 | Size on the disk | 25 MB | 164 MB |
-| Read to open it | 25 KB in 3 reads, 2 ms | all of it, 6.5 s |
+| Read to open it | 25 KB in 3 reads, 2 ms | all of it, 2.9 s |
 | Memory of the module after that | 1.9 MB | 687 MB |
 
 This is the first release, and the format can still change: keep the `.ifc` of each `.ifcdata`.
