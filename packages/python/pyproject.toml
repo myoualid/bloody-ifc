@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bloody-ifc"
-version = "0.0.1"
+version = "0.0.2"
 description = "An IFC file as a store on a disk, that gives what is asked for without a read of the rest"
 readme = "README.md"
 license = "LGPL-3.0-or-later"

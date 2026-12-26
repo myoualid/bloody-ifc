@@ -2,9 +2,9 @@
 
 # ifcdata
 
-> **bloody-ifc is the data part of Bloody IFC, a community build of [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell).** It is not an official release. This is its package for C and C++, and the command line tool. IfcOpenShell v0.9.0 does not have the `.ifcdata` format, and no PR has been opened upstream, because this is a project of its own.
+> **Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** This is its package for C and C++, and the command line tool. It is part of the HorsePower Pack, which the community makes for [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell), and it is not an official release. IfcOpenShell v0.9.0 does not have the `.ifcdata` format, and no PR has been opened upstream, because this is a project of its own.
 >
-> [What it adds](https://github.com/myoualid/bloody-ifc#readme), and the [core](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#bloody-ifc) and the [viewer](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#bloody-ifc) of Bloody IFC.
+> [What it adds](https://github.com/myoualid/bloody-ifc#readme), and the rest of the pack: [IfcOpenShell C++ Core (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#horsepower), [IfcOpenShell JS (HorsePower)](https://www.npmjs.com/package/@aeco-dev/ifcopenshell) and [IfcViewer (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#ifcviewer-horsepower).
 
 An `.ifcdata` is an IFC file as a store on a disk. It opens at once, reads only what is asked for, and can be changed. This is the command line
 tool, and the library with its headers for C and C++. All of it is in `ifcdata-<system>.tar.gz` of the
