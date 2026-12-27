@@ -29,7 +29,8 @@ file.destroy();
 Both take bytes, a `Blob`, an address, or a source: something with a `size` and a `read(at, into)` that fills `into` with the
 bytes from `at` on. A source is all that a disk has to be. In Node that is `readSync`, and in a worker it is the
 `FileSystemSyncAccessHandle` of the browser. A `Blob` and an address work only in a worker, because only a worker can wait
-for a read. The server of an address has to give ranges.
+for a read. The server of an address should give ranges. One that sends the whole file works too, but then all of it is in
+memory.
 
 A file has `byId`, `byGuid`, `byType`, `getInverse` and `traverse`, and an entity has `isA`, `get` and its attributes, as in
 IfcOpenShell. Two are for large models: `countOf(ifcClass)` counts without a read, and `page(ifcClass, from, to)` gives a part of

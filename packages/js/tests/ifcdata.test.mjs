@@ -1,7 +1,8 @@
 // This file was generated with the assistance of an AI coding tool.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { before, describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { EntityInstance, File, init, schemaByName } from '@aeco-dev/ifcopenshell';
 import { addPset, editPset } from '@aeco-dev/ifcopenshell/api/pset';
 import * as geom from '@aeco-dev/ifcopenshell/geom';
@@ -318,6 +319,56 @@ describe('an .ifcdata beside IfcOpenShell', () => {
     const all = shapesOf(File.fromString(file.toString()), ['IfcWall']);
     assert.equal(all.length, 1);
     assert.deepEqual(shapesOf(File.fromString(file.part([wall])), [10]), all);
+  });
+});
+
+describe('an address', () => {
+  // As a browser and GitHub Pages do it: a file comes compressed, and its size too, but not when the request has a range. The
+  // whole file comes for a part when the server gives no parts, or when the browser still has parts of an older file.
+  const { fetch } = globalThis;
+  const all = readFileSync(new URL('../../../viewer/models/S005.ifcdata', import.meta.url));
+  let whole, asked;
+  const answer = range => {
+    if (whole(++asked)) return { status: 200, body: all };
+    const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range);
+    return { status: 206, body: all.subarray(Number(from), Number(to) + 1) };
+  };
+  before(() => {
+    globalThis.fetch = async (_, { headers }) => new Response(null, { headers: { 'content-length': (headers?.Range ? all : gzipSync(all)).length } });
+    // Only a worker has these two
+    globalThis.FileReaderSync = class {};
+    globalThis.XMLHttpRequest = class {
+      open() {}
+      setRequestHeader(_, range) { this.range = range; }
+      send() {
+        const { status, body } = answer(this.range);
+        Object.assign(this, { status, response: new Uint8Array(body).buffer });
+      }
+    };
+  });
+  after(() => {
+    globalThis.fetch = fetch;
+    delete globalThis.FileReaderSync;
+    delete globalThis.XMLHttpRequest;
+  });
+
+  const textOf = async input => {
+    const file = await ifcdata.open(input);
+    const text = file.toString();
+    file.destroy();
+    return text;
+  };
+  it('comes in parts', async () => {
+    [whole, asked] = [() => false, 0];
+    assert.equal(await textOf('https://example.com/S005.ifcdata'), await textOf(all));
+    assert.ok(asked > 1);
+  });
+  it('comes once when the server sends the whole file for a part', async () => {
+    for (const at of [1, 2]) {
+      [whole, asked] = [() => asked === at, 0];
+      assert.equal(await textOf('https://example.com/S005.ifcdata'), await textOf(all));
+      assert.equal(asked, at);
+    }
   });
 });
 

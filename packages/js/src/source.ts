@@ -22,7 +22,8 @@ export async function sourceOf(input: Input, ahead = 0): Promise<Source> {
     part = (from, to) => reader.readAsArrayBuffer(blob.slice(from, to));
   } else {
     const url = String(input);
-    const head = await fetch(url, { method: 'HEAD' });
+    // With a range the browser asks for the file as it is. Without it a server that compresses files gives the compressed size
+    const head = await fetch(url, { method: 'HEAD', headers: { Range: 'bytes=0-' } });
     if (!head.ok) throw new Error(`${url} did not load: ${head.status}`);
     size = Number(head.headers.get('content-length'));
     part = (from, to) => {
@@ -31,8 +32,8 @@ export async function sourceOf(input: Input, ahead = 0): Promise<Source> {
       request.responseType = 'arraybuffer';
       request.setRequestHeader('Range', `bytes=${from}-${to - 1}`);
       request.send();
-      // 200 is the whole file: this server does not give parts
-      if (request.status !== 206) throw new Error(`${url} did not give a part of it: ${request.status}`);
+      // 200 is the whole file: from a server without parts, or because the browser has parts of an older file
+      if (request.status !== 206 && !(request.status === 200 && request.response.byteLength === size)) throw new Error(`${url} did not give a part of it: ${request.status}`);
       return request.response as ArrayBuffer;
     };
   }
@@ -44,8 +45,11 @@ export async function sourceOf(input: Input, ahead = 0): Promise<Source> {
       let some = parts.find(({ from, to }) => from <= at && end <= to);
       if (!some) {
         const to = Math.max(end, Math.min(size, at + ahead));
-        some = { from: at, to, bytes: new Uint8Array(part(at, to)) };
-        if (parts.push(some) > 4 || !ahead) parts.shift();
+        const bytes = new Uint8Array(part(at, to));
+        // The whole file has all that comes after this, so it is the last request
+        const from = bytes.length > to - at ? 0 : at;
+        some = { from, to: from + bytes.length, bytes };
+        if (parts.push(some) > (ahead ? 4 : 1)) parts.shift();
       }
       into.set(some.bytes.subarray(at - some.from, end - some.from));
     },
