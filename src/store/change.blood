@@ -690,6 +690,8 @@ pub fn Reader.part(mut r: Reader, file: u32, text: [u8], mut out: Vec<u8>) needs
             let inverse = r.schemas[s].inverse(line, i)
             let from = if r.schemas[s].is_a(one, inverse.1) { one } else if r.schemas[s].is_a(inverse.1, one) { inverse.1 } else { continue }
             for reference in r.references(file, row, from, r.schemas[s].lines[from.to_u64()].end + 1, inverse.2)? {
+                // it is there already: a relation can have all elements of a model, and is read for the first of them only
+                if inside[(reference >> 10).to_u64()] & (1u32 << (reference >> 5 & 31)) != 0 { continue }
                 // the one of a relation that has many does not bring them
                 let its: Vec<u32> = []
                 r.attribute(file, reference >> 5, 32, mut its)?

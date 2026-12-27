@@ -320,6 +320,30 @@ describe('an .ifcdata beside IfcOpenShell', () => {
     assert.equal(all.length, 1);
     assert.deepEqual(shapesOf(File.fromString(file.part([wall])), [10]), all);
   });
+
+  it('gives a part with many elements of one relation at once', async () => {
+    const guid = i => `0000000000000000${i.toString(36).padStart(6, '0')}`;
+    const walls = Array.from({ length: 20000 }, (_, i) => i + 10);
+    const file = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(`ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('','',(''),(''),'','','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('${guid(1)}',$,$,$,$,$,$,$,$);
+#2=IFCBUILDINGSTOREY('${guid(2)}',$,$,$,$,$,$,$,$,$);
+#3=IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid(3)}',$,$,$,(${walls.map(id => `#${id}`)}),#2);
+${walls.map(id => `#${id}=IFCWALL('${guid(id)}',$,$,$,$,$,$,$,$);`).join('\n')}
+ENDSEC;
+END-ISO-10303-21;
+`)));
+    const start = performance.now();
+    const part = file.part(walls.map(id => file.byId(id)));
+    assert.ok(performance.now() - start < 3000); // it read the relation again for each of its elements: more than 10 s
+    assert.equal(part.match(/=IFCWALL\(/g).length, walls.length);
+    file.destroy();
+  });
 });
 
 describe('an address', () => {
