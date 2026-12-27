@@ -1,6 +1,6 @@
 {
   "name": "@aeco-dev/bloody-ifc",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "An IFC file as a store on a disk, that gives what is asked for without a read of the rest",
   "license": "LGPL-3.0-or-later",
   "repository": {
