@@ -171,8 +171,9 @@ function sourceOf(input, size) {
       request.responseType = 'arraybuffer';
       request.setRequestHeader('Range', `bytes=${at}-${at + into.length - 1}`);
       request.send();
-      if (request.status !== 206) throw new Error(`The server did not give a part of ${input}: ${request.status}`);
-      into.set(new Uint8Array(request.response));
+      if (request.status !== 206 && request.status !== 200) throw new Error(`${input} did not load: ${request.status}`);
+      const bytes = new Uint8Array(request.response);
+      into.set(request.status === 206 ? bytes : bytes.subarray(at, at + into.length)); // the whole file comes when the browser still has parts of an older one
     },
   };
 }
@@ -504,8 +505,9 @@ let keys = 0; // each .ifcdata has a number, and a new one of the same site has 
 /** A file on the server that the viewer reads in parts. Its size is known, because a server that packs files gives the packed size. */
 const inParts = (address, size) => ({ size, slice: (from, to) => ({ arrayBuffer: async () => {
   const answer = await fetch(address, { headers: { Range: `bytes=${from}-${to - 1}` } });
-  if (answer.status !== 206) throw new Error(`The server did not give a part of ${address}: ${answer.status}`);
-  return answer.arrayBuffer();
+  if (!answer.ok) throw new Error(`${address} did not load: ${answer.status}`);
+  const bytes = await answer.arrayBuffer();
+  return answer.status === 206 ? bytes : bytes.slice(from, to); // the whole file comes when the browser still has parts of an older one
 } }) });
 const { models, coast, free } = await (await fetch('models/company.ifcfed')).json();
 const company = models.map(({ display_name: name, source, ifcdata, place }) => ({
