@@ -174,6 +174,461 @@ describe('an .ifcdata', () => {
     }
   });
 
+  it('says what each save did, and opens each version', async () => {
+    const file = await ifcdata.open(packed);
+    const texts = one => one.ids.map(id => String(one.byId(id)));
+    const [wall, storey] = [file.byId(10), file.byId(13)];
+    const before = texts(file);
+    const when = new Date(Date.UTC(2020, 1, 29, 12, 30));
+    let bytes = packed;
+    const save = said => { bytes = new Uint8Array([...bytes, ...file.save(said)]); };
+    const name = wall.Name;
+    wall.Name = 'Not this';
+    wall.Name = name;
+    assert.equal(file.save().length, 0);
+
+    file.beginTransaction('Take "the wall" away', [wall]);
+    file.remove(wall);
+    assert.throws(() => file.save(), /transaction/);
+    file.endTransaction();
+    assert.deepEqual(storey.RelatedElements, []);
+    save({ who: 'Zoé', when });
+    const gone = texts(file);
+    assert.equal(file.restore(10), wall);
+    assert.throws(() => file.restore(10), /#10/);
+    assert.throws(() => file.restore(4000), /#4000/);
+    assert.deepEqual(texts(file), before);
+    file.beginTransaction();
+    const slab = file.create('IfcSlab');
+    storey.RelatedElements = [...storey.RelatedElements, slab];
+    file.endTransaction('Add a slab', [slab]);
+    // this one does not get into the file, and is in the next one
+    file.save();
+    file.unsave();
+    assert.throws(() => file.unsave(), /no save/);
+    save();
+
+    const [first, second, ...more] = file.versions;
+    assert.deepEqual(more, []);
+    assert.deepEqual([first.who, first.when, first.actions], ['Zoé', when, [{ what: 'Take "the wall" away', about: [10], edits: 1 }]]);
+    assert.ok(second.who === 'Zoé' && second.when > when && /^[0-9a-f]{64}$/.test(second.name) && second.size === bytes.length);
+    assert.deepEqual(second.actions, [{ what: '', about: [], edits: 1 }, { what: 'Add a slab', about: [slab.id()], edits: 2 }]);
+    for (const [size, expected, count] of [[packed.length, before, 0], [first.size, gone, 1], [second.size, texts(file), 2]]) {
+      const version = await ifcdata.open(bytes.subarray(0, size));
+      assert.deepEqual(texts(version), expected);
+      assert.deepEqual(version.versions, [first, second].slice(0, count));
+      if (count === 1) assert.equal(version.restore(10).ContainedInStructure[0].id(), 13);
+      version.destroy();
+    }
+    file.destroy();
+  });
+
+  describe('with two people', () => {
+    let shared, ann, bob;
+    const join = (...parts) => new Uint8Array(Buffer.concat(parts));
+    /** Syncs until all is there, and gives what the first sync did. */
+    const sync = async (file, options) => {
+      const done = await file.sync(shared, options);
+      assert.deepEqual(done.conflicts, []);
+      shared = join(shared, done.append);
+      const copy = await ifcdata.open(join(shared, done.own));
+      assert.equal(copy.toString(), file.toString());
+      assert.deepEqual(copy.drafts, file.drafts);
+      copy.destroy();
+      return done;
+    };
+    before(async () => {
+      shared = packed;
+      [ann, bob] = [await ifcdata.open(packed), await ifcdata.open(packed)];
+    });
+    after(() => { for (const file of [ann, bob]) file.destroy(); });
+
+    it('brings what both did together, and an entity stays the same one', async () => {
+      const [hers, his] = [ann.byId(10), bob.byId(10)];
+      hers.Name = 'of Ann';
+      const first = ann.create('IfcSlab', { GlobalId: '1'.repeat(22) });
+      ann.byId(13).RelatedElements = [...ann.byId(13).RelatedElements, first];
+      assert.deepEqual([(await sync(ann, { who: 'Ann' })).sent, first.id()], [1, 36]);
+      his.Description = 'of Bob';
+      const second = bob.create('IfcSlab', { GlobalId: '2'.repeat(22) });
+      bob.byId(13).RelatedElements = [...bob.byId(13).RelatedElements, second];
+      assert.equal(second.id(), 36);
+      const { received, sent, moved, changed } = await sync(bob, { who: 'Bob' });
+      assert.deepEqual([received, sent, [...moved], changed], [1, 1, [[36, 37]], [10, 13, 36]]);
+      assert.deepEqual([second.id(), second.GlobalId, his.Name, his.Description], [37, '2'.repeat(22), 'of Ann', 'of Bob']);
+      assert.equal(bob.byId(37), second);
+      assert.deepEqual(bob.byId(13).RelatedElements, [his, bob.byId(36), second]);
+      await sync(ann);
+      assert.equal(ann.toString(), bob.toString());
+      assert.deepEqual(ann.versions.map(one => one.who), ['Ann', 'Bob']);
+    });
+
+    it('asks about what both changed, and only about that', async () => {
+      const [hers, his] = [ann.byId(10), bob.byId(10)];
+      ann.beginTransaction('Call it one');
+      hers.Name = 'one';
+      ann.endTransaction();
+      ann.byId(7).Name = 'First';
+      await sync(ann, { when: new Date(1.8e12) });
+      bob.beginTransaction('Call it two');
+      his.Name = 'two';
+      bob.endTransaction();
+      his.Description = 'more';
+      const before = bob.toString();
+      const { conflicts, append } = await bob.sync(shared);
+      assert.deepEqual(conflicts, [{ id: 10, why: 'same', attribute: 'Name', mine: 'Call it two', theirs: 'Call it one', who: 'Ann', when: new Date(1.8e12) }]);
+      assert.deepEqual([append.length, bob.toString()], [0, before]);
+      await sync(bob, { keep: { 10: 'theirs' } });
+      assert.deepEqual([his.Name, his.Description, bob.byId(7).Name], ['one', 'more', 'First']);
+      // what is gone comes back with what it was in
+      ann.remove(ann.byId(36));
+      await sync(ann, { rest: 'mine' });
+      bob.byId(36).Name = 'still here';
+      assert.deepEqual((await bob.sync(shared)).conflicts.map(one => [one.id, one.why, one.attribute]), [[36, 'gone', null]]);
+      await sync(bob, { rest: 'mine' });
+      await sync(ann);
+      assert.deepEqual([ann.byId(36).Name, ann.byId(36).ContainedInStructure[0]?.id()], ['still here', 13]);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('does nothing with what somebody else was faster with, and sends it again', async () => {
+      ann.byId(10).Tag = 'A';
+      bob.byId(7).Description = 'B';
+      const [one, other] = [await ann.sync(shared), await bob.sync(shared)];
+      shared = join(shared, one.append, other.append);
+      const seen = await ifcdata.open(shared);
+      assert.deepEqual([seen.byId(10).Tag, seen.byId(7).Description], ['A', null]);
+      seen.destroy();
+      assert.equal((await sync(bob)).sent, 1);
+      await sync(ann);
+      assert.deepEqual([ann.byId(7).Description, bob.byId(10).Tag], ['B', 'A']);
+      assert.equal((await sync(ann)).append.length, 0);
+    });
+
+    it('keeps a draft of its own until it is shared, and somebody else can take it', async () => {
+      const before = ann.toString();
+      ann.byId(10).Name = 'maybe';
+      const name = ann.putAside('Try', { text: '#usda 1.0', who: 'Ann' });
+      assert.equal(ann.toString(), before);
+      const [draft] = ann.drafts;
+      assert.deepEqual([draft.name, draft.title, draft.text, draft.who, draft.shared, draft.version], [name, 'Try', '#usda 1.0', 'Ann', false, ann.versions.at(-1).name]);
+      assert.deepEqual(ann.edits(draft)[0].edits, [{ does: 'set', id: 10, type: 'IfcWall', attribute: 'Name', had: 'one', value: 'maybe' }]);
+      const there = ann.at(draft);
+      assert.equal(there.byId(10).Name, 'maybe');
+      there.destroy();
+      const { append, own } = await sync(ann);
+      assert.ok(append.length === 0 && own.length > 0);
+      await sync(bob);
+      assert.deepEqual(bob.drafts, []);
+      assert.notEqual(ann.changeDraft('Try', { shared: true }), name);
+      await sync(ann);
+      bob.byId(10).Name = 'else';
+      await sync(bob);
+      assert.deepEqual(bob.take('Try').conflicts.map(one => [one.id, one.attribute, one.mine]), [[10, 'Name', '']]);
+      assert.equal(bob.byId(10).Name, 'else');
+      assert.deepEqual(bob.take('Try', { rest: 'mine' }).conflicts, []);
+      await sync(bob);
+      await sync(ann);
+      assert.deepEqual([ann.byId(10).Name, ann.drafts, bob.drafts], ['maybe', [], []]);
+    });
+
+    it('asks about a draft what others saved, also if its sync was too late', async () => {
+      // what it is made on is not in the shared file yet, so it moves in each of the two syncs
+      bob.byId(7).Description = 'before the draft';
+      bob.save({ who: 'Bob' });
+      bob.byId(10).Name = 'in the draft';
+      bob.putAside('Late');
+      ann.byId(10).Name = 'of Ann';
+      await sync(ann, { who: 'Ann' });
+      const late = await bob.sync(shared);
+      ann.byId(10).Tag = 'faster';
+      await sync(ann);
+      shared = join(shared, late.append);
+      await sync(bob);
+      assert.deepEqual([bob.byId(10).Name, bob.byId(10).Tag, bob.byId(7).Description], ['of Ann', 'faster', 'before the draft']);
+      assert.deepEqual(bob.take('Late').conflicts.map(one => [one.id, one.attribute, one.who]), [[10, 'Name', 'Ann']]);
+      assert.deepEqual(bob.take('Late', { rest: 'theirs' }).conflicts, []);
+      assert.equal(bob.byId(10).Name, 'of Ann');
+      await sync(bob);
+      await sync(ann);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('goes back to a version with a name, and nothing is lost', async () => {
+      const text = ann.toString();
+      ann.nameVersion('Tender');
+      ann.byId(10).Name = 'after';
+      ann.remove(ann.byId(37));
+      await sync(ann);
+      const tender = ann.at('Tender');
+      assert.equal(tender.toString(), text);
+      tender.destroy();
+      ann.goBackTo('Tender');
+      assert.equal(ann.toString(), text);
+      await sync(ann);
+      await sync(bob);
+      assert.equal(bob.toString(), text);
+      assert.deepEqual(bob.versions.map(one => one.titles).filter(one => one.length), [['Tender']]);
+      const start = bob.at('');
+      assert.equal(start.toString(), IFC);
+      start.destroy();
+    });
+
+    it('keeps what a thing needs that stays, and no relation that has only one side', async () => {
+      const cut = (file, wall, digit) => file.create('IfcRelVoidsElement', {
+        GlobalId: digit.repeat(22), RelatingBuildingElement: wall, RelatedOpeningElement: file.create('IfcOpeningElement', { GlobalId: digit.repeat(21) + '0' }),
+      });
+      const removeWall = (file, id) => {
+        file.beginTransaction('Remove a wall');
+        for (const voids of file.byId(id).HasOpenings) { file.remove(voids.RelatedOpeningElement); file.remove(voids); }
+        file.remove(file.byId(id));
+        file.endTransaction();
+      };
+      const sides = (file) => file.byType('IfcRelVoidsElement').map(one => [one.RelatingBuildingElement?.id(), one.RelatedOpeningElement?.GlobalId]);
+      cut(ann, ann.byId(10), '3');
+      await sync(ann);
+      await sync(bob);
+
+      ann.byId(10).Description = 'stays';
+      await sync(ann);
+      removeWall(bob, 10);
+      const { conflicts } = await bob.sync(shared);
+      assert.deepEqual(conflicts.map(one => [one.id, one.why]), [[10, 'changed']]);
+      const { changed } = await sync(bob, { keep: { 10: 'theirs' } });
+      assert.ok(changed.includes(10));
+      assert.equal(bob.byId(10).Description, 'stays');
+      assert.deepEqual(sides(bob), [[10, '3'.repeat(21) + '0']]);
+
+      // a hole in a wall that goes away: also each version has only whole relations
+      await sync(ann);
+      cut(ann, ann.byId(10), '5');
+      await sync(ann);
+      removeWall(bob, 10);
+      bob.save();
+      bob.byId(7).Description = 'later';
+      await sync(bob, { rest: 'mine' });
+      await sync(ann);
+      assert.throws(() => bob.byId(10));
+      assert.deepEqual(sides(bob), []);
+      for (const version of bob.versions) {
+        const then = bob.at(version);
+        for (const both of sides(then)) assert.ok(both[0] && both[1], `${version.name}: ${both}`);
+        then.destroy();
+      }
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('has in a draft only what is different in the end, or only a text', async () => {
+      const project = ann.byId(7), before = project.Name;
+      for (const name of ['a', 'b', 'c']) {
+        ann.beginTransaction(`Call it ${name}`);
+        project.Name = name;
+        ann.endTransaction();
+      }
+      project.Description = 'for a moment';
+      project.Description = 'later';
+      ann.putAside('Names');
+      const edits = (title) => ann.edits(ann.drafts.find(one => one.title === title)).flatMap(one => one.edits);
+      assert.deepEqual(edits('Names').map(one => [one.id, one.attribute, one.had, one.value]), [[7, 'Name', before, 'c']]);
+      ann.putAside('Notes', { text: '#usda 1.0' });
+      assert.deepEqual([ann.drafts.at(-1).title, ann.drafts.at(-1).text, edits('Notes')], ['Notes', '#usda 1.0', []]);
+      assert.equal(project.Name, before);
+      for (const title of ['Names', 'Notes']) ann.drop(title);
+      assert.deepEqual(ann.drafts, []);
+    });
+
+    it('knows in a draft what others did under it, and what a sync let go there', async () => {
+      const storey = (file, digit, ...walls) => file.create('IfcRelContainedInSpatialStructure', {
+        GlobalId: digit.repeat(22), RelatedElements: walls, RelatingStructure: file.create('IfcBuildingStorey', { GlobalId: digit.repeat(21) + '0' }),
+      });
+      const [low, high] = ['6', '7'].map(digit => ann.create('IfcWall', { GlobalId: digit.repeat(20) + '00' }));
+      const [first, second] = [storey(ann, '6', low), storey(ann, '7', high)].map(one => one.id());
+      await sync(ann);
+      await sync(bob);
+      const of = (file, wall) => file.byId(wall.id()).ContainedInStructure.map(one => one.id());
+
+      // the wall has no storey when it is put into another one, but the storey stays
+      const gone = bob.byId(first).RelatingStructure;
+      bob.remove(bob.byId(first));
+      bob.remove(gone);
+      bob.save();
+      bob.byId(second).RelatedElements = [...bob.byId(second).RelatedElements, bob.byId(low.id())];
+      bob.putAside('Move');
+      ann.byId(first).RelatingStructure.Name = 'stays';
+      await sync(ann);
+      await sync(bob, { rest: 'theirs' });
+      assert.deepEqual(of(bob, low), [first]);
+      assert.deepEqual(bob.take('Move').conflicts, []);
+      assert.deepEqual([of(bob, low), of(bob, high)], [[second], [second]]);
+      await sync(bob);
+      await sync(ann);
+
+      // the draft is made before the hole is known, and it is taken after
+      bob.byId(7).Description = 'before the wall goes';
+      bob.save();
+      bob.byId(second).RelatedElements = [bob.byId(low.id())];
+      bob.remove(bob.byId(high.id()));
+      bob.putAside('Without');
+      ann.create('IfcRelVoidsElement', {
+        GlobalId: '8'.repeat(22), RelatingBuildingElement: high, RelatedOpeningElement: ann.create('IfcOpeningElement', { GlobalId: '8'.repeat(21) + '0' }),
+      });
+      await sync(ann);
+      await sync(bob);
+      assert.deepEqual(bob.take('Without').conflicts.map(one => [one.id, one.why]), [[high.id(), 'changed']]);
+      assert.deepEqual(bob.take('Without', { rest: 'mine' }).conflicts, []);
+      assert.deepEqual([bob.byType('IfcRelVoidsElement').length, bob.byId(second).RelatedElements.map(one => one.id())], [0, [low.id()]]);
+      await sync(bob);
+      await sync(ann);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('keeps all that a draft puts into a list, or brings back with it, when a sync moves it', async () => {
+      const inside = (file) => file.byId(13).RelatedElements.map(one => one.GlobalId);
+      const walls = inside(ann);
+      ann.byId(7).Description = 'of Ann';
+      ann.save();
+      ann.byId(13).RelatedElements = [...ann.byId(13).RelatedElements, ...['B', 'C'].map(digit => ann.create('IfcSlab', { GlobalId: digit.repeat(22) }))];
+      ann.putAside('Two more');
+      const his = bob.create('IfcSlab', { GlobalId: 'D'.repeat(22) });
+      bob.byId(13).RelatedElements = [...bob.byId(13).RelatedElements, his];
+      await sync(bob);
+      await sync(ann);
+      ann.take('Two more');
+      assert.deepEqual(inside(ann), [...walls, 'D'.repeat(22), 'B'.repeat(22), 'C'.repeat(22)]);
+      await sync(ann);
+
+      // Ann takes the storey's list away and has a draft that brings it back, while Bob puts something into it
+      const all = inside(ann);
+      ann.remove(ann.byId(13));
+      ann.save();
+      ann.goBackTo(ann.versions.at(-2));
+      ann.putAside('Back again');
+      await sync(bob);
+      const more = bob.create('IfcSlab', { GlobalId: 'E'.repeat(22) });
+      bob.byId(13).RelatedElements = [...bob.byId(13).RelatedElements, more];
+      await sync(bob);
+      await sync(ann);
+      ann.take('Back again');
+      assert.deepEqual(inside(ann).toSorted(), [...all, more.GlobalId].toSorted());
+      await sync(ann);
+      await sync(bob);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('lets go in a draft what is made of something that a sync let go', async () => {
+      // Bob's wall gets another place, and his draft uses that. Then the place that Ann gave it is the one that stays
+      const place = (file, x) => file.create('IfcLocalPlacement', {
+        RelativePlacement: file.create('IfcAxis2Placement3D', { Location: file.create('IfcCartesianPoint', [[x, 0, 0]]) }),
+      });
+      const wall = (file) => file.byType('IfcWall').find(one => one.Name === 'with a hole');
+      ann.create('IfcWall', { GlobalId: 'F'.repeat(22), Name: 'with a hole' });
+      await sync(ann);
+      await sync(bob);
+      wall(ann).ObjectPlacement = place(ann, 1);
+      await sync(ann);
+      wall(bob).ObjectPlacement = place(bob, 2);
+      bob.save();
+      const hole = bob.create('IfcOpeningElement', { GlobalId: 'F'.repeat(21) + '1', ObjectPlacement: place(bob, 3) });
+      hole.ObjectPlacement.PlacementRelTo = wall(bob).ObjectPlacement;
+      bob.create('IfcRelVoidsElement', { GlobalId: 'F'.repeat(21) + '0', RelatingBuildingElement: wall(bob), RelatedOpeningElement: hole });
+      bob.byId(7).Description = 'of the draft';
+      bob.putAside('A hole');
+      await sync(bob, { rest: 'theirs' });
+      const count = () => ['IfcOpeningElement', 'IfcRelVoidsElement', 'IfcCartesianPoint'].map(type => bob.countOf(type));
+      const before = count();
+      assert.deepEqual(bob.edits(bob.drafts.at(-1)).flatMap(action => action.edits).map(edit => [edit.does, edit.id, edit.value]), [['set', 7, 'of the draft']]);
+      assert.deepEqual(bob.take('A hole').conflicts, []);
+      assert.deepEqual([bob.byId(7).Description, ...count()], ['of the draft', ...before]);
+      await sync(bob);
+      await sync(ann);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('keeps things without a GlobalId apart', async () => {
+      ann.create('IfcWall', { Name: 'of Ann' });
+      await sync(ann);
+      bob.create('IfcWall', { Name: 'of Bob' });
+      bob.create('IfcWall', { GlobalId: '', Name: 'and one more' });
+      await sync(bob);
+      ann.create('IfcWall', { GlobalId: '', Name: 'the last' });
+      await sync(ann);
+      assert.deepEqual(ann.byType('IfcWall').map(one => one.Name).filter(name => /^(of|and|the) /.test(name)).toSorted(), ['and one more', 'of Ann', 'of Bob', 'the last']);
+    });
+
+    it('brings a thing back to where it was, also if the storey went away and came back since', async () => {
+      const inside = (file) => file.byId(13).RelatedElements.map(one => one.GlobalId);
+      const all = inside(ann);
+      ann.remove(ann.byId(13).RelatedElements[0]);
+      ann.save();
+      ann.goBackTo(ann.versions.at(-2));
+      ann.putAside('With it');
+      ann.byId(7).Name = 'needed';
+      bob.beginTransaction('Delete the storey');
+      bob.remove(bob.byId(13));
+      bob.remove(bob.byId(7));
+      bob.endTransaction();
+      await sync(bob);
+      await sync(ann, { rest: 'mine' });
+      assert.deepEqual(inside(ann), all.slice(1));
+      assert.deepEqual(ann.take('With it').conflicts, []);
+      assert.deepEqual(inside(ann).toSorted(), all.toSorted());
+      await sync(ann);
+      await sync(bob);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('has a thing once if both took the same draft, or brought the same thing', async () => {
+      const point = (file, x) => file.create('IfcCartesianPoint', [[x, 0, 0]]);
+      const add = (file, digit) => {
+        const wall = file.create('IfcWall', { GlobalId: digit.repeat(22), Name: 'new' });
+        wall.ObjectPlacement = file.create('IfcLocalPlacement', { RelativePlacement: file.create('IfcAxis2Placement3D', { Location: point(file, 1) }) });
+        return wall;
+      };
+      const count = (file) => ['IfcWall', 'IfcLocalPlacement', 'IfcAxis2Placement3D', 'IfcCartesianPoint'].map(type => file.countOf(type));
+      const find = (file, digit) => file.byType('IfcWall').filter(one => one.GlobalId === digit.repeat(22));
+      add(ann, '9');
+      ann.putAside('Shared', { shared: true });
+      await sync(ann);
+      await sync(bob);
+      const before = count(ann);
+
+      ann.take('Shared');
+      const after = count(ann);
+      assert.deepEqual(after, before.map(one => one + 1));
+      ann.take('Shared');
+      assert.deepEqual(count(ann), after);
+      find(ann, '9')[0].Description = 'of Ann';
+      await sync(ann, { who: 'Ann' });
+      bob.take('Shared');
+      find(bob, '9')[0].Name = 'of Bob';
+      const mine = find(bob, '9')[0];
+      await sync(bob, { who: 'Bob' });
+      await sync(ann);
+      for (const file of [ann, bob]) {
+        assert.deepEqual(count(file), after);
+        assert.deepEqual(find(file, '9').map(one => [one.Name, one.Description]), [['of Bob', 'of Ann']]);
+      }
+      assert.equal(find(bob, '9')[0], mine);
+
+      // both gave it another place since: that is something to ask
+      const [hers, his] = [add(ann, 'A'), add(bob, 'A')];
+      hers.ObjectPlacement.RelativePlacement.Location.Coordinates = [5, 0, 0];
+      his.ObjectPlacement.RelativePlacement.Location.Coordinates = [7, 0, 0];
+      await sync(ann, { who: 'Ann' });
+      assert.deepEqual((await bob.sync(shared)).conflicts.map(one => [one.id, one.why, one.attribute, one.who]), [[his.id(), 'same', 'ObjectPlacement', 'Ann']]);
+      await sync(bob, { rest: 'mine' });
+      await sync(ann);
+      assert.deepEqual(find(ann, 'A').map(one => one.ObjectPlacement.RelativePlacement.Location.Coordinates), [[7, 0, 0]]);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
+    it('is no copy of another model', async () => {
+      const other = await ifcdata.open(await ifcdata.write(new TextEncoder().encode(IFC.replace("'Clay'", "'Sand'"))));
+      await assert.rejects(other.sync(shared), /not a copy of the same file/);
+      other.destroy();
+    });
+  });
+
   it('gives the .ifc back byte by byte, and a change is only where it was made', async () => {
     // no program writes it like this: a comment, spaces, numbers in other forms, another order, what is wrong, and no end
     const lines = [

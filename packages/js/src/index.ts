@@ -32,8 +32,88 @@ export interface StepHeader {
   file_description: { description: string[]; implementation_level: string };
 }
 
+/** A save that is in a file. The first `size` bytes of the file are this version of it: `open()` opens them too. */
+export interface Version {
+  size: number;
+  /** The SHA-256 of the save, in hexadecimal digits. No other save of any file has it. */
+  name: string;
+  /** Who it is of, or nothing if they did not say it. */
+  who: string;
+  when: Date | null;
+  /** What was done, one after the other. */
+  actions: Action[];
+  /** The names that people gave it with `nameVersion()`. */
+  titles: string[];
+}
+
+/** What was done at once: what it is called, the ids of the entities that it is about, and how many edits it has. */
+export interface Action { what: string; about: number[]; edits: number }
+
+/** Changes that are in the file, but not part of the model yet. */
+export interface Draft {
+  /** What no other draft has. It gets another one when it changes. */
+  name: string;
+  title: string;
+  who: string;
+  when: Date | null;
+  /** Whether a sync gives it to others. */
+  shared: boolean;
+  /** The name of the version that it was made on. */
+  version: string;
+  actions: Action[];
+  /** What a program put there: a layer of USD, for example. */
+  text: string;
+}
+
+/** What an edit of a version or a draft did. An entity in a value is `{ id: 12, type: 'IfcWall' }`. */
+export interface Edit {
+  does: 'make' | 'set' | 'join' | 'leave' | 'remove' | 'restore';
+  id: number;
+  type: string;
+  attribute?: string;
+  /** What the attribute had, if it is not very long. */
+  had?: unknown;
+  /** What it has now, or what came into a list or left it. A new entity has all its attributes here. */
+  value?: unknown;
+}
+
+/** Something that others changed, and somebody here too. */
+export interface Conflict {
+  /** The id of the thing that it is about, in this file. */
+  id: number;
+  /** Others took it away; they changed it, and it was taken away here; or both changed the same. */
+  why: 'gone' | 'changed' | 'same';
+  /** What of it, or null for the thing as such. */
+  attribute: string | null;
+  /** What was done here, and what the others did, who, and when. */
+  mine: string;
+  theirs: string | null;
+  who: string | null;
+  when: Date | null;
+}
+
+/** What to do about conflicts: what is here stays, or what the others have. By the ids of the things, and for all others. */
+export interface Answers { keep?: Record<number, 'mine' | 'theirs'>; rest?: 'mine' | 'theirs' }
+
+/** What a sync did. */
+export interface Synced {
+  /** What somebody has to decide first. If there is any, nothing changed: call `sync()` again with the answers. */
+  conflicts: Conflict[];
+  /** The ids of what others changed, made or took away, and of what an answer let go here. */
+  changed: number[];
+  /** New entities of this file whose id somebody else took first: the id that they had, and the one that they have. */
+  moved: Map<number, number>;
+  /** How many saves came, and how many go. */
+  received: number;
+  sent: number;
+  /** What goes behind the shared file. */
+  append: Uint8Array<ArrayBuffer>;
+  /** What only the copy has: the drafts that are not shared. The copy is the shared file, then `append`, and then this. */
+  own: Uint8Array<ArrayBuffer>;
+}
+
 // The questions, as `src/store/ask.blood` has them.
-const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16, PART = 17, CREATE = 18, SET = 19, REMOVE = 20, ADD = 21, TRANSACTION = 22;
+const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16, PART = 17, CREATE = 18, SET = 19, REMOVE = 20, ADD = 21, TRANSACTION = 22, SIGN = 23, UNSAVE = 24, RESTORE = 25, VERSIONS = 26, DRAFTS = 27, PUT_ASIDE = 28, TAKE = 29, DROP = 30, NAME = 31, OPEN = 32, GO_BACK = 33, EDITS = 34, SYNC = 35;
 /** The row of a value with a type, and a depth without an end. */
 const NONE = 0xffffffff;
 
@@ -145,7 +225,7 @@ export class Entity {
   // Private, so that a console and a test show the class and not the file.
   readonly #data: DataFile;
   readonly #kind: Kind;
-  readonly #row: number;
+  #row: number;
   #value: Value;
   #words: Uint8Array | undefined;
   #id: number | undefined;
@@ -251,6 +331,12 @@ export class Entity {
 
   /** @internal Its place in the file. */
   row(): number { return this.#row; }
+
+  /** @internal Another place, after a sync. */
+  moveTo(row: number): void {
+    this.#row = row;
+    this.#id = undefined;
+  }
 }
 
 function entityClassOf({ name, attributes, inverses }: Omit<Kind, 'Entity'>): typeof Entity {
@@ -278,6 +364,15 @@ function entityClassOf({ name, attributes, inverses }: Omit<Kind, 'Entity'>): ty
   return One;
 }
 
+// What some answers have.
+type Said = [string, number[], number];
+type Asked = [number, Conflict['why'], string | null, string, string | null, string | null, number | null];
+const dateOf = (when: number | null) => when === null ? null : new Date(when);
+const actionOf = ([what, about, edits]: Said): Action => ({ what, about, edits });
+const conflictOf = ([id, why, attribute, mine, theirs, who, when]: Asked): Conflict => ({ id, why, attribute, mine, theirs, who, when: dateOf(when) });
+const nameOf = (one: Version | Draft | string) => typeof one === 'string' ? one : one.name;
+const pairs = (all: number[]) => new Map(all.flatMap((one, i) => i % 2 ? [] : [[one, all[i + 1]!] as const]));
+
 /**
  * The data of an IFC file, from an `.ifcdata`. Its changes are in memory until `save()`. Call `destroy()` when it is not
  * needed any more.
@@ -304,8 +399,10 @@ export class DataFile {
   }
 
   /** @internal Asks a question about this file. */
-  ask(question: number, a = 0, b = 0, c = 0, text?: string | Uint8Array): Value {
-    const words = this.session.ask(this.open(), question, a, b, c, text);
+  ask(question: number, a = 0, b = 0, c = 0, text?: string | Uint8Array): Value { return this.read(this.session.ask(this.open(), question, a, b, c, text)); }
+
+  /** The value of an answer. */
+  private read(words: Uint32Array): Value {
     let at = 0;
     const next = (): Value => {
       const start = at;
@@ -468,8 +565,11 @@ export class DataFile {
     return (this.ask(CREATE, 0, 0, 0, this.json({ ...attributes, ...id && { id }, type: name })) as Entity).asNew();
   }
 
-  /** Takes an entity away. An attribute that has it is null then, and a list has it no more. */
+  /** Takes an entity away. An attribute that has it is null then, and a list has it no more. `restore()` brings it back. */
   remove(entity: Entity): void { entity.about(REMOVE); }
+
+  /** Brings the entity with this id back that was taken away, also before the last save. What referred to it does that again. */
+  restore(id: number): Entity { return this.ask(RESTORE, id) as Entity; }
 
   /** The functions of IfcOpenShell say with these that they remove many. It is as fast without. */
   batch(): void {}
@@ -483,21 +583,141 @@ export class DataFile {
     return this.ask(ADD, other.number, entity.row(), id) as Entity;
   }
 
-  /** From here on the changes can be taken back. */
-  beginTransaction(): void { this.ask(TRANSACTION, 0); }
-  /** The changes since `beginTransaction()` stay. */
-  endTransaction(): void { this.ask(TRANSACTION, 1); }
+  /**
+   * From here on the changes can be taken back. They are one action of the next save: `what` is what it is called, "Move the wall",
+   * and `about` are the entities that it is about.
+   */
+  beginTransaction(what = '', about: Iterable<Entity> = []): void { this.transact(0, what, about); }
+  /** The changes since `beginTransaction()` stay. What it is called and what it is about can also come here. */
+  endTransaction(what = '', about: Iterable<Entity> = []): void { this.transact(1, what, about); }
   /** Takes the changes since `beginTransaction()` back. */
   discardTransaction(): void { this.ask(TRANSACTION, 2); }
 
+  private transact(how: number, what: string, about: Iterable<Entity>): void {
+    const ids = Array.from(about, one => one.id());
+    this.ask(TRANSACTION, how, 0, 0, what || ids.length ? JSON.stringify({ what, about: ids }) : undefined);
+  }
+
   /**
-   * What goes behind the file for the changes: write it at the end of it, or make `new Blob([file, end])`. The file stays as it
-   * is before that. It has nothing if there are no changes since the last time.
+   * What goes behind the file for what is new since the last save: write it at the end of it, or make `new Blob([file, end])`.
+   * What is in the file stays as it is. It has nothing if there is nothing new. `who` says who it is of, and also counts for the
+   * next saves. `when` is now if it is not there.
+   *
+   * The next save goes behind this one. So if these bytes could not be written, call `unsave()`, and the next save has them again.
    */
-  save(): Uint8Array<ArrayBuffer> {
+  save({ who, when = new Date() }: { who?: string; when?: Date } = {}): Uint8Array<ArrayBuffer> {
     const number = this.open();
+    this.sign(who, when);
     return together(to => this.session.save(number, to));
   }
+
+  /** Takes the last save back, for who could not write it. */
+  unsave(): void { this.ask(UNSAVE); }
+
+  /** The saves that the file has, from the first to the last. */
+  get versions(): Version[] {
+    return (this.ask(VERSIONS) as [number, string, number | null, string, Said[], string[]][]).map(([size, name, when, who, actions, titles]) => ({
+      size, name, who, when: dateOf(when), actions: actions.map(actionOf), titles,
+    }));
+  }
+
+  /** Gives the last version a name, or another one: "Tender". What is new is a save of its own first. The next `save()` has it. */
+  nameVersion(title: string, version?: Version, { who }: { who?: string } = {}): void {
+    this.sign(who);
+    this.ask(NAME, 0, 0, 0, JSON.stringify({ title, name: version?.name }));
+  }
+
+  /**
+   * Opens a version or a draft as a file of its own, to look at: a {@link Version}, a {@link Draft}, or the name that somebody gave it.
+   * An empty name is the file as it was before its first save. It cannot be saved.
+   */
+  at(version: Version | Draft | string): DataFile { return new DataFile(this.session, this.session.openVersion(this.open(), OPEN, nameOf(version))); }
+
+  /** Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history. */
+  goBackTo(version: Version | string): void { this.ask(GO_BACK, 0, 0, 0, nameOf(version)); }
+
+  /** What a version or a draft did: its actions, each with its edits. */
+  edits(version: Version | Draft | string): { what: string; about: number[]; edits: Edit[] }[] { return JSON.parse(this.ask(EDITS, 0, 0, 0, nameOf(version)) as string); }
+
+  /** The drafts: changes that are in the file, but not part of the model yet. */
+  get drafts(): Draft[] {
+    return (this.ask(DRAFTS) as [string, string, number | null, string, boolean, string, Said[], string][]).map(([name, title, when, who, shared, version, actions, text]) => ({
+      name, title, who, when: dateOf(when), shared, version, actions: actions.map(actionOf), text,
+    }));
+  }
+
+  /**
+   * Puts all that is new since the last save into a draft, and the model is as that save left it. Nobody else gets the draft until
+   * it is `shared`. It gives its name. The next `save()` has it.
+   */
+  putAside(title: string, { text, shared, who }: { text?: string; shared?: boolean; who?: string } = {}): string {
+    this.sign(who);
+    return this.ask(PUT_ASIDE, 0, 0, 0, JSON.stringify({ title, text, shared })) as string;
+  }
+
+  /** Gives a draft another title or text, or shares it. It gives its new name. */
+  changeDraft(draft: Draft | string, { title, text, shared, who }: { title?: string; text?: string; shared?: boolean; who?: string }): string {
+    this.sign(who);
+    return this.ask(PUT_ASIDE, 0, 0, 0, JSON.stringify({ name: nameOf(draft), title, text, shared })) as string;
+  }
+
+  /**
+   * Does the changes of a draft, on top of what the model has now. They are new since the last save then, and the save that has them
+   * drops the draft. If somebody changed the same since, it gives the conflicts and does nothing: call it again with the answers.
+   */
+  take(draft: Draft | string, answers: Answers = {}): { conflicts: Conflict[]; moved: Map<number, number> } {
+    const [asked, moved] = this.ask(TAKE, 0, 0, 0, JSON.stringify({ name: nameOf(draft), ...answers })) as [Asked[], number[]];
+    return { conflicts: asked.map(conflictOf), moved: pairs(moved) };
+  }
+
+  /** Takes a draft out of the file. */
+  drop(draft: Draft | string): void { this.ask(DROP, 0, 0, 0, nameOf(draft)); }
+
+  /**
+   * Brings this file, a copy, and a shared file together. What others saved comes first, then what is new here goes on top of it. This
+   * file has all of it then, and what `append` has goes behind the shared file: only ever add to that, and write it at once.
+   *
+   * If others changed the same as somebody here, it gives the `conflicts` and does nothing. Ask, and call it again with the answers.
+   *
+   * If somebody else wrote to the shared file in between, what you append does nothing there. The next sync sees that and gives it
+   * again, on top of theirs. So sync again after you wrote, until it has nothing to `append`.
+   */
+  async sync(shared: Input, { who, when = new Date(), keep, rest }: Answers & { who?: string; when?: Date } = {}): Promise<Synced> {
+    const source = await sourceOf(shared);
+    this.sign(who, when);
+    const words = this.session.sync(this.open(), SYNC, source, JSON.stringify({ keep, rest }));
+    // the bytes are the last two, and no text
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    let at = 1;
+    for (let left = 8; left; left--) {
+      const start = at;
+      for (let values = 1; values; values--) {
+        const cell = words[at++]!, number = cell >>> 4, kind = cell & 15;
+        if (kind === 2) at++;
+        else if (kind >= 3 && kind <= 5) at += (number + 3) >> 2;
+        else if (kind === 6 || kind === 8) at += 2;
+        else if (kind === 10) values += number;
+        else if (kind === 11) values++;
+      }
+      if (left <= 2) parts.push(new Uint8Array(words.buffer, 4 * start + 4, words[start]! >>> 4).slice());
+      if (left === 3) words[0] = 6 << 4 | 10;
+    }
+    const [asked, moved, rows, changed, received, sent] = this.read(words) as [Asked[], number[], number[], number[], number, number];
+    if (rows.length || moved.length) this.moveRows(pairs(rows));
+    return { conflicts: asked.map(conflictOf), changed, moved: pairs(moved), received, sent, append: parts[0]!, own: parts[1]! };
+  }
+
+  /** Gives the entities that are in use the rows that they have after a sync. Also one that stays in its row can have a new id. */
+  private moveRows(rows: Map<number, number>): void {
+    const all = [...this.known].flatMap(([row, one]) => one.deref() ? [[rows.get(row) ?? row, one] as const] : []);
+    this.known.clear();
+    for (const [row, one] of all) {
+      one.deref()?.moveTo(row);
+      if (row !== NONE) this.known.set(row, one);
+    }
+  }
+
+  private sign(who?: string, when = new Date()): void { this.ask(SIGN, 0, 0, 0, JSON.stringify({ who, when: when.getTime() })); }
 
   /** The `.ifc` of the file with its changes. What was not changed has the same bytes as in the `.ifc` that it was made of. */
   toIfc(): Uint8Array<ArrayBuffer>;

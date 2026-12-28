@@ -6,9 +6,10 @@
 
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -37,14 +38,20 @@ const same = (text, { identifier, expected }) => {
 };
 const sameBytes = (one, other) => assert.ok(readFileSync(one).equals(readFileSync(other)), `${one} is not ${other}`);
 
-describe('each form of each attribute of each class', () => {
+// a virus scanner can hold each start of a new program for many seconds, so what does not need another test runs beside it
+describe('each form of each attribute of each class', { concurrency: 4 }, () => {
   const cpp = join(root, 'out', windows ? 'dump.exe' : 'dump');
   const dump = (...paths) => run(PYTHON, [join(root, 'packages/python/tests/dump.py'), ...paths]);
   let inPython;
 
   before(async () => {
     for (const { model, path } of models) writeFileSync(path('.ifc'), model.ifc);
+    const compiled = run(CXX, [
+      '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(root, 'packages/c'), `-DIFCDATA_GENERATED="${join(root, 'out/generated.h').replaceAll('\\', '/')}"`,
+      join(root, 'packages/c/tests/dump.cpp'), ...(windows ? [join(root, 'out/ifcdata.lib')] : ['-L', join(root, 'out'), '-lifcdata', `-Wl,-rpath,${join(root, 'out')}`]), '-o', cpp,
+    ]);
     inPython = await Promise.all(models.map(({ path }) => dump(path('.ifc'), path('.ifcdata'), path('.again.ifc'))));
+    await compiled;
   });
   after(() => rmSync(folder, { recursive: true }));
 
@@ -54,10 +61,6 @@ describe('each form of each attribute of each class', () => {
   });
 
   it('all in C++', async () => {
-    await run(CXX, [
-      '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-I', join(root, 'packages/c'), `-DIFCDATA_GENERATED="${join(root, 'out/generated.h').replaceAll('\\', '/')}"`,
-      join(root, 'packages/c/tests/dump.cpp'), ...(windows ? [join(root, 'out/ifcdata.lib')] : ['-L', join(root, 'out'), '-lifcdata', `-Wl,-rpath,${join(root, 'out')}`]), '-o', cpp,
-    ]);
     const lines = (await run(cpp, models.flatMap(({ path }) => ['.ifc', '.cpp.ifcdata', '.cpp.ifc'].map(path)))).split('\n');
     for (const [i, one] of models.entries()) {
       same(lines[i], one);
@@ -67,7 +70,7 @@ describe('each form of each attribute of each class', () => {
   });
 
   it('all entity by entity, in Python, in C++ and in the program', async () => {
-    for (const one of models) {
+    await Promise.all(models.map(async one => {
       const { model, path } = one;
       writeFileSync(path('.empty.ifc'), model.ifc.replace(/DATA;[^]*(?=ENDSEC;)/, 'DATA;\n'));
       // what refers to an entity needs it, so first come all of them without attributes
@@ -80,14 +83,14 @@ describe('each form of each attribute of each class', () => {
       const inProgram = async () => {
         await run(program, ['pack', ...['.empty.ifc', '.program.made.ifcdata'].map(path)]);
         const child = spawn(program, [path('.program.made.ifcdata')]);
-        child.stdin.end(`${changes}\nsave`);
+        child.stdin.end(`${changes}\nsave {"when":0}`);
         for await (const part of child.stdout.setEncoding('utf8')) assert.ok(!part.includes('{"error"'), part);
         await run(program, ['unpack', ...['.program.made.ifcdata', '.program.made.ifc'].map(path)]);
       };
       await Promise.all([dump('make', ...paths('python')), run(cpp, ['make', ...paths('cpp')]), inProgram()]);
       same(await dump(path('.cpp.made.ifc'), path('.made.ifcdata'), path('.made.ifc')), one);
       for (const ending of ['.ifcdata', '.ifc']) for (const by of ['python', 'program']) sameBytes(path(`.${by}.made${ending}`), path(`.cpp.made${ending}`));
-    }
+    }));
   });
 
   it('the program packs and unpacks', async () => {
@@ -96,6 +99,94 @@ describe('each form of each attribute of each class', () => {
     sameBytes(path('.program.ifcdata'), path('.ifcdata'));
     await run(program, ['unpack', path('.program.ifcdata')]);
     sameBytes(path('.program.ifc'), path('.ifc'));
+  });
+
+  it('the program says what each save did, and brings an entity back', async () => {
+    const [{ path }] = models;
+    const file = path('.history.ifcdata');
+    await run(program, ['pack', path('.ifc'), file]);
+    // the changes go to its input: some virus scanners start a new program two times, and then a change in its arguments is there twice
+    const ask = async (...asked) => {
+      const child = spawn(program, [file]);
+      child.stdin.end(asked.join('\n'));
+      let text = '';
+      for await (const part of child.stdout.setEncoding('utf8')) text += part;
+      return text.trim().split('\n').map(line => JSON.parse(line));
+    };
+    const before = Date.now();
+    const [{ id }] = await ask('create {"type":"IfcWall","Name":"It"}', 'save');
+    const [wall, , , gone, nowhere, back, size, nothing, wrong] = await ask(
+      `get #${id}`, `remove #${id}`, 'save', `get #${id}`, 'restore IfcWall', `restore #${id}`, 'save {"who": "Zoé \\"Z\\"", "when": 1800000000000}', 'save', 'save {"when": "now"}',
+    );
+    assert.equal(wall.Name, 'It');
+    assert.deepEqual([back, nothing], [wall, 0]);
+    for (const { error } of [gone, nowhere, wrong]) assert.equal(typeof error, 'string');
+    const versions = JSON.parse(await run(program, [file, 'versions']));
+    assert.deepEqual(versions.map(one => [one.who, one.actions]), ['', '', 'Zoé "Z"'].map(who => [who, [{ what: '', about: [], edits: 1 }]]));
+    assert.equal(versions[2].when, 1800000000000);
+    assert.equal(versions[2].size - versions[1].size, size);
+    assert.ok(versions[0].when >= before && versions[1].when <= Date.now());
+    // each of them is a file too
+    writeFileSync(file, readFileSync(file).subarray(0, versions[1].size));
+    assert.deepEqual(await ask('versions'), [versions.slice(0, 2)]);
+    await assert.rejects(run(program, [file, 'get', `#${id}`]));
+  });
+
+  it('the program brings what two people did together', async () => {
+    const [{ path }] = models;
+    const [shared, ann, bob] = ['.people.ifcdata', '.people.ann.ifcdata', '.people.bob.ifcdata'].map(path);
+    for (const file of [ann, bob]) copyFileSync(path('.ifcdata'), file);
+    // both are open all the time, and answer one question after the other
+    const people = [ann, bob].map(file => {
+      const child = spawn(program, [file]);
+      const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+      const ask = async question => {
+        child.stdin.write(`${question}\n`);
+        return JSON.parse((await lines.next()).value);
+      };
+      const sync = async answers => ask(`sync ${JSON.stringify(shared.replaceAll('\\', '/'))}${answers ? ` ${JSON.stringify(answers)}` : ''}`);
+      return { ask, sync, end: () => new Promise(done => { child.on('close', done); child.stdin.end(); }) };
+    });
+    const [hers, his] = people;
+    const { id } = await hers.ask('create {"type":"IfcWall","Name":"It"}');
+    assert.deepEqual(await hers.sync({ who: 'Ann' }), { conflicts: [], moved: [], changed: [], received: 0, sent: 1 });
+    assert.deepEqual(await his.sync({ who: 'Bob' }), { conflicts: [], moved: [], changed: [id], received: 1, sent: 0 });
+    // both change the same
+    await hers.ask(`set #${id} Name "of Ann"`);
+    await his.ask(`set #${id} Name "of Bob"`);
+    await hers.sync();
+    const { conflicts: [{ when, ...conflict }] } = await his.sync();
+    assert.deepEqual(conflict, { id, why: 'same', attribute: 'Name', mine: '', theirs: '', who: 'Ann' });
+    assert.ok(Math.abs(when - Date.now()) < 600000);
+    assert.deepEqual((await his.sync({ keep: { [id]: 'mine' } })).conflicts, []);
+    assert.deepEqual((await hers.sync()).changed, [id]);
+    assert.equal((await hers.ask(`get #${id}`)).Name, 'of Bob');
+    // a version with a name
+    assert.equal(await hers.ask('name {"title":"Tender 1"}'), null);
+    await hers.ask(`set #${id} Name "after"`);
+    assert.ok(await hers.ask('save') > 0);
+    assert.equal(await hers.ask('back "Tender 1"'), null);
+    assert.equal((await hers.ask(`get #${id}`)).Name, 'of Bob');
+    await hers.ask('save');
+    // a draft
+    await hers.ask(`set #${id} Name "maybe"`);
+    const name = await hers.ask('aside {"title":"Try","who":"Zoé"}');
+    const [draft] = await hers.ask('drafts');
+    assert.deepEqual([draft.name, draft.title, draft.who, draft.shared, draft.text, draft.actions], [name, 'Try', 'Zoé', false, '', [{ what: '', about: [], edits: 1 }]]);
+    assert.deepEqual(await hers.ask('edits Try'), [{ what: '', about: [], edits: [{ does: 'set', id, type: 'IfcWall', attribute: 'Name', had: 'of Bob', value: 'maybe' }] }]);
+    assert.equal((await hers.ask(`get #${id}`)).Name, 'of Bob');
+    await hers.sync();
+    await his.sync();
+    assert.deepEqual(await his.ask('drafts'), []);
+    assert.deepEqual(await hers.ask('take {"name":"Try"}'), { conflicts: [], moved: [] });
+    assert.equal((await hers.ask(`get #${id}`)).Name, 'maybe');
+    await hers.sync();
+    await his.sync();
+    assert.deepEqual(await hers.ask('drafts'), []);
+    assert.deepEqual((await his.ask('versions')).filter(one => one.titles.length).map(one => [one.who, one.titles]), [['Bob', ['Tender 1']]]);
+    for (const wrong of ['sync', 'take {"name":"Try"}', 'back nothing', 'name {"name":"nothing","title":"x"}']) assert.equal(typeof (await hers.ask(wrong)).error, 'string');
+    await Promise.all(people.map(one => one.end()));
+    for (const file of [ann, bob]) sameBytes(file, shared);
   });
 
   for (const { identifier, model, expected, path } of models) {

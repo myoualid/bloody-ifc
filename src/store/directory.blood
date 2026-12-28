@@ -21,9 +21,7 @@ pub const ORDER: u64 = 5
 pub const TEXT: u64 = 6
 pub const FAMILIES: u64 = 7
 
-pub const MAGIC: str = "ifcdata\u{4}"
-/// At the end of a file: how long the directory with the changes is, its sum, and the magic again.
-pub const FOOTER: u64 = 16
+pub const MAGIC: str = "ifcdata\u{5}"
 
 @inline
 pub fn key(high: u32, low: u32) -> u64 { (high.to_u64() << 32) | low.to_u64() }

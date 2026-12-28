@@ -7,8 +7,8 @@
 // and each as its length and its bytes. Then the schemas: how many, and each as its name, how many bytes follow, and its
 // lines. A line is how far above it the line is that it is under, or 0 if there is none, its name, 1 if its first
 // attribute is the key of its entities, 2 if it is a type, 3 if it is a select, and three lists. These are its own
-// attributes, its inverse attributes, each the number of a name, the line that refers and which attribute of it does, and
-// the positions of what it derives. An attribute is the number of a name, 1 if it is optional, how many bytes its type
+// attributes, its inverse attributes, each the number of a name, the line that refers and which attribute of it does, with 32 if
+// no more than one can, and the positions of what it derives. An attribute is the number of a name, 1 if it is optional, how many bytes its type
 // has, and the type. That is one of these:
 //
 // - 0 to 6: string, real, integer, number, boolean, logical, binary
@@ -53,7 +53,7 @@ const table = Buffer.from( [
 			...varint( line.up && i + 1 - line.up ), ...number( line.name ),
 			line.isRoot && ! lines[ line.up - 1 ]?.isRoot ? 1 : line.isType ? 2 : line.isSelect ? 3 : 0, // the lines below it have it from there
 			...list( line.attributes, ( [ attribute, type ] ) => [ ...number( attribute ), type.optional ? 1 : 0, ...list( typeOf( type, lines ), ( byte ) => byte ) ] ),
-			...list( line.inverses, ( [ inverse, from, attribute ] ) => [ ...number( inverse ), ...varint( from ), attribute ] ),
+			...list( line.inverses, ( [ inverse, from, attribute, one = 0 ] ) => [ ...number( inverse ), ...varint( from ), attribute + 32 * one ] ),
 			...list( line.derived, varint ),
 		] );
 		return [ ...text( name ), ...varint( body.length ), ...body ];

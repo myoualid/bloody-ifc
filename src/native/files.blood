@@ -47,24 +47,46 @@ fn open(path: [u8]) -> (i32, u64) needs { std.sys.Fs } fails { ifcdata.Refused }
     fail ifcdata.Refused { why: "$name cannot be read" }
 }
 
+/// A number that is free, for a file of this path. It is open, and `size` is what this session knows of its size.
+priv fn Session.take(mut s: Session, path: [u8], file: i32, size: u64) -> u32 {
+    let number: u64 = 1
+    while number < s.files.len() && s.files[number] != NONE { number += 1 }
+    if number == s.files.len() {
+        s.files.push(NONE)
+        s.paths.push(("", 0))
+    }
+    s.files[number] = file
+    s.paths[number] = (std.bytes.to_str(path) catch { _ => "" }, size)
+    number.to_u32()
+}
+
 /// Opens an .ifcdata, and gives its number.
 pub fn Session.open(mut s: Session, path: [u8]) -> u32 needs { std.sys.Fs } fails { ifcdata.Refused } {
     let (file, size) = open(path)?
-    let number: u64 = 1
-    while number < s.files.len() && s.files[number] != NONE { number += 1 }
-    let held = (std.bytes.to_str(path) catch { _ => "" }, size)
-    if number == s.files.len() {
-        s.files.push(file)
-        s.paths.push(move held)
-    } else {
-        s.files[number] = file
-        s.paths[number] = move held
-    }
-    provide { OnDisk(s.files.clone(), NONE) } { s.reader.open(number.to_u32(), size, .None) catch { ifcdata.Refused { why } => {
-        s.close(number.to_u32())
+    let number = s.take(path, file, size)
+    provide { OnDisk(s.files.clone(), NONE) } { s.reader.open(number, size, .None) catch { ifcdata.Refused { why } => {
+        s.close(number)
         fail ifcdata.Refused { why }
     } } }
-    number.to_u32()
+    s.paths[number.to_u64()].1 = s.reader.files[number.to_u64()].size
+    number
+}
+
+/// Opens a version or a draft of an open file, and gives its number.
+pub fn Session.open_version(mut s: Session, of: u32, name: [u8]) -> u32 needs { std.sys.Fs } fails { ifcdata.Refused } {
+    s.is_open(of)?
+    let path = std.slice.to_vec(std.bytes.of_str(s.paths[of.to_u64()].0))
+    let (file, _) = open(path)?
+    let number = s.take(path, file, 0)
+    provide { OnDisk(s.files.clone(), NONE) } { s.reader.open_version(number, of, name) catch { ifcdata.Refused { why } => {
+        s.close(number)
+        fail ifcdata.Refused { why }
+    } } }
+    number
+}
+
+priv fn Session.is_open(s: Session, number: u32) fails { ifcdata.Refused } {
+    if number.to_u64() >= s.files.len() || s.files[number.to_u64()] == NONE { fail ifcdata.Refused { why: "This file is closed" } }
 }
 
 pub fn Session.close(mut s: Session, number: u32) needs { std.sys.Fs } {
@@ -74,33 +96,254 @@ pub fn Session.close(mut s: Session, number: u32) needs { std.sys.Fs } {
     s.files[number.to_u64()] = NONE
 }
 
-/// Asks one of the questions of `ifcdata.Reader.ask`.
+/// Asks one of the questions of `ifcdata.Reader.ask`. ASK_OPEN gives the number of the version.
 pub fn Session.ask(mut s: Session, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8]) -> i32 needs { std.sys.Fs } {
+    if question == ifcdata.ASK_SYNC { return s.reader.refuse("A sync writes to files, so it has a function of its own").to_i32() }
+    if question == ifcdata.ASK_OPEN {
+        let number = s.open_version(file, text) catch { ifcdata.Refused { why } => { return s.reader.refuse(why).to_i32() } }
+        s.reader.answer.clear()
+        ifcdata.say_integer(mut s.reader.answer, number)
+        return s.reader.answer.len().to_i32()
+    }
     provide { OnDisk(s.files.clone(), NONE) } { s.reader.ask(file, question, a, b, c, text) }
 }
 
+/// The size of a file, or 0 if there is none.
+priv fn size_of(path: str) -> u64 needs { std.sys.Fs } {
+    let stat = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => { return 0 } }
+    stat.len
+}
+
+/// Puts bytes behind a file. Each program that does this gets a place of its own, and what was there stays as it was, also if only
+/// some of the bytes come to the disk. When it gives true, they all did.
+priv fn append(path: str, bytes: [u8]) -> bool needs { std.sys.Fs } {
+    let fd = std.sys.Fs.open(path, .Append) catch { std.sys.IoError { .. } => { return false } }
+    let done = try {
+        std.sys.Fs.write_all(fd, bytes)?
+        std.sys.Fs.sync(fd, .Stable)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    std.sys.Fs.close_quiet(move fd)
+    done
+}
+
+/// Puts bytes at a place of a file, and they are on the disk when this gives true.
+priv fn put_at(fd: std.os.Fd, at: u64, bytes: [u8]) -> bool needs { std.sys.Fs } {
+    let done: u64 = 0
+    try {
+        while done < bytes.len() {
+            let count = std.sys.Fs.write_at(fd, at + done, bytes[done..])?
+            if count == 0 { return false }
+            done += count
+        }
+        std.sys.Fs.sync(fd, .Stable)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+}
+
+/// Whether these bytes are at a place of a file.
+priv fn has_at(path: str, at: u64, bytes: [u8]) -> bool needs { std.sys.Fs } {
+    let fd = std.sys.Fs.open(path, .Read) catch { std.sys.IoError { .. } => { return false } }
+    let there = std.sys.Fs.read_exact_at(fd, at, bytes.len()) catch { std.sys.IoError { .. } => [] }
+    std.sys.Fs.close_quiet(move fd)
+    std.bytes.eq(there, bytes)
+}
+
 /// Puts the changes of an open file behind it, and gives how many bytes that are.
-pub fn Session.save(mut s: Session, number: u32) -> u64 needs { std.sys.Fs } fails { ifcdata.Refused } {
+pub fn Session.save(mut s: Session, number: u32) -> u64 needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    s.is_open(number)?
     let i = number.to_u64()
-    if i >= s.files.len() || s.files[i] == NONE { fail ifcdata.Refused { why: "This file is closed" } }
     let name = s.paths[i].0.clone()
+    if size_of(name) != s.paths[i].1 || s.reader.files[i].unfinished { return s.settle(number)? }
     let had = s.paths[i].1
-    let fd = std.sys.Fs.open(name, .Append) catch { std.sys.IoError { .. } => fail ifcdata.Refused { why: "$name cannot be written" } }
-    let size = std.sys.Fs.size(fd) catch { std.sys.IoError { .. } => 0 }
-    let to = std.os.into_raw(move fd)
-    if size != had {
-        close(to)
-        fail ifcdata.Refused { why: "Another program changed $name after it was opened" }
+    let end: Vec<u8> = []
+    s.reader.finish(number, mut end)?
+    if end.is_empty() { return 0 }
+    if !append(name, end) {
+        s.reader.unsave(number)?
+        fail ifcdata.Refused { why: "$name cannot be written" }
     }
-    let done = provide { OnDisk(s.files.clone(), to) } { try s.reader.save(number) }
-    let out = std.os.from_raw(to)
-    // what is on the disk is whole before anyone hears that it is
-    if done is .Ok(_) { std.sys.Fs.sync(out, .Stable) catch { std.sys.IoError { .. } => {} } }
-    else { std.sys.Fs.truncate(out, had) catch { std.sys.IoError { .. } => {} } }
-    close(std.os.into_raw(move out))
-    let more = done?
-    s.paths[i] = (move name, had + more)
-    more
+    if size_of(name) != had + end.len() && !has_at(name, had, end) {
+        // another program was first
+        s.reader.unsave(number)?
+        return s.settle(number)?
+    }
+    s.paths[i].1 = had + end.len()
+    end.len()
+}
+
+/// Saves a file that is not as this session left it: an end is not whole, or another program saved to it. The first it can do by itself.
+priv fn Session.settle(mut s: Session, number: u32) -> u64 needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let asked: Vec<u32> = []
+    let (_, sent) = s.exchange(number, .None, [], mut asked)?
+    sent
+}
+
+/// Brings a file and the shared one at this path together, with the answers of ASK_SYNC, and makes the answer of that. The shared
+/// file only gets more: nothing in it is ever written again. If there is none, it is made. Without a path, or with the one of the
+/// file itself, that is the shared one, which several programs have open.
+pub fn Session.sync(mut s: Session, number: u32, path: [u8], answers: [u8]) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    s.is_open(number)?
+    let name = std.bytes.to_str(path) catch { _ => fail ifcdata.Refused { why: "This is no path" } }
+    let its = s.paths[number.to_u64()].0.clone()
+    if name.is_empty() || is_same_file(name, its) { name = its }
+    let asked: Vec<u32> = []
+    let (done, _) = s.exchange(number, .Some(name), answers, mut asked)?
+    s.reader.answer.clear()
+    if done is .Some(it) { it.say([], [], mut s.reader.answer) } else { ifcdata.say_asked(asked, mut s.reader.answer) }
+}
+
+priv fn is_same_file(one: str, other: str) -> bool needs { std.sys.Fs } {
+    if one == other { return true }
+    let first = std.sys.Fs.stat(one) catch { std.sys.IoError { .. } => { return false } }
+    let second = std.sys.Fs.stat(other) catch { std.sys.IoError { .. } => { return false } }
+    first.inode != 0 && first.inode == second.inode && first.inode_hi == second.inode_hi && first.dev == second.dev
+}
+
+/// How often a sync tries again if others were first.
+priv const TRIES: u32 = 50
+
+/// Does what `sync` says, and gives how many bytes the shared file got. What is here goes behind that, then it looks
+/// if it is there, and only then the file here changes. So a program that stops anywhere in between can do it all once more.
+/// Without a name it is the file itself, and it is refused if others saved to it.
+priv fn Session.exchange(mut s: Session, number: u32, name: Option<str>, answers: [u8], mut asked: Vec<u32>) -> (Option<ifcdata.Synced>, u64) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let i = number.to_u64()
+    let its = s.paths[i].0.clone()
+    let alone = name is .None
+    let path = if name is .Some(it) { it.clone() } else { its.clone() }
+    let own = path == its
+    if !own {
+        if size_of(its) != s.paths[i].1 || s.reader.files[i].unfinished { let _ = s.settle(number)? }
+        if !(std.sys.Fs.exists(path) catch { std.sys.IoError { .. } => true }) { s.start(number, path)? }
+    }
+    let chance = std.rand.seeded(std.sys.Clock.now())
+    for round in 0..TRIES {
+        // so that others get their turn, and one of them does not always meet the same other one
+        if round > 0 { std.sys.Clock.sleep(std.time.nanos(chance.below(2000000 << std.num.min(round.to_u64(), 7)))) }
+        let other = s.open(std.bytes.of_str(path))?
+        let o = other.to_u64()
+        if s.reader.files[o].unfinished {
+            let done = s.mend(other)
+            s.close(other)
+            if !done { fail ifcdata.Refused { why: "$path cannot be written" } }
+            continue
+        }
+        let found = provide { OnDisk(s.files.clone(), NONE) } { s.reader.merge(number, other, answers, mut asked) catch { ifcdata.Refused { why } => {
+            s.close(other)
+            fail ifcdata.Refused { why }
+        } } }
+        let .Some(done) = found else {
+            s.close(other)
+            if alone { fail ifcdata.Refused { why: CHANGED } }
+            return (.None, 0)
+        }
+        if alone && done.came > 0 {
+            s.close(other)
+            fail ifcdata.Refused { why: CHANGED }
+        }
+        let more = done.out.clone()
+        if own { more.push_bytes(done.own) }
+        if !more.is_empty() {
+            let base = s.paths[o].1
+            if size_of(path) != base {
+                s.close(other)
+                continue
+            }
+            if !append(path, more) {
+                s.close(other)
+                fail ifcdata.Refused { why: "$path cannot be written" }
+            }
+            // if another program was first, these bytes count for nothing, and it is done again after what that saved
+            if !has_at(path, base, more) {
+                s.close(other)
+                continue
+            }
+        }
+        let size = s.reader.files[o].size
+        if !own { s.replace(number, other, done.cut) catch { ifcdata.Refused { why } => {
+            s.close(other)
+            fail ifcdata.Refused { why }
+        } } }
+        s.reader.adopt(number, other, done)
+        s.close(other)
+        s.paths[i].1 = size
+        return (.Some(done), more.len())
+    }
+    fail ifcdata.Refused { why: "Others save to $path all the time. Try it again" }
+}
+
+priv const CHANGED: str = "Another program saved to this file after it was opened. A sync with the file itself puts your changes after that"
+
+/// Makes the file on the disk what `other` has from `cut` on. First it gets an end that says all that, so
+/// if this stops anywhere the file is what it was, or what it becomes.
+priv fn Session.replace(mut s: Session, number: u32, other: u32, cut: u64) needs { std.sys.Fs } fails { ifcdata.Refused } {
+    let name = s.paths[number.to_u64()].0.clone()
+    let had = s.paths[number.to_u64()].1
+    let size = s.reader.files[other.to_u64()].size
+    if size == cut && had == cut { return }
+    let bytes: Vec<u8> = Vec.filled(size - cut, 0)
+    if !provide { OnDisk(s.files.clone(), NONE) } { s.reader.read(other, cut, mut bytes.view_of_mut()) } { fail ifcdata.Refused { why: "The shared file cannot be read" } }
+    if size_of(name) != had { fail ifcdata.Refused { why: CHANGED } }
+    if cut == had {
+        if !append(name, bytes) { fail ifcdata.Refused { why: "$name cannot be written" } }
+        return
+    }
+    let at = std.num.max(had, size)
+    let end = s.reader.placed(number, cut, bytes, at)
+    let fd = std.sys.Fs.open(name, .ReadWrite) catch { std.sys.IoError { .. } => fail ifcdata.Refused { why: "$name cannot be written" } }
+    let done = put_at(fd, at, end)
+    if !done { std.sys.Fs.truncate(fd, had) catch { std.sys.IoError { .. } => {} } }
+    // from here on it counts, and if the rest does not work the next save does it
+    else if put_at(fd, cut, bytes) { cut_off(fd, size) }
+    std.sys.Fs.close_quiet(move fd)
+    if !done { fail ifcdata.Refused { why: "$name cannot be written" } }
+}
+
+priv fn cut_off(fd: std.os.Fd, size: u64) needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.truncate(fd, size)?
+        std.sys.Fs.sync(fd, .Stable)?
+    } catch { std.sys.IoError { .. } => {} }
+}
+
+/// Writes what a sync that stopped did not write any more, in a file that was just opened.
+priv fn Session.mend(mut s: Session, number: u32) -> bool needs { std.sys.Fs } {
+    let i = number.to_u64()
+    let fd = std.sys.Fs.open(s.paths[i].0, .ReadWrite) catch { std.sys.IoError { .. } => { return false } }
+    let done = put_at(fd, s.reader.files[i].opened, s.reader.files[i].tail)
+    if done { cut_off(fd, s.reader.files[i].size) }
+    std.sys.Fs.close_quiet(move fd)
+    done && size_of(s.paths[i].0) == s.reader.files[i].size
+}
+
+/// Makes a shared file with what the file had before its first save. If somebody else makes it at the same time, that one stays.
+priv fn Session.start(mut s: Session, number: u32, path: str) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let name = "$path.${std.sys.Clock.now()}"
+    let to = create(std.bytes.of_str(name))?
+    let done = provide { OnDisk(s.files.clone(), to) } { try {
+        s.reader.history(number)?
+        let size = s.reader.files[number.to_u64()].past.ends[0].size
+        let at: u64 = 0
+        while at < size {
+            let part: Vec<u8> = Vec.filled(std.num.min(size - at, 1 << 20), 0)
+            if !s.reader.read(number, at, mut part.view_of_mut()) || !ifcdata.Disk.write(part) { fail ifcdata.Refused { why: "$path cannot be written" } }
+            at += part.len()
+        }
+    } }
+    let fd = std.os.from_raw(to)
+    std.sys.Fs.sync(fd, .Stable) catch { std.sys.IoError { .. } => {} }
+    let _ = std.os.into_raw(move fd)
+    if done is .Ok(_) {
+        close(to)
+        // a link does not take the place of what is there. Not all disks have links
+        std.sys.Fs.link_os(std.path.OsPath.from_str("$name.part"), std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => {
+            let there = std.sys.Fs.exists(path) catch { std.sys.IoError { .. } => false }
+            if !there { std.sys.Fs.rename("$name.part", path) catch { std.sys.IoError { .. } => {} } }
+        } }
+        finish(std.bytes.of_str(name), NONE, false)?
+        if !(std.sys.Fs.exists(path) catch { std.sys.IoError { .. } => false }) { fail ifcdata.Refused { why: "$path cannot be written" } }
+    } else { finish(std.bytes.of_str(name), to, false)? }
+    done?
 }
 
 // What is written has another name until it is whole, so what the path had stays there if that does not work.

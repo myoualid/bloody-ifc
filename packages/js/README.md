@@ -2,9 +2,7 @@
 
 # @aeco-dev/bloody-ifc
 
-> **Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** This is its package for TypeScript and JavaScript. It is part of the HorsePower Pack, which the community makes for [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell), and it is not an official release. IfcOpenShell v0.9.0 does not have the `.ifcdata` format, and no PR has been opened upstream, because this is a project of its own.
->
-> [What it adds](https://github.com/myoualid/bloody-ifc#readme), and the rest of the pack: [IfcOpenShell C++ Core (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#horsepower), [IfcOpenShell JS (HorsePower)](https://www.npmjs.com/package/@aeco-dev/ifcopenshell) and [IfcViewer (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#ifcviewer-horsepower).
+> **Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** This is its package for TypeScript and JavaScript. [The project](https://github.com/myoualid/bloody-ifc#readme) has the rest.
 
 An `.ifcdata` is an IFC file as a store on a disk. It opens at once, reads only what is asked for, and can be changed. This is the package for
 TypeScript and JavaScript, in a browser and in Node. [How it works](https://myoualid.github.io/bloody-ifc/) has the format, the
@@ -14,7 +12,7 @@ process and the numbers, and there is a [page to try it](https://myoualid.github
 npm install @aeco-dev/bloody-ifc
 ```
 
-It has no dependencies. `dist` is one module, its types, and one wasm: 269 KB together when a server compresses them. A page
+It has no dependencies. `dist` is one module, its types, and one wasm: 370 KB together when a server compresses them. A page
 or a worker can import `dist/index.js` as it is, with `ifcdata.wasm` beside it.
 
 ```js
@@ -43,14 +41,40 @@ const wall = file.create('IfcWall', { Name: 'Garden wall' }); // or a list of it
 wall.Description = 'Behind the house';
 file.remove(file.byId(12));
 
-const end = file.save(); // put these bytes behind the file
+const end = file.save({ who: 'Ann' }); // put these bytes behind the file
 ```
 
-`save()` gives only what is new, because the rest of the file stays as it is. So a program in Node appends it to the file, and a page
-can put the parts together: `new Blob([bytes, end])`. `toIfc()` gives the `.ifc` with all changes. What was not changed is there
+`save()` gives only what is new since the last one, because the rest of the file stays as it is. So a program in Node appends it to
+the file, and a page can put the parts together: `new Blob([bytes, end])`. The next save belongs behind this one, so keep them all. `toIfc()` gives the `.ifc` with all changes. What was not changed is there
 byte by byte, as it was in the first `.ifc`. `add(entity)` copies an entity of
 another open file with all that it refers to, and `beginTransaction()`, `endTransaction()` and `discardTransaction()` work as in
 IfcOpenShell. What the schema does not allow is an error: `IFC4.IfcWall.Name cannot be 5`.
+
+The file keeps its history. `versions` has each save: who it is of, when it was, what was done, and the `size` of the file with it.
+The first bytes of the file, as many as that, are this version of it, so `open()` opens them too. `restore(id)` brings an entity
+back that was taken away, with all that referred to it. `beginTransaction('Move the wall', [wall])` gives what follows a name. If
+your program could not write the bytes of `save()`, it calls `unsave()`, and the next save has them again.
+`nameVersion('Tender')` gives the last version a name, `at('Tender')` opens it, and `goBackTo('Tender')` makes everything as it was
+then. That is one more save, so nothing is lost.
+
+## With other people
+
+There is one shared file, and each person has a copy of it. `sync()` brings both together. What others saved comes first, and then
+yours goes on top of it:
+
+```js
+let done = await file.sync(shared, { who: 'Ann' });
+if (done.conflicts.length) done = await file.sync(shared, { who: 'Ann', keep: { 12: 'mine' }, rest: 'theirs' });
+// put done.append behind the shared file. Your copy is that file then, and done.own behind it
+```
+
+Only if you and somebody else changed the same thing there are `conflicts`: the `id` of it, what each did, and `who` that was. Then
+nothing is changed until you say what stays. Only ever add to the shared file, and in one write. If somebody else was faster, what you
+added does nothing there, and the next sync gives it again. So sync until it has nothing to `append`.
+
+A draft is changes that are in the file, but not part of the model yet. `putAside('Wider terrace')` makes one of all that is new since
+the last save, `drafts` has them, `at(draft)` opens the model with it, and `take(draft)` makes it part of the model. Nobody else gets
+it until you share it, with `{ shared: true }`.
 
 A value with a type, such as an `IfcLabel`, comes from `create('IfcLabel', ['It'])`, and is not in the file by itself.
 

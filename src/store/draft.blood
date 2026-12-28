@@ -1,0 +1,354 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// A draft is changes that are in the file, and that are not part of it yet. It keeps what it was made on. Who takes it gets its
+// changes on top of what the file has now, as a sync does it. A version is what the file was once: its front.
+
+/// What a program says about a draft or a version.
+struct Asked {
+    /// Its name or its title, or nothing.
+    name: Vec<u8>
+    title: Option<Vec<u8>>
+    text: Option<Vec<u8>>
+    shared: Option<bool>
+}
+
+priv fn Asked.read(text: [u8]) -> Asked fails { Refused } {
+    let asked = Asked { name: [], title: .None, text: .None, shared: .None }
+    if text.is_empty() { return asked }
+    try {
+        let c = std.json.Cursor.new(text)
+        if c.opt_field("name")? is .Some(it) { if it.kind()? != .Null { asked.name = std.slice.to_vec(std.bytes.of_str(it.as_str()?)) } }
+        if c.opt_field("title")? is .Some(it) { if it.kind()? != .Null { asked.title = .Some(std.slice.to_vec(std.bytes.of_str(it.as_str()?))) } }
+        if c.opt_field("text")? is .Some(it) { if it.kind()? != .Null { asked.text = .Some(std.slice.to_vec(std.bytes.of_str(it.as_str()?))) } }
+        if c.opt_field("shared")? is .Some(it) { if it.kind()? != .Null { asked.shared = .Some(it.as_bool()?) } }
+    } catch { std.json.Bad { .. } => fail Refused { why: "This is not what a draft or a version is called" } }
+    asked
+}
+
+/// The bytes of a name in hexadecimal digits. If it is none, they are not 32.
+priv fn name_of(digits: str) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    let _ = bytes.push_hex_decoded(digits) catch { _ => 0 }
+    bytes
+}
+
+/// A version by its name, by its title, or the first one for nothing: the name of its end, and how many bytes the file has with it.
+fn Reader.version(mut r: Reader, file: u32, text: [u8]) -> End needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    r.history(file)?
+    if text.is_empty() { return r.files[f].past.ends[0] }
+    let name = name_of(text_of(text))
+    let title = r.files[f].past.titled(text)
+    if title >= 0 { name = std.slice.to_vec(r.files[f].past.titles[title.to_u64()].version) }
+    if std.bytes.eq(name, r.files[f].past.base) { return r.files[f].past.ends[0] }
+    for one in r.files[f].past.versions { if std.bytes.eq(one.end.name, name) { return one.end } }
+    fail Refused { why: "This file has no version '${text_of(text)}'" }
+}
+
+/// A draft by its name, or by its title: the last one.
+priv fn Reader.draft(mut r: Reader, file: u32, text: [u8]) -> Draft needs { Disk } fails { Refused } {
+    r.history(file)?
+    let name = name_of(text_of(text))
+    let found: i64 = -1
+    let drafts = r.files[file.to_u64()].past.drafts.view_of()
+    for i in 0..drafts.len() { if std.bytes.eq(drafts[i].title, text) || std.bytes.eq(drafts[i].end.name, text) { found = i.to_i64() } }
+    for i in 0..drafts.len() { if std.bytes.eq(drafts[i].end.name, name) { found = i.to_i64() } }
+    if found < 0 { fail Refused { why: "This file has no draft '${text_of(text)}'" } }
+    drafts[found.to_u64()].clone()
+}
+
+/// Puts what is new since the last save into a draft, and the file is as that save left it. It can also have only a text. Or, for a
+/// draft that is there, gives that another title or text, or shares it. Gives the name of the draft.
+pub fn Reader.put_aside(mut r: Reader, file: u32, text: [u8]) -> [u8; 32] needs { Disk } fails { Refused } {
+    r.at_rest(file)?
+    let f = file.to_u64()
+    let asked = Asked.read(text)?
+    let before = r.files[f].past.head
+    let body: Vec<u8> = []
+    // the one that it takes the place of
+    let old: Option<Draft> = .None
+    let unseen: (u64, u64) = (0, 0)
+    let partly = false
+    if !asked.name.is_empty() {
+        let draft = r.draft(file, asked.name)?
+        before = draft.before
+        unseen = draft.unseen
+        partly = draft.partly
+        let _ = r.end_of(file, draft.end)?
+        let said = Said.read(r.raw)?
+        said.pack(mut body)
+        old = .Some(move draft)
+    } else {
+        r.history(file)?
+        if !r.pending(file, true, mut body) {
+            let says = if asked.text is .Some(it) { !it.is_empty() } else { false }
+            if !says { fail Refused { why: "Nothing changed since the last save, so there is nothing for a draft" } }
+            // a program can have something to keep that is no change of the model: one action without edits
+            body.clear()
+            for number in [1u64, 0, 0, 0] { put(mut body, number) }
+        }
+        for one in r.files[f].past.drafts { if !r.files[f].taken.is_empty() && std.bytes.eq(one.end.name, r.files[f].taken[0]) { old = .Some(one.clone()) } }
+    }
+    let title: Vec<u8> = []
+    let its: Vec<u8> = []
+    let first: Vec<u8> = []
+    let shared = false
+    if old is .Some(draft) {
+        title = draft.title.clone()
+        its = draft.text.clone()
+        first = std.slice.to_vec(draft.end.name)
+        shared = draft.shared
+    }
+    // others have the shared one, so what was made of it for oneself is another one
+    if shared && asked.name.is_empty() && asked.shared is .Some(false) {
+        first = []
+        shared = false
+    }
+    if asked.title is .Some(it) { title = it.clone() }
+    if asked.text is .Some(it) { its = it.clone() }
+    if asked.shared is .Some(it) {
+        if shared && !it { fail Refused { why: "A draft that is shared stays that. It can only be dropped" } }
+        shared = it
+    }
+    let raw: Vec<u8> = []
+    put_draft(mut raw, before, r.files[f].changes.when, r.files[f].changes.who, first, shared, title, its, unseen, partly)
+    raw.push_bytes(body)
+    let _ = r.append(file, raw, [])?
+    if asked.name.is_empty() {
+        r.files[f].changes.rewind(0)
+        let taken = std.mem.take(mut r.files[f].taken)
+        for one in taken {
+            let there = try r.draft(file, one)
+            if there is .Ok(it) { if !it.shared || shared { r.drop_draft(file, one)? } }
+        }
+    }
+    r.files[f].changes.when = 0
+    let name = r.files[f].past.ends[r.files[f].past.ends.len() - 1].name
+    // the one that was taken is called this now
+    for i in 0..r.files[f].taken.len() { if std.bytes.eq(r.files[f].taken[i], first) { r.files[f].taken[i] = name } }
+    name
+}
+
+/// Takes a draft out of the file.
+pub fn Reader.drop_draft(mut r: Reader, file: u32, name: [u8]) needs { Disk } fails { Refused } {
+    r.at_rest(file)?
+    let f = file.to_u64()
+    let draft = r.draft(file, name)?
+    let raw: Vec<u8> = []
+    put_draft(mut raw, r.files[f].past.head, r.files[f].changes.when, r.files[f].changes.who, draft.end.name, false, [], [], (0, 0), false)
+    put(mut raw, 0)
+    let _ = r.append(file, raw, [])?
+    r.files[f].taken.retain({ one => !std.bytes.eq(one, draft.end.name) })
+}
+
+/// Does the changes of a draft on top of what the file has now. They are new since the last save then, and the save that has them
+/// drops the draft. If others changed the same, or this program did, it only adds what to ask: see ASK_SYNC. And then the ids that
+/// new entities had in the draft and that they have here.
+pub fn Reader.take_draft(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    r.at_rest(file)?
+    let f = file.to_u64()
+    let draft = r.draft(file, Asked.read(text)?.name)?
+    let from = r.files.len().to_u32()
+    defer { r.forget(from) }
+    let said = r.open_draft(from, file, draft)?
+    let shared = r.count_at(file, draft.before)?
+    let p = Replay.new(from, file, shared, r.files[from.to_u64()].directory.rows + r.files[from.to_u64()].changes.made)
+    p.listen(text)?
+    // the version that it was made on, and how many before that it did not know
+    let last = r.place_of(file, draft.before)
+    let to = std.u64.saturating_sub(last, draft.unseen.1)
+    let from_there = std.u64.saturating_sub(to, draft.unseen.0)
+    for i in from_there..r.files[f].past.versions.len() {
+        if i >= to && i < last { continue }
+        let end = r.files[f].past.versions[i].end
+        let _ = r.end_of(file, end)?
+        let its = Said.read(r.raw)?
+        p.theirs.push(r.spread(file, its))
+        if i < to { p.is_unseen(its) }
+    }
+    p.takes = true
+    p.partly = draft.partly
+    p.astray = draft.partly
+    // what it does something with was there when it was made, also if it is not in that version now
+    let gone: Vec<u32> = []
+    for one in said.edits { if one.does == EDIT_GONE { gone.push(one.row) } }
+    p.away.retain({ row => !gone.contains(row) })
+    for one in said.edits {
+        if one.does == EDIT_GONE || one.row >= shared || !r.files[from.to_u64()].changes.is_gone(one.row) || gone.contains(one.row) || p.away.contains(one.row) { continue }
+        p.away.push(one.row)
+    }
+    let new: Vec<u8> = []
+    if r.pending(file, false, mut new) {
+        let its = Said.of(new, 0)?
+        its.who = r.files[f].changes.who.clone()
+        p.theirs.push(r.spread(file, its))
+    }
+    if !p.theirs.is_empty() { r.look_at(mut p)? }
+    let had = r.files[f].changes.actions.len()
+    r.files[f].changes.acting = false
+    r.replay(mut p, said)?
+    if !p.clashes.is_empty() { r.files[f].changes.rewind(had) } else if !p.theirs.is_empty() { r.mend(mut p)? }
+    out.push((2 << 4) | LIST)
+    r.say_clashes(p, mut out)?
+    say_moved(p.moved, mut out)
+    if p.clashes.is_empty() { r.files[f].taken.push(draft.end.name) }
+}
+
+/// Closes a file that only this used.
+fn Reader.forget(mut r: Reader, file: u32) {
+    if file.to_u64() >= r.files.len() { return }
+    r.close(file)
+    r.files.truncate(file.to_u64())
+}
+
+/// Opens a draft of a file as another file, and gives what the draft says.
+priv fn Reader.open_draft(mut r: Reader, number: u32, file: u32, draft: Draft) -> Said needs { Disk } fails { Refused } {
+    let size = r.version_named(file, draft.before)?.size
+    r.open_front(number, file, size)?
+    let _ = r.end_of(file, draft.end)?
+    let said = Said.read(r.raw)?
+    r.redo(number, said)?
+    said
+}
+
+/// The end of a version by its name.
+fn Reader.version_named(r: Reader, file: u32, name: [u8]) -> End fails { Refused } {
+    let past = r.files[file.to_u64()].past
+    if std.bytes.eq(name, past.base) { return past.ends[0] }
+    for one in past.versions { if std.bytes.eq(one.end.name, name) { return one.end } }
+    fail Refused { why: "This file has no such version" }
+}
+
+/// Opens a version or a draft of a file as another file, which has the same bytes.
+pub fn Reader.open_version(mut r: Reader, number: u32, file: u32, text: [u8]) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    if r.files[f].fixed { fail Refused { why: "This is a version or a draft already: ask the file itself" } }
+    if number == file { fail Refused { why: "A version needs a number of its own" } }
+    r.history(file)?
+    let draft = try r.draft(file, text)
+    if draft is .Ok(it) { if !text.is_empty() {
+        let _ = r.open_draft(number, file, it)?
+        r.files[number.to_u64()].disk = number
+        return
+    } }
+    let end = r.version(file, text)?
+    r.open_front(number, file, end.size)?
+    r.files[number.to_u64()].disk = number
+}
+
+/// Gives a version a name, or the last one. If there is something new, that is saved first.
+pub fn Reader.name_version(mut r: Reader, file: u32, text: [u8]) needs { Disk } fails { Refused } {
+    let asked = Asked.read(text)?
+    let .Some(title) = asked.title else { fail Refused { why: "A version needs a title" } }
+    let f = file.to_u64()
+    let when = r.files[f].changes.when
+    r.commit(file)?
+    r.history(file)?
+    let end = if asked.name.is_empty() { r.version_named(file, r.files[f].past.head)? } else { r.version(file, asked.name)? }
+    let raw: Vec<u8> = [TITLED]
+    raw.push_bytes(end.name)
+    put(mut raw, when)
+    put_text(mut raw, r.files[f].changes.who)
+    put_text(mut raw, title)
+    let _ = r.append(file, raw, [])?
+    r.files[f].changes.when = 0
+}
+
+/// Makes everything as it was in a version. That is one more action, so what was there in between stays in the history.
+pub fn Reader.go_back(mut r: Reader, file: u32, text: [u8]) needs { Disk } fails { Refused } {
+    r.at_rest(file)?
+    let f = file.to_u64()
+    let end = r.version(file, text)?
+    let from = r.files.len().to_u32()
+    defer { r.forget(from) }
+    r.open_front(from, file, end.size)?
+    let then = r.files[from.to_u64()].directory.rows + r.files[from.to_u64()].changes.made
+    r.files[f].changes.act(false)
+    let last = r.files[f].changes.actions.len() - 1
+    let what = "Back to ${if text.is_empty() { "the start" } else { text_of(text) }}"
+    r.files[f].changes.actions[last].what = std.slice.to_vec(std.bytes.of_str(what))
+    let rows: Vec<u32> = []
+    for one in r.files[f].changes.all { if one.state != UNMADE { rows.push(one.row) } }
+    // what is as in the blocks now could be something else then
+    for one in r.files[from.to_u64()].changes.all { if one.state != UNMADE && r.files[f].changes.of(one.row) == 0 { rows.push(one.row) } }
+    for row in rows {
+        // a new one was not there, and was not taken away
+        if row >= then || row >= r.files[from.to_u64()].directory.rows && r.files[from.to_u64()].changes.of(row) == 0 || r.files[from.to_u64()].changes.is_gone(row) {
+            r.turn(file, row, AWAY)?
+            continue
+        }
+        let words = r.held(from, row, 32)?
+        let at: u64 = 1
+        for k in 0..words[0] >> 4 {
+            let start = at
+            over(words, mut at)
+            r.place(file, row, k, words.view_of()[start..at])?
+        }
+        r.turn(file, row, LIVE)?
+    }
+    r.files[f].changes.acting = false
+}
+
+/// Adds the edits of a version or of a draft in JSON: a list of its actions, each with a list of edits.
+pub fn Reader.say_edits(mut r: Reader, file: u32, text: [u8], mut out: Vec<u8>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    r.history(file)?
+    let from = r.files.len().to_u32()
+    defer { r.forget(from) }
+    let said: Option<Said> = .None
+    if !text.is_empty() {
+        let draft = try r.draft(file, text)
+        if draft is .Ok(one) { said = .Some(r.open_draft(from, file, one)?) }
+    }
+    if said is .None {
+        let end = r.version(file, text)?
+        r.open_front(from, file, end.size)?
+        let _ = r.end_of(file, end)?
+        if r.raw[0] == SAVED { said = .Some(Said.read(r.raw)?) }
+    }
+    out.push('[')
+    let .Some(it) = said else {
+        out.push(']')
+        return
+    }
+    let s = r.files[f].schema - 1
+    for a in 0..it.actions.len() {
+        let action = it.actions[a]
+        if a > 0 { out.push(',') }
+        out.push_str("{\"what\":")
+        say_json(action.what, mut out)
+        out.push_str(",\"about\":[")
+        for i in 0..action.about.len() { out.push_str("${if i > 0 { "," } else { "" }}${r.id(from, action.about[i])?}") }
+        out.push_str("],\"edits\":[")
+        for i in action.from..action.from + action.edits.to_u64() {
+            let one = it.edits[i]
+            let line = r.line(from, one.row)
+            if i > action.from { out.push(',') }
+            let does: [str; 6] = ["make", "set", "join", "leave", "remove", "restore"]
+            out.push_str("{\"does\":\"${does[one.does.to_u64()]}\",\"id\":${r.id(from, one.row)?},\"type\":")
+            say_json(r.schemas[s].name(r.schemas[s].lines[line.to_u64()].name), mut out)
+            if one.does != EDIT_MAKE && one.does < EDIT_GONE {
+                out.push_str(",\"attribute\":")
+                say_json(r.schemas[s].name(r.schemas[s].attribute(line, one.at).name), mut out)
+            }
+            if one.from > one.had {
+                out.push_str(",\"had\":")
+                let at: u64 = 0
+                r.value(from, it.words.view_of()[one.had..one.from], mut at, JSON, mut out)?
+            }
+            if one.does < EDIT_GONE {
+                out.push_str(",\"value\":")
+                let at: u64 = 0
+                let words: Vec<u32> = []
+                // what comes into a list has no list around it
+                if one.does == EDIT_JOIN || one.does == EDIT_LEAVE { words.push((((one.to - one.from) / 2).to_u32() << 4) | LIST) }
+                for word in it.value(one) { words.push(word) }
+                r.value(from, words, mut at, JSON, mut out)?
+            }
+            out.push('}')
+        }
+        out.push_str("]}")
+    }
+    out.push(']')
+}

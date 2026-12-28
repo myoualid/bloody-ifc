@@ -764,50 +764,55 @@ priv fn Model.change(mut m: Model, mut r: Reader, file: u32, mut t: std.Tape) ne
         if derived { said[0] = DERIVED }
         m.set(i, a, said)
     } else {
-        assert r.said(file, ASK_REMOVE, m.rows[i], 0, "") == [NULL]
-        for j in 0..m.ids.len() {
-            for a in 0..m.widths[m.lines[j].to_u64()] {
-                let k = m.at(j, a)
-                let had = std.slice.to_vec(m.answers.view_of()[if k == 0 { 0 } else { m.answer_ends[k - 1].to_u64() }..m.answer_ends[k].to_u64()])
-                if !rows_in(had).contains(m.rows[i]) { continue }
-                // the heads of the lists and types that are not at their end, and how many of their values come
-                let left: Vec<(u64, u32)> = []
-                let now: Vec<u32> = []
-                let at: u64 = 0
-                while at < had.len() {
-                    while left.len() > 0 && left[left.len() - 1].1 == 0 { left.truncate(left.len() - 1) }
-                    let list = left.len()
-                    if list > 0 { left[list - 1].1 -= 1 }
-                    if had[at] & 15 == ROW && had[at] >> 4 == m.rows[i] {
-                        if list == 0 || now[left[list - 1].0] & 15 == TYPED { now.push(NULL) } else { now[left[list - 1].0] -= 16 }
-                        at += 2
-                        continue
-                    }
-                    let heads = had[at] & 15 == LIST || had[at] & 15 == TYPED
-                    if heads { left.push((now.len(), if had[at] & 15 == LIST { had[at] >> 4 } else { 1 })) }
-                    let from = at
-                    if heads { at += 1 } else { over(had, mut at) }
-                    for x in from..at { now.push(had[x]) }
-                }
-                if now == [LIST] && a % 2 == 1 { now[0] = NULL }
-                m.set(j, a, now)
-            }
-        }
-        for a in 0..m.widths[m.lines[i].to_u64()] { m.set(i, a, []) }
-        let k = m.at(i, 0)
-        let ends = std.slice.to_vec(m.answer_ends.view_of()[0..k])
-        for end in m.answer_ends.view_of()[k + m.widths[m.lines[i].to_u64()].to_u64()..] { ends.push(end) }
-        m.answer_ends = move ends
-        for list in [0u32, 1, 2] {
-            let old = if list == 0 { m.ids.clone() } else if list == 1 { m.lines.clone() } else { m.rows.clone() }
-            let some: Vec<u32> = []
-            for j in 0..old.len() { if j != i { some.push(old[j]) } }
-            if list == 0 { m.ids = move some } else if list == 1 { m.lines = move some } else { m.rows = move some }
-        }
-        let keys: Vec<Vec<u8>> = []
-        for j in 0..m.keys.len() { if j != i { keys.push(m.keys[j].clone()) } }
-        m.keys = move keys
+        m.leaves(mut r, file, i)
     }
+}
+
+/// Takes an entity away from an open file, and from all that has it in this model.
+priv fn Model.leaves(mut m: Model, mut r: Reader, file: u32, i: u64) needs { Disk } {
+    assert r.said(file, ASK_REMOVE, m.rows[i], 0, "") == [NULL]
+    for j in 0..m.ids.len() {
+        for a in 0..m.widths[m.lines[j].to_u64()] {
+            let k = m.at(j, a)
+            let had = std.slice.to_vec(m.answers.view_of()[if k == 0 { 0 } else { m.answer_ends[k - 1].to_u64() }..m.answer_ends[k].to_u64()])
+            if !rows_in(had).contains(m.rows[i]) { continue }
+            // the heads of the lists and types that are not at their end, and how many of their values come
+            let left: Vec<(u64, u32)> = []
+            let now: Vec<u32> = []
+            let at: u64 = 0
+            while at < had.len() {
+                while left.len() > 0 && left[left.len() - 1].1 == 0 { left.truncate(left.len() - 1) }
+                let list = left.len()
+                if list > 0 { left[list - 1].1 -= 1 }
+                if had[at] & 15 == ROW && had[at] >> 4 == m.rows[i] {
+                    if list == 0 || now[left[list - 1].0] & 15 == TYPED { now.push(NULL) } else { now[left[list - 1].0] -= 16 }
+                    at += 2
+                    continue
+                }
+                let heads = had[at] & 15 == LIST || had[at] & 15 == TYPED
+                if heads { left.push((now.len(), if had[at] & 15 == LIST { had[at] >> 4 } else { 1 })) }
+                let from = at
+                if heads { at += 1 } else { over(had, mut at) }
+                for x in from..at { now.push(had[x]) }
+            }
+            if now == [LIST] && a % 2 == 1 { now[0] = NULL }
+            m.set(j, a, now)
+        }
+    }
+    for a in 0..m.widths[m.lines[i].to_u64()] { m.set(i, a, []) }
+    let k = m.at(i, 0)
+    let ends = std.slice.to_vec(m.answer_ends.view_of()[0..k])
+    for end in m.answer_ends.view_of()[k + m.widths[m.lines[i].to_u64()].to_u64()..] { ends.push(end) }
+    m.answer_ends = move ends
+    for list in [0u32, 1, 2] {
+        let old = if list == 0 { m.ids.clone() } else if list == 1 { m.lines.clone() } else { m.rows.clone() }
+        let some: Vec<u32> = []
+        for j in 0..old.len() { if j != i { some.push(old[j]) } }
+        if list == 0 { m.ids = move some } else if list == 1 { m.lines = move some } else { m.rows = move some }
+    }
+    let keys: Vec<Vec<u8>> = []
+    for j in 0..m.keys.len() { if j != i { keys.push(m.keys[j].clone()) } }
+    m.keys = move keys
 }
 
 /// The .ifc that this model had, with what was changed since then: in it only the attributes with another value are not as they
@@ -889,7 +894,9 @@ test "a file that was changed has the answers of a model that was changed the sa
             let size = write(0, m.ifc.len(), m.schema(), 100)?
             for round in 0..3 {
                 let r = Reader.new(2000)
+                if t.pick(2) == 0 { r.snapshot_after = 0 }
                 r.open(1, size, m.schema())?
+                m.last = r.last_of(1)
                 m.check(mut r, 1, mut t)
                 for _ in 0..t.pick(20) { m.change(mut r, 1, mut t) }
                 m.check(mut r, 1, mut t)
@@ -908,7 +915,7 @@ test "a file that was changed has the answers of a model that was changed the sa
                 let saved = r.save(1)?
                 assert r.save(1)? == 0
                 // a save that did not get to its end changed nothing
-                if saved > 0 && round == 0 {
+                if saved > 0 && round == 0 && r.snapshot_after > 0 {
                     let part = Reader.new(2000)
                     part.open(1, size + t.pick(saved), m.schema())?
                     assert part.files[1].changes.all.is_empty()
@@ -917,6 +924,7 @@ test "a file that was changed has the answers of a model that was changed the sa
             }
             let r = Reader.new(2000)
             r.open(1, size, m.schema())?
+            m.last = r.last_of(1)
             m.check(mut r, 1, mut t)
             // and the .ifc of it has the same
             let length = r.unpack(1)?
@@ -933,6 +941,341 @@ test "a file that was changed has the answers of a model that was changed the sa
                     assert other.said(1, ASK_TEXT, row, JSON, "") == texts[i]
                 }
             }
+        }
+    }
+}
+
+/// A file with one class, which has a name, a list of entities that may be null, an entity, and a list of lists. #1 has the others
+/// in its list, #2 has #3, and #3 has nothing.
+priv fn of_one_class() -> Model {
+    let m = Model {
+        aboves: [0], ends: [0], widths: [0], derived: [0], keyed: [0], inverses: [(1, 1, 1)], ifc: [], ids: [], lines: [], rows: [], answers: [], answer_ends: [], edges: [], links: [], keys: [], last: 0, starts: [], spans: [],
+    }
+    m.line(0, 5, 0, 1)
+    for width in [2u32, 7, 1] { m.line(0, width, 0, 0) }
+    m.ifc.push_str("ISO-10303-21;HEADER;FILE_NAME('it;',$,('me'));FILE_SCHEMA(('test'));ENDSEC;DATA;#1=CLASS_1('one',(#2,#3,#4),$,$,((#2,#3),(#3)));#2=CLASS_1('two',$,#3,$,$);#3=CLASS_1('three',$,$,$,$);#4=CLASS_1('four',(#3),$,$,$);ENDSEC;END-ISO-10303-21;")
+    m
+}
+
+/// An attribute of an entity as JSON, or nothing if there is no such entity.
+priv fn Reader.json_of(mut r: Reader, file: u32, id: u32, attribute: u32) -> str needs { Disk } {
+    let one = r.said(file, ASK_BY_ID, id, 0, "")
+    if one.is_empty() { return "" }
+    let words = r.said(file, ASK_ATTRIBUTE, one[0] >> 4, attribute, "")
+    let out: Vec<u8> = []
+    let at: u64 = 0
+    r.value(file, words, mut at, JSON, mut out) catch { Refused { .. } => {} }
+    let text = std.bytes.to_str(out) catch { _ => "" }
+    text.replace("{\"id\":", "").replace(",\"type\":\"Class_1\"}", "")
+}
+
+priv fn Reader.give(mut r: Reader, file: u32, id: u32, attribute: u32, json: str) -> bool needs { Disk } {
+    r.said(file, ASK_SET, r.said(file, ASK_BY_ID, id, 0, "")[0] >> 4, attribute, std.bytes.of_str(json)) == [NULL]
+}
+
+priv fn put_all(mut out: Vec<u8>, numbers: [u32]) { for number in numbers { put(mut out, number.to_u64()) } }
+
+/// What a file on this disk has, from its start.
+priv fn bytes_of(file: u32, size: u64) -> Vec<u8> needs { Disk } {
+    let all: Vec<u8> = Vec.filled(size, 0)
+    assert Disk.read(file, 0, mut all.view_of_mut())
+    all
+}
+
+@tag("disk")
+test "every save is a version, and a program that stops in between or comes too late changes nothing" {
+    for seed in 0..150 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let rows = Model.draw(mut t, []).order()
+        t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, rows)
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            let size = write(0, m.ifc.len(), m.schema(), 100)?
+            let versions: Vec<(u64, Model)> = [(size, m.clone())]
+            for _ in 0..5 {
+                let r = Reader.new(2000)
+                if t.pick(2) == 0 { r.snapshot_after = 0 }
+                r.open(1, size, m.schema())?
+                // it opens without a look at the blocks
+                assert r.size == 0
+                m.last = r.last_of(1)
+                m.check(mut r, 1, mut t)
+                for _ in 0..1 + t.pick(3) {
+                    for _ in 0..t.pick(8) { m.change(mut r, 1, mut t) }
+                    let saved = r.save(1)?
+                    size += saved
+                    if saved > 0 { versions.push((size, m.clone())) }
+                }
+                m.check(mut r, 1, mut t)
+                let what = t.pick(4)
+                if what == 0 {
+                    // the program stops when it has written a part of an end
+                    let other = m.clone()
+                    other.change(mut r, 1, mut t)
+                    // before a snapshot it would be whole
+                    r.snapshot_after = SNAPSHOT_AFTER
+                    let end = r.packed(1)?
+                    let part = t.pick(end.len() + 1)
+                    if part < end.len() && Disk.write(end.view_of()[0..part]) { size += part }
+                } else if what == 1 && versions.len() > 1 {
+                    // another program has an older version open, and does not look before it writes
+                    let old = t.pick(versions.len() - 1)
+                    let late = Reader.new(2000)
+                    late.open(1, versions[old].0, m.schema())?
+                    let other = versions[old].1.clone()
+                    other.change(mut late, 1, mut t)
+                    if t.pick(2) == 0 {
+                        // it knows where it writes, but not what else is there
+                        late.files[1].size = size
+                        late.files[1].given = size
+                        late.files[1].opened = size
+                    } else { late.snapshot_after = t.pick(2) * 1000000 }
+                    size += late.save(1)?
+                } else if what == 2 {
+                    // an end that a newer program knows
+                    let end: Vec<u8> = []
+                    let scratch = std.compress.deflate.CompressScratch.new()
+                    pack_end([200, 1, 2, 3], size, size - r.files[1].start, mut scratch, mut end)
+                    assert Disk.write(end)
+                    size += end.len()
+                }
+            }
+            let last = Reader.new(2000)
+            last.open(1, size, m.schema())?
+            last.history(1)?
+            assert last.files[1].past.versions.len() == versions.len() - 1
+            for i in 0..versions.len() {
+                // a snapshot can come after it
+                let end = if i > 0 { last.files[1].past.versions[i - 1].end.size } else { versions[0].0 }
+                assert end <= versions[i].0
+                let r = Reader.new(2000)
+                r.open(1, if t.pick(2) == 0 { end } else { versions[i].0 }, m.schema())?
+                versions[i].1.last = r.last_of(1)
+                versions[i].1.check(mut r, 1, mut t)
+            }
+        }
+    }
+}
+
+/// Adds an end that was made for a place, and gives where its bytes are.
+priv fn put_end(mut tail: Vec<u8>, raw: [u8], place: u64, back: u64, mut scratch: std.compress.deflate.CompressScratch) -> (u64, u64) {
+    let from = tail.len()
+    pack_end(raw, place, back, mut scratch, mut tail)
+    (from, tail.len() - FOOTER)
+}
+
+test "an end counts only in the place that it was made for" {
+    let scratch = std.compress.deflate.CompressScratch.new()
+    let ends: Vec<(u64, u64)> = []
+    for start in [0u64, 8, 5000000000] {
+        let tail: Vec<u8> = []
+        let first = put_end(mut tail, [DIRECTORY, 1], start, 0, mut scratch)
+        let place = start + tail.len()
+        let second = put_end(mut tail, [SAVED, 2, 3], place, place - start, mut scratch)
+        assert walk(tail, start, mut ends) && ends == [first, second]
+        // somebody else was faster by exactly one end, so this one says that the second one is the last snapshot
+        let _ = put_end(mut tail, [SAVED, 4, 5], place, place - start, mut scratch)
+        assert !walk(tail, start, mut ends)
+        // what somebody writes behind it is there, and a part of an end is not
+        tail.push_bytes(b"a part")
+        place = start + tail.len()
+        let third = put_end(mut tail, [SAVED, 6], place, place - start, mut scratch)
+        assert walk(tail, start, mut ends) && ends == [first, second, third]
+        assert !walk(tail, start + 1, mut ends)
+    }
+}
+
+/// The last id that there is or was.
+priv fn Reader.last_of(mut r: Reader, file: u32) -> u32 needs { Disk } {
+    let about = r.said(file, ASK_ABOUT, 0, 0, "")
+    about[about.len() - 1] >> 4
+}
+
+/// What a save would write.
+priv fn Reader.packed(mut r: Reader, file: u32) -> Vec<u8> needs { Disk } fails { Refused } {
+    let end: Vec<u8> = []
+    let had = r.files[file.to_u64()].given
+    provide { Disk.Memory([[], []]) } {
+        end = Vec.filled(r.save(file)?, 0)
+        assert Disk.read(1, 0, mut end.view_of_mut())
+    }
+    if !end.is_empty() { r.unsave(file)? }
+    assert r.files[file.to_u64()].given == had
+    end
+}
+
+@tag("disk")
+test "what was taken away comes back with all that referred to it, in any order" {
+    for seed in 0..200 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        let rows = Model.draw(mut t, []).order()
+        t = std.tape.fresh(seed)
+        let m = Model.draw(mut t, rows)
+        provide { Disk.Memory([m.ifc.clone(), []]) } {
+            let size = write(0, m.ifc.len(), m.schema(), 100)?
+            let r = Reader.new(2000)
+            r.open(1, size, m.schema())?
+            for _ in 0..t.pick(10) { m.change(mut r, 1, mut t) }
+            let was = m.clone()
+            let gone: Vec<(u32, u32)> = []
+            for _ in 0..t.pick(6) {
+                if m.ids.is_empty() { break }
+                let i = t.pick(m.ids.len())
+                gone.push((m.rows[i], m.ids[i]))
+                // the model takes it away like version 4 did, from all that refers to it
+                m.leaves(mut r, 1, i)
+                m.check(mut r, 1, mut t)
+                if t.pick(3) == 0 {
+                    size += r.save(1)?
+                    r.open(1, size, m.schema())?
+                }
+            }
+            while !gone.is_empty() {
+                let i = t.pick(gone.len())
+                let (row, id) = gone[i]
+                gone[i] = gone[gone.len() - 1]
+                gone.truncate(gone.len() - 1)
+                assert r.said(1, ASK_BY_ID, id, 0, "") == []
+                assert r.said(1, ASK_RESTORE, id, 0, "")[0] >> 4 == row
+                assert r.said(1, ASK_RESTORE, id, 0, "") == []
+                if t.pick(3) == 0 {
+                    size += r.save(1)?
+                    r.open(1, size, m.schema())?
+                }
+            }
+            was.last = r.last_of(1)
+            was.check(mut r, 1, mut t)
+        }
+    }
+}
+
+@tag("disk")
+test "a list keeps what is gone, and a save has only what is new" {
+    let m = of_one_class()
+    provide { Disk.Memory([m.ifc.clone(), []]) } {
+        let size = write(0, m.ifc.len(), m.schema(), 100)?
+        let r = Reader.new(2000)
+        r.open(1, size, m.schema())?
+        let row = r.said(1, ASK_BY_ID, 3, 0, "")[0] >> 4
+        assert r.json_of(1, 1, 1) == "[2,3,4]"
+        assert r.said(1, ASK_REMOVE, row, 0, "") == [NULL]
+        assert r.json_of(1, 1, 1) == "[2,4]" && r.json_of(1, 1, 4) == "[[2],[]]" && r.json_of(1, 2, 2) == "null" && r.json_of(1, 4, 1) == "null"
+        // who changes the list does not see #3, and keeps it
+        assert r.give(1, 1, 1, "[{\"id\": 2}, {\"id\": 1}]") && r.json_of(1, 1, 1) == "[2,1]"
+        assert r.give(1, 4, 1, "[{\"id\": 1}]") && r.json_of(1, 4, 1) == "[1]"
+        size += r.save(1)?
+        r.open(1, size, m.schema())?
+        assert r.said(1, ASK_RESTORE, 3, 0, "").len() == 2
+        assert r.json_of(1, 1, 1) == "[2,3,1]" && r.json_of(1, 1, 4) == "[[2,3],[3]]" && r.json_of(1, 2, 2) == "3" && r.json_of(1, 4, 1) == "[3,1]"
+        // also if it gets another order, or nothing
+        assert r.said(1, ASK_REMOVE, row, 0, "") == [NULL]
+        assert r.give(1, 1, 1, "[{\"id\": 1}, {\"id\": 2}]") && r.give(1, 4, 1, "null") && r.json_of(1, 1, 1) == "[1,2]" && r.json_of(1, 4, 1) == "null"
+        assert r.said(1, ASK_RESTORE, 3, 0, "").len() == 2
+        assert r.json_of(1, 1, 1) == "[1,2,3]" && r.json_of(1, 4, 1) == "[3]"
+        // a value that comes there now is there and not what was
+        assert r.said(1, ASK_REMOVE, row, 0, "") == [NULL]
+        assert r.give(1, 2, 2, "{\"id\": 4}")
+        assert r.said(1, ASK_CREATE, 0, 0, "{\"type\": \"Class_1\", \"id\": 3}").len() == 2
+        assert r.said(1, ASK_RESTORE, 3, 0, "") == []
+        assert r.json_of(1, 2, 2) == "4" && r.json_of(1, 1, 1) == "[1,2]"
+    }
+}
+
+@tag("disk")
+test "a save says what was done, by whom and when" {
+    let m = of_one_class()
+    provide { Disk.Memory([m.ifc.clone(), []]) } {
+        let size = write(0, m.ifc.len(), m.schema(), 100)?
+        let r = Reader.new(2000)
+        r.open(1, size, m.schema())?
+        let name = r.files[1].past.base
+        // what is changed and changed back is nothing
+        assert r.give(1, 2, 0, "\"it\"") && r.give(1, 2, 0, "\"two\"")
+        assert r.save(1)? == 0
+        let (one, two) = (r.said(1, ASK_BY_ID, 1, 0, "")[0] >> 4, r.said(1, ASK_BY_ID, 2, 0, "")[0] >> 4)
+        assert r.said(1, ASK_SIGN, 0, 0, "{\"who\": \"Ann\", \"when\": 1790000000000}") == [NULL]
+        assert r.said(1, ASK_TRANSACTION, 0, 0, "{\"what\": \"Add it\", \"about\": [1, 2]}") == [NULL]
+        let made = r.said(1, ASK_CREATE, 0, 0, "{\"type\": \"Class_1\"}")[0]
+        assert r.give(1, 1, 1, "[{\"id\": 2}, {\"id\": 4}, {\"id\": 5}]")
+        let refused = false
+        try { let _ = r.save(1)? } catch { Refused { .. } => { refused = true } }
+        assert refused
+        assert r.said(1, ASK_TRANSACTION, 1, 0, "") == [NULL]
+        assert r.give(1, 2, 0, "\"it\"")
+        assert r.said(1, ASK_TRANSACTION, 0, 0, "") == [NULL] && r.give(1, 4, 0, "\"not this\"") && r.said(1, ASK_TRANSACTION, 2, 0, "") == [NULL]
+        size += r.save(1)?
+
+        // these are its bytes
+        let raw: Vec<u8> = [SAVED]
+        raw.push_bytes(name)
+        put(mut raw, 1790000000000)
+        raw.push_str("\u{3}Ann\u{0}\u{2}\u{6}Add it")
+        put_all(mut raw, [2, one, two, 3])
+        put_all(mut raw, [EDIT_MAKE, made >> 4, 1, 5, 6, (5 << 4) | LIST, NULL, NULL, NULL, NULL, NULL])
+        put_all(mut raw, [EDIT_LEAVE, one, 1, 2, (r.said(1, ASK_BY_ID, 3, 0, "")[0] >> 4 << 4) | ROW, 1])
+        put_all(mut raw, [EDIT_JOIN, one, 1, 2, made, 1])
+        put_all(mut raw, [0, 0, 1, EDIT_SET, two, 0, 2, (3 << 4) | STRING, 0x6f7774, 2, (2 << 4) | STRING, 0x7469])
+        let file = bytes_of(1, size)
+        let last = r.files[1].past.versions[0]
+        let said: Vec<u8> = []
+        let from = last.end.from
+        let _ = std.compress.deflate.inflate_into(file.view_of()[from..last.end.size - FOOTER], std.compress.deflate.Options {}, mut said) catch { _ => 0 }
+        assert std.bytes.eq(said, raw)
+
+        r.open(1, size, m.schema())?
+        let expected: Vec<u32> = [(1 << 4) | LIST, (6 << 4) | LIST]
+        say_whole(mut expected, size)
+        let hex: Vec<u8> = []
+        for byte in std.crypto.sha256(file.view_of()[from..size - FOOTER]) { hex.push_hex(byte.to_u64(), 2, .Lower) }
+        say_text(mut expected, STRING, hex)
+        say_whole(mut expected, 1790000000000)
+        say_text(mut expected, STRING, "Ann")
+        for word in [(2u32 << 4) | LIST, (3 << 4) | LIST] { expected.push(word) }
+        say_text(mut expected, STRING, "Add it")
+        for word in [(2u32 << 4) | LIST, (1 << 4) | INTEGER, (2 << 4) | INTEGER, (3 << 4) | INTEGER, (3 << 4) | LIST, STRING, LIST, (1 << 4) | INTEGER, LIST] { expected.push(word) }
+        assert r.said(1, ASK_VERSIONS, 0, 0, "") == expected
+        assert r.json_of(1, 1, 1) == "[2,4,5]" && r.json_of(1, 2, 0) == "\"it\"" && r.json_of(1, 4, 0) == "\"four\""
+    }
+}
+
+@tag("disk")
+test "a save that did not get into the file is in the next one, and a hole in the file is damage" {
+    let m = of_one_class()
+    let copy: Vec<u8> = []
+    let ends: Vec<u64> = []
+    provide { Disk.Memory([m.ifc.clone(), []]) } {
+        let size = write(0, m.ifc.len(), m.schema(), 100)?
+        ends.push(size)
+        let r = Reader.new(2000)
+        r.open(1, size, m.schema())?
+        assert r.said(1, ASK_UNSAVE, 0, 0, "") == []
+        assert r.give(1, 2, 0, "\"a\"")
+        assert !r.packed(1)?.is_empty()
+        assert r.said(1, ASK_UNSAVE, 0, 0, "") == []
+        assert r.give(1, 4, 0, "\"b\"") && r.give(1, 2, 0, "\"c\"")
+        for name in ["", "d", "e"] {
+            if name != "" { assert r.give(1, 3, 0, "\"$name\"") }
+            size += r.save(1)?
+            ends.push(size)
+        }
+        r.open(1, size, m.schema())?
+        assert r.json_of(1, 2, 0) == "\"c\"" && r.json_of(1, 4, 0) == "\"b\"" && r.json_of(1, 3, 0) == "\"e\""
+        copy = bytes_of(1, size)
+    }
+    for at in ends[0]..copy.len() {
+        let other = copy.clone()
+        other[at] = other[at] ^ 1
+        provide { Disk.Memory([other.clone()]) } {
+            let r = Reader.new(2000)
+            let opens: bool = try {
+                r.open(0, other.len(), m.schema())?
+                true
+            } catch { Refused { .. } => false }
+            // of the last end nobody knows if it was there
+            assert opens == (at >= ends[2])
+            if opens { assert r.json_of(0, 3, 0) == "\"d\"" }
         }
     }
 }
@@ -970,6 +1313,69 @@ test "a file that ends too early, or that has another byte, is damaged" {
             assert !read
         }
     }
+}
+
+@tag("disk")
+test "a file with a damaged snapshot has all that it had, and one without a save is damaged" {
+    let m = of_one_class()
+    let copy: Vec<u8> = []
+    let text = ""
+    // what each end is, and where it stops
+    let ends: Vec<(u8, u64, u64)> = []
+    provide { Disk.Memory([m.ifc.clone(), []]) } {
+        let size = write(0, m.ifc.len(), m.schema(), 100)?
+        for round in 0u32..30 {
+            let r = Reader.new(2000)
+            // the last one has saves after it
+            if round < 27 { r.snapshot_after = 0 }
+            r.open(1, size, m.schema())?
+            assert r.give(1, 1 + round % 4, 0, "\"$round $round $round $round $round $round $round $round $round\"")
+            size += r.save(1)?
+            if round == 29 {
+                r.history(1)?
+                for one in r.files[1].past.ends { ends.push((one.kind, one.from, one.size)) }
+                for id in 1u32..5 { text.push(r.json_of(1, id, 0)) }
+            }
+        }
+        copy = bytes_of(1, size)
+    }
+    let snapshots: u64 = 0
+    for i in 1..ends.len() - 1 {
+        let (kind, from, to) = ends[i]
+        if kind == SNAPSHOT { snapshots += 1 }
+        for at in [from, from + 9, to - 24, to - 20, to - 16, to - 9, to - 1] {
+            let bad = copy.clone()
+            bad[at] = bad[at] ^ 4
+            provide { Disk.Memory([[], bad.clone()]) } {
+                let r = Reader.new(2000)
+                let opens = try { r.open(1, bad.len(), m.schema())? }
+                if kind != SNAPSHOT {
+                    // a snapshot after it has what it did, and only its history is not there
+                    let known = false
+                    for k in i + 1..ends.len() { if ends[k].0 == SNAPSHOT { known = true } }
+                    assert (opens is .Ok(_)) == known
+                    if !known { continue }
+                    let history = try { r.history(1)? }
+                    assert history is .Err(_)
+                }
+                assert opens is .Ok(_)
+                let its = ""
+                for id in 1u32..5 { its.push(r.json_of(1, id, 0)) }
+                assert its == text
+                // and the next save gets to its end
+                if kind == SNAPSHOT {
+                    assert r.give(1, 1, 0, "\"next\"")
+                    let size = bad.len() + r.save(1)?
+                    let next = Reader.new(2000)
+                    next.open(1, size, m.schema())?
+                    assert next.json_of(1, 1, 0) == "\"next\""
+                    next.history(1)?
+                    assert next.files[1].past.versions.len() == 31
+                }
+            }
+        }
+    }
+    assert snapshots > 2
 }
 
 @tag("disk")

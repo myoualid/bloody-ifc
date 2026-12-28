@@ -226,8 +226,14 @@ pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Ref
     let first = r.files[f].directory.row_from(r.schemas[r.files[f].schema - 1].header)
     let header = r.files[f].directory.rows - first
     let part: u64 = 0
+    // what refers to an entity that is gone has another text too
+    let less: Vec<u32> = []
+    if r.files[f].changes.gone > 0 { for n in 0..r.files[f].changes.all.len() {
+        if r.files[f].changes.all[n].state == AWAY { r.referred(file, r.files[f].changes.all[n].row, mut less)? }
+    } }
+    std.slice.sort_u32(mut less.view_of_mut())
     // what comes before the first entity, and then each of them
-    let last = r.source(file, r.files[f].directory.rows)?
+    let last = r.source(file, r.files[f].directory.rows, less)?
     for i in 0..r.files[f].directory.families[ORDER].firsts.len() {
         let runs: Vec<u32> = []
         let (e, start) = r.segment(file, ORDER, i)?
@@ -249,7 +255,7 @@ pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Ref
                 write_out(out)?
                 out.clear()
             }
-            last = r.source(file, row)?
+            last = r.source(file, row, less)?
         } }
     }
     // the new ones go before the end of the last section, or after the last statement if that has no end
@@ -268,7 +274,7 @@ pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Ref
     }
     out.push_bytes(last[0..place])
     let news: Vec<u64> = []
-    for one in r.files[f].changes.news(r.files[f].directory.rows, 1, r.schemas[r.files[f].schema - 1].header) { news.push(key(one.0.to_u32(), one.1)) }
+    for one in r.files[f].changes.news(1, r.schemas[r.files[f].schema - 1].header) { news.push(key(one.0.to_u32(), one.1)) }
     std.slice.sort_u64(mut news.view_of_mut())
     for one in news {
         let words: Vec<u32> = []
@@ -283,9 +289,23 @@ pub fn Reader.unpack(mut r: Reader, file: u32) -> u64 needs { Disk } fails { Ref
     size + out.len()
 }
 
+/// Adds the rows of the blocks that refer to this one, or did.
+priv fn Reader.referred(mut r: Reader, file: u32, row: u32, mut out: Vec<u32>) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
+    for one in r.files[f].changes.linked(row.to_u64()) { out.push(one >> 5) }
+    let i = r.before(file, REFERENCES, key(row, 0))
+    while row < r.files[f].directory.rows && i < r.files[f].directory.families[REFERENCES].firsts.len() && r.files[f].directory.families[REFERENCES].firsts[i] >> 32 <= row.to_u64() {
+        let at = row.to_u64() - (r.files[f].directory.families[REFERENCES].firsts[i] >> 32)
+        let (e, start) = r.segment(file, REFERENCES, i)?
+        let words = r.entries[e].words.view_of()
+        if at < words[start].to_u64() { for k in words[start + 1 + at].to_u64()..words[start + 2 + at].to_u64() { out.push(words[k] >> 5) } }
+        i += 1
+    }
+}
+
 /// The text that the .ifc has for a row of the blocks: its statement, and all until the next one. For the row after the last one
-/// it is what the .ifc begins with.
-priv fn Reader.source(mut r: Reader, file: u32, row: u32) -> Vec<u8> needs { Disk } fails { Refused } {
+/// it is what the .ifc begins with. `less` are the rows that refer to what is gone.
+priv fn Reader.source(mut r: Reader, file: u32, row: u32, less: [u32]) -> Vec<u8> needs { Disk } fails { Refused } {
     let f = file.to_u64()
     let s = r.files[f].schema - 1
     let said: Vec<u8> = []
@@ -311,17 +331,18 @@ priv fn Reader.source(mut r: Reader, file: u32, row: u32) -> Vec<u8> needs { Dis
     }
     // the first new entity has the same row as the text before all
     let n = if row < r.files[f].directory.rows { r.files[f].changes.of(row) } else { 0u64 }
-    if n == 0 { return said }
+    if row == r.files[f].directory.rows || n == 0 && !has_number(less, row) { return said }
     // it was changed: an attribute with another value has another text, and all else stays
     let end: u64 = 0
     skip_statement(said, mut end)
     let gap = r.files[f].directory.style.gaps[AFTER]
-    if r.files[f].changes.all[n - 1].gone {
+    if n > 0 && r.files[f].changes.all[n - 1].state == AWAY {
         if end < said.len() { end += 1 }
         if std.bytes.starts_with(said[end..], gap) { end += gap.len() }
         return std.slice.to_vec(said[end..])
     }
-    let words = r.files[f].changes.all[n - 1].words.clone()
+    let words: Vec<u32> = []
+    r.attribute(file, row, 32, mut words)?
     // where each value starts, or 0 if it is as it was, and where it ends
     let values: Vec<(u64, u64)> = []
     let count: u64 = 0

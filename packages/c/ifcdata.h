@@ -37,9 +37,25 @@ int32_t ifcdata_ask(uint64_t session, uint32_t file, uint32_t question, uint32_t
                     const uint8_t *text, size_t text_size, uint32_t *out, size_t room);
 void ifcdata_answer(uint64_t session, uint32_t *out, size_t room);
 
-/* Writes the changes of an open file behind it, and gives how many bytes that are, or 0 if there is nothing new. What is in the
-   file stays as it is, so a program that stops in between does no harm. */
+/* Writes what is new since the last save behind the file, and gives how many bytes that are, or 0 if there is nothing new. What is
+   in the file stays as it is, so a program that stops in between does no harm. Ask IFCDATA_SIGN before it. */
 int64_t ifcdata_save(uint64_t session, uint32_t file);
+
+/* Brings an open file, a copy, and the shared file at this path together, and saves both. What others saved comes first, then what
+   is new here goes on top of it. The shared file only gets more: what is in it stays as it is. If there is none, it is made. Without
+   a path it is the file itself, which several programs have open. A program that stops in between can do it once more.
+
+   If others changed the same as somebody here, nothing changes, and somebody has to be asked. `answers` is JSON, or nothing at first.
+   It says what stays by the ids of the things, and for all others: {"keep": {"12": "mine", "15": "theirs"}, "rest": "mine"}.
+
+   It gives how many words the answer has, as ifcdata_ask does. The answer is a list. First come the questions, which are lists
+   too: the id of the thing; "gone" if others took it away, "changed" if they changed it and it was taken away here, or "same" if
+   both changed the same; the attribute, or null; what was done here; what the others did; who that was; and when. If there are
+   any, that is all that counts. Then come: the ids that new entities had and have now; the rows that entities had and have now,
+   where IFCDATA_NO_ROW is gone; the ids of what others changed, made or took away, and of what was let go here; how many saves
+   came; and how many went. */
+int32_t ifcdata_sync(uint64_t session, uint32_t file, const uint8_t *path, size_t path_size, const uint8_t *answers, size_t answers_size,
+                     uint32_t *out, size_t room);
 
 /* Writes the .ifcdata of an .ifc, and gives its size. */
 int64_t ifcdata_pack(uint64_t session, const uint8_t *ifc, size_t ifc_size, const uint8_t *path, size_t path_size);
@@ -78,10 +94,40 @@ enum {
                               is no "id". A type gives a value, which is not in the file */
   IFCDATA_SET = 19,        /* gives attribute `b` of the entity `a` the value in `text`. With IFCDATA_NO_ROW as `a`, `b` is the
                               position in IFCDATA_HEADER */
-  IFCDATA_REMOVE = 20,     /* takes the entity `a` away. What referred to it has null there, and a list has one less */
+  IFCDATA_REMOVE = 20,     /* takes the entity `a` away. What referred to it has null there, and a list has one less.
+                              IFCDATA_RESTORE brings it back */
   IFCDATA_ADD = 21,        /* copies the entity `b` of the open file `a` of this session with all that it refers to, and gives it.
                               Its id is `c`, or the next one for 0 */
-  IFCDATA_TRANSACTION = 22 /* starts a transaction with 0 as `a`. With 1 the changes since then stay, and with 2 they do not */
+  IFCDATA_TRANSACTION = 22, /* starts a transaction with 0 as `a`. With 1 the changes since then stay, and with 2 they do not. It is
+                              one action of the next save. `text` can say with 0 and with 1 what it is called, and the ids of the
+                              entities that it is about: {"what": "Move the wall", "about": [12]} */
+  IFCDATA_SIGN = 23,       /* says in `text` who the next saves are of, and when the next one is, in milliseconds since 1970:
+                              {"who": "Ann", "when": 1790000000000} */
+  IFCDATA_UNSAVE = 24,     /* takes the last save back, for who could not write what it gave. ifcdata_save does write it */
+  IFCDATA_RESTORE = 25,    /* brings the entity with the id `a` back that was taken away, and gives it. What referred to it does that
+                              again */
+  IFCDATA_VERSIONS = 26,   /* the saves, from the first to the last. Each is how many bytes the file has with it, its name, when it
+                              was or null, who it is of, its actions: what each is called, the ids of the entities that it is
+                              about, and how many edits it has, and the names that people gave it. The front of the file with so
+                              many bytes is that version of it */
+
+  /* A draft is changes that are in the file, but not part of the model yet. Only who made it has it, until it is shared. What says
+     a version or a draft in `text` is its name, or the title that somebody gave it. Nothing at all is the file as it was first. */
+  IFCDATA_DRAFTS = 27,     /* the drafts. Each is its name, title, when it was or null, who it is of, if it is shared, the name of the
+                              version that it was made on, its actions as in IFCDATA_VERSIONS, and its text */
+  IFCDATA_PUT_ASIDE = 28,  /* puts all that is new since the last save into a draft, and the model is as that save left it: {"title":
+                              "Move the door"}. It can have a text of any program, and be shared: {"text": "", "shared": true}. With
+                              the "name" of a draft that is there, that gets these. Gives the name. The next save has it */
+  IFCDATA_TAKE = 29,       /* does what the draft {"name": ""} says on top of the model. The save that has it drops the draft. Gives what
+                              to ask first, as ifcdata_sync does, and `text` can have the answers too. Then the old and the new id
+                              of each new entity that has another one than in the draft */
+  IFCDATA_DROP = 30,       /* drops the draft `text` */
+  IFCDATA_NAME = 31,       /* gives the last version a name, or another one: {"title": "Tender", "name": ""}. What is new is saved first */
+  IFCDATA_OPEN = 32,       /* opens the version or the draft `text`, and gives its number. It cannot be saved */
+  IFCDATA_GO_BACK = 33,    /* makes all as it was in the version `text`. That is an action too, so nothing is lost */
+  IFCDATA_EDITS = 34       /* the edits of the version or the draft `text`, in JSON: for each action {"what": "", "about": [12], "edits":
+                              []}, and for each edit {"does": "set", "id": 12, "type": "IfcWall", "attribute": "Name", "had": "It",
+                              "value": "That"}. It does "make", "set", "join" and "leave" for a list, "remove" or "restore" */
 };
 
 enum { IFCDATA_LINE = 0, IFCDATA_STEP = 1, IFCDATA_JSON = 2 };

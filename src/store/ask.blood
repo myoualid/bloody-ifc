@@ -53,12 +53,60 @@ pub const ASK_PART: u32 = 17
 pub const ASK_CREATE: u32 = 18
 /// Gives attribute `b` of the entity `a` the value in `text`. With NO_ROW as the row `b` is the position in ASK_HEADER.
 pub const ASK_SET: u32 = 19
-/// Takes the entity `a` away. What referred to it has null there, and a list has one less.
+/// Takes the entity `a` away. What referred to it has null there, and a list has one less. ASK_RESTORE brings it back.
 pub const ASK_REMOVE: u32 = 20
 /// Copies the entity `b` of the open file `a` with all that it refers to, and gives it. Its id is `c`, or the next one for 0.
 pub const ASK_ADD: u32 = 21
-/// Starts a transaction with 0, and ends it: with 1 the changes since then stay, and with 2 they do not.
+/// Starts a transaction with 0, and ends it: with 1 the changes since then stay, and with 2 they do not. It is one action of the
+/// next save. `text` can say at the start or at the end what it is called, and the ids of the entities that it is about:
+/// {"what": "Move the wall", "about": [12]}.
 pub const ASK_TRANSACTION: u32 = 22
+/// Says in `text` who the next saves are of, and when the next one is, in milliseconds since 1970: {"who": "Ann", "when": 1790000000000}.
+pub const ASK_SIGN: u32 = 23
+/// Takes the last save back, for who could not write it behind the file. The next one has it again.
+pub const ASK_UNSAVE: u32 = 24
+/// Brings the entity with the id `a` back that was taken away, and gives it. What referred to it does that again.
+pub const ASK_RESTORE: u32 = 25
+/// The saves, from the first to the last. Each is how many bytes the file has with it, its name, when it was or null, who it is of,
+/// its actions: what each is called, the ids of the entities that it is about, and how many edits it has, and the names that
+/// people gave it. The front of the file with so many bytes is that version of it.
+pub const ASK_VERSIONS: u32 = 26
+
+// A draft is changes that are in the file, but not part of the model yet. Only who made it has it, until it is shared. What says a
+// version or a draft in `text` is its name, or the title that somebody gave it. Nothing at all is the file as it was first.
+
+/// The drafts. Each is its name, title, when it was or null, who it is of, if it is shared, the version that it was made on, its
+/// actions as in ASK_VERSIONS, and its text.
+pub const ASK_DRAFTS: u32 = 27
+/// Puts all that is new since the last save into a draft, and the model is as that save left it: {"title": "Move the door"}. It can
+/// have a text of any program, and be shared: {"text": "", "shared": true}. With the name of a draft that is there, that gets these.
+/// Gives the name. The next save has it.
+pub const ASK_PUT_ASIDE: u32 = 28
+/// Does what the draft {"name": ""} says on top of the model. The save that has it drops the draft. Gives what to ask first, as
+/// ASK_SYNC does, or nothing, and then the old and the new id of each new entity that has another one than in the draft.
+pub const ASK_TAKE: u32 = 29
+/// Drops the draft `text`.
+pub const ASK_DROP: u32 = 30
+/// Gives the last version a name, or another one: {"title": "Tender", "name": ""}. What is new is saved first.
+pub const ASK_NAME: u32 = 31
+/// Opens the version or the draft `text` as the file `a`, which can be read there. Who asks has to give the same bytes for both.
+pub const ASK_OPEN: u32 = 32
+/// Makes all as it was in the version `text`. That is an action too, so it can be taken back, and nothing is lost.
+pub const ASK_GO_BACK: u32 = 33
+/// The edits of the version or the draft `text`, in JSON: for each action {"what": "", "about": [12], "edits": []}, and for each
+/// edit {"does": "set", "id": 12, "type": "IfcWall", "attribute": "Name", "had": "It", "value": "That"}. It does "make", "set",
+/// "join" and "leave" for a list, "remove" or "restore".
+pub const ASK_EDITS: u32 = 34
+/// Brings the file and a shared file together, which is open as `a`: what others saved comes first, and then what is new here. If
+/// others changed the same as somebody here, nothing changes, and somebody has to be asked. `text` has the answers, by the ids of
+/// the things, and one for all others: {"keep": {"12": "mine", "15": "theirs"}, "rest": "mine"}.
+/// It gives: a list of what to ask; the ids that new entities had and have now; the rows that entities had and have now, or
+/// NO_ROW; the ids of what others changed, made or took away, and of what was let go here; how many saves came; how many go; the
+/// bytes that go behind the shared file; and the bytes that go behind that in the file here, which nobody else gets. The file here
+/// is these bytes then, and the one that was `a` is closed.
+/// What to ask is: the id of the thing; "gone" if others took it away, "changed" if they changed it and it was taken away here, or
+/// "same" if both changed the same; the attribute, or null; what was done here; what the others did; who that was; and when.
+pub const ASK_SYNC: u32 = 35
 
 pub const NO_ROW: u32 = 0xffff_ffff
 
@@ -99,7 +147,7 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
         // of the blocks and the new ones, as long as one of them is not gone
         let lines: Vec<u32> = []
         for line in r.files[f].directory.lines { if line < header { lines.push(line) } }
-        for one in r.files[f].changes.news(r.files[f].directory.rows, 1, header) { lines.push((one.0 >> 32).to_u32()) }
+        for one in r.files[f].changes.news(1, header) { lines.push((one.0 >> 32).to_u32()) }
         std.slice.sort_u32(mut lines.view_of_mut())
         lines.dedup()
         let head = out.len()
@@ -124,8 +172,8 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
             let to = r.files[f].directory.row_from(end)
             let gone: Vec<u32> = []
             let news: Vec<u32> = []
-            for one in r.files[f].changes.all { if one.gone && one.row >= from && one.row < to { gone.push(one.row) } }
-            for one in r.files[f].changes.news(r.files[f].directory.rows, line, end) { news.push(one.1) }
+            for one in r.files[f].changes.all { if one.state == AWAY && one.row >= from && one.row < to { gone.push(one.row) } }
+            for one in r.files[f].changes.news(line, end) { news.push(one.1) }
             std.slice.sort_u32(mut gone.view_of_mut())
             std.slice.sort_u32(mut news.view_of_mut())
             let stored = to - from - gone.len().to_u32()
@@ -180,8 +228,46 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
         if a.to_u64() >= r.files.len() || !r.has(a, b) { fail Refused { why: "The other file is closed, or this entity is gone" } }
         r.say_entity(file, r.add(file, a, b, c)?, mut out)
     } else if question == ASK_TRANSACTION {
-        r.transact(file, a)
+        r.transact(file, a, text)?
         out.push(NULL)
+    } else if question == ASK_SIGN {
+        r.sign(file, text)?
+        out.push(NULL)
+    } else if question == ASK_UNSAVE {
+        r.unsave(file)?
+        out.push(NULL)
+    } else if question == ASK_RESTORE {
+        r.say_entity(file, r.restore(file, a)?, mut out)
+    } else if question == ASK_VERSIONS { r.say_versions(file, mut out)?
+    } else if question == ASK_DRAFTS { r.say_drafts(file, mut out)?
+    } else if question == ASK_PUT_ASIDE {
+        let name = r.put_aside(file, text)?
+        say_name(mut out, name)
+    } else if question == ASK_TAKE { r.take_draft(file, text, mut out)?
+    } else if question == ASK_DROP {
+        r.drop_draft(file, text)?
+        out.push(NULL)
+    } else if question == ASK_NAME {
+        r.name_version(file, text)?
+        out.push(NULL)
+    } else if question == ASK_OPEN {
+        r.open_version(a, file, text)?
+        out.push(NULL)
+    } else if question == ASK_GO_BACK {
+        r.go_back(file, text)?
+        out.push(NULL)
+    } else if question == ASK_EDITS {
+        let said: Vec<u8> = []
+        r.say_edits(file, text, mut said)?
+        say_text(mut out, STRING, said)
+    } else if question == ASK_SYNC {
+        if a == file { fail Refused { why: "A file is not synced with itself here" } }
+        let clashes: Vec<u32> = []
+        let done = r.merge(file, a, text, mut clashes)?
+        if done is .Some(it) {
+            it.say(it.out, it.own, mut out)
+            r.adopt(file, a, it)
+        } else { say_asked(clashes, mut out) }
     } else if question == ASK_SET && a == NO_ROW {
         let line = if b < 2 { header } else { header + 1 }
         let row = r.files[f].directory.row_from(line)
@@ -241,7 +327,7 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
 /// Whether a file is open and has an entity with this row.
 priv fn Reader.has(r: Reader, file: u32, row: u32) -> bool {
     let o = r.files[file.to_u64()]
-    if o.schema == 0 || row >= o.directory.rows + o.changes.made || o.changes.is_gone(row) { return false }
+    if o.schema == 0 || row >= o.directory.rows && o.changes.of(row) == 0 || o.changes.is_gone(row) { return false }
     row >= o.directory.rows || row < o.directory.row_from(r.schemas[o.schema - 1].header)
 }
 

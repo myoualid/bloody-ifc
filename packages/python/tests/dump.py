@@ -7,7 +7,10 @@ python dump.py make <empty.ifc> <changes.txt> <file.ifcdata> <file.ifc> changes 
 `create {"type": …}` or `set #12 Name "It"`. It saves them, opens the file again, and writes its .ifc."""
 
 import json
+import os
+import shutil
 import sys
+from datetime import datetime, timezone
 
 import ifcdata
 
@@ -45,7 +48,8 @@ def make(empty, changes, path, ifc):
             else:
                 one, name, value = rest.split(" ", 2)
                 setattr(file.by_id(int(one[1:])), name, value_of(json.loads(value)))
-        assert file.save() > 0 and file.save() == 0
+        # nobody says when it was, so the bytes are the same in each language
+        assert file.save(when=datetime.fromtimestamp(0, timezone.utc)) > 0 and file.save() == 0
         walls = file.count("IfcWall")
         file.begin_transaction()
         file.createIfcWall()
@@ -54,6 +58,120 @@ def make(empty, changes, path, ifc):
         assert file.count("IfcWall") == walls
     with ifcdata.open(path) as file:
         file.write(ifc)
+        history(file, path)
+    people(path)
+
+
+def history(file, path):
+    """A copy of the file has two more saves, and gives the version before them."""
+    was = [str(one) for one in file]
+    copy = path + ".copy"
+    with open(path, "rb") as its, open(copy, "wb") as out:
+        out.write(its.read())
+    with ifcdata.open(copy) as file:
+        assert [(one.who, one.when, len(one.actions)) for one in file.versions] == [("", None, 1)]
+        wall = file.create_entity("IfcWall", Name="It")
+        project = file.by_type("IfcProject")[0]
+        new, old = wall.id(), project.id()
+        file.begin_transaction('Take "it" away\n', [project])
+        file.remove(project)
+        file.end_transaction()
+        when = datetime(2020, 2, 29, 12, 30, tzinfo=timezone.utc)
+        file.save("Zoé", when)
+        assert file.restore(old) == project and str(project) in was
+        file.remove(wall)
+        file.save()
+        assert [str(one) for one in file] == was
+        first, second, third = file.versions
+        assert (second.who, second.when) == ("Zoé", when) and [(one.what, one.edits) for one in second.actions] == [("", 1), ('Take "it" away\n', 1)]
+        assert second.actions[1].about == (old,) and len(second.name) == 64
+        assert third.who == "Zoé" and third.when > when and [one.edits for one in third.actions] == [2]
+    with open(copy, "rb") as its:
+        version = its.read(second.size)
+        assert its.read(third.size) and not its.read()
+    with open(copy, "wb") as out:
+        out.write(version)
+    with ifcdata.open(copy) as file:
+        assert file.by_id(new).Name == "It" and old not in ids(file.by_type("IfcProject")) and len(file.versions) == 2
+        assert file.restore(old).id() == old
+
+
+def people(path):
+    """Two people have a copy of a file, and work on it together."""
+    shared, copies = path + ".shared", [path + ".ann", path + ".bob"]
+    if os.path.exists(shared):
+        os.remove(shared)
+    for copy in copies:
+        shutil.copy(path, copy)
+    with ifcdata.open(copies[0]) as ann, ifcdata.open(copies[1]) as bob:
+        hers, his = ann.by_type("IfcProject")[0], bob.by_type("IfcProject")[0]
+        old = his.Description
+        hers.Description = "of Ann"
+        first = ann.create_entity("IfcWall", Name="first")
+        done = ann.sync(shared, who="Ann")
+        # with the save that both copies have
+        assert (done.conflicts, done.received, done.sent) == ([], 0, 2)
+        second = bob.create_entity("IfcWall", Name="second")
+        id, gone = second.id(), bob.create_entity("IfcWall", Name="gone")
+        bob.save("Bob")
+        bob.remove(gone)
+        assert id == first.id()
+        done = bob.sync(shared)
+        assert (done.conflicts, done.received, done.sent) == ([], 1, 2)
+        assert done.moved[id] == second.id() == id + 1 and second.Name == "second" and his.Description == "of Ann"
+        assert set(done.changed) == {hers.id(), first.id()} and bob.by_id(id).Name == "first"
+        assert ann.sync(shared).received == 2
+        # both change the same
+        hers.Description, his.Description = "one", "two"
+        ann.sync(shared)
+        done = bob.sync(shared)
+        (asked,) = done.conflicts
+        assert (asked.id, asked.why, asked.attribute, asked.who) == (his.id(), "same", "Description", "Ann") and his.Description == "two"
+        # the save goes there too, although nothing is left of it
+        assert bob.sync(shared, keep={asked.id: "theirs"}).sent == 1 and his.Description == "one"
+        # a draft
+        hers.Description = "maybe"
+        name = ann.put_aside("Try", text="layer")
+        assert hers.Description == "one" and [(one.name, one.title, one.text, one.shared, one.who) for one in ann.drafts] == [(name, "Try", "layer", False, "Ann")]
+        with ann.at("Try") as there:
+            assert there.by_id(hers.id()).Description == "maybe"
+        edit = {"does": "set", "id": hers.id(), "type": "IfcProject", "attribute": "Description", "had": "one", "value": "maybe"}
+        assert ann.edits(name) == [{"what": "", "about": [], "edits": [edit]}]
+        ann.sync(shared)
+        bob.sync(shared)
+        assert bob.drafts == [] and len(ann.drafts) == 1
+        assert ann.change_draft("Try", shared=True) != name
+        ann.sync(shared)
+        bob.sync(shared)
+        his.Description = "else"
+        bob.save()
+        (asked,) = bob.take(bob.drafts[0]).conflicts
+        assert asked.id == his.id() and his.Description == "else"
+        assert bob.take("Try", rest="mine") == ([], {}) and his.Description == "maybe"
+        bob.sync(shared)
+        ann.sync(shared)
+        assert ann.drafts == bob.drafts == [] and hers.Description == "maybe"
+        # a version with a name
+        ann.name_version("Tender")
+        hers.Description = old
+        ann.sync(shared)
+        ann.go_back_to("Tender")
+        ann.sync(shared)
+        bob.sync(shared)
+        assert hers.Description == his.Description == "maybe" and [one.titles for one in bob.versions if one.titles] == [("Tender",)]
+        # and two programs have the shared file itself
+        with ifcdata.open(shared) as one, ifcdata.open(shared) as other:
+            one.by_id(hers.id()).Description = "in it"
+            assert one.save() > 0
+            other.create_entity("IfcWall", Name="too")
+            assert "Another program saved to this file" in reason_of(other.save)
+            assert other.sync().received == 1 and one.sync().received == 1
+            assert one.to_string() == other.to_string()
+        ann.sync(shared)
+        bob.sync(shared)
+        assert hers.Description == "in it" and ann.to_string() == bob.to_string()
+    with open(shared, "rb") as its, open(copies[0], "rb") as copy:
+        assert its.read() == copy.read()
 
 
 if sys.argv[1] == "make":

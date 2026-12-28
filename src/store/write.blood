@@ -380,24 +380,15 @@ pub fn write(file: u32, size: u64, move schema: Option<Schema>, block: u64) -> u
             out.directory.families[f].places.push(family.places[i.to_u64()])
         }
     }
-    let raw: Vec<u8> = []
+    let raw: Vec<u8> = [DIRECTORY]
     out.directory.pack(mut raw)
     out.stored.clear()
-    pack_end(raw, mut out.scratch, mut out.stored)
+    pack_end(raw, out.directory.starts[out.directory.sums.len()], 0, mut out.scratch, mut out.stored)
     write_out(out.stored)?
     out.directory.starts[out.directory.sums.len()] + out.stored.len()
 }
 
-/// Adds the end of a file: the directory, compressed, and the footer.
-pub fn pack_end(raw: [u8], mut scratch: std.compress.deflate.CompressScratch, mut out: Vec<u8>) {
-    let length = std.compress.deflate.deflate_level_with_scratch_into(raw, LEVEL, mut scratch, mut out)
-    let sum = std.hash.crc32(out)
-    out.push_u32_le(length.to_u32())
-    out.push_u32_le(sum)
-    out.push_str(MAGIC)
-}
-
-priv const LEVEL: u8 = 6
+const LEVEL: u8 = 6
 
 /// The segment of the rows that a class has now.
 priv fn Output.rows(mut o: Output, mut r: Rows) {

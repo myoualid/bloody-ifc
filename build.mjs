@@ -4,7 +4,7 @@
 //
 //   node build.mjs test wasm native
 //
-// - test runs the tests of src/store.
+// - test runs the tests of src/store and src/native.
 // - wasm makes packages/js/src/ifcdata.wasm. It needs LLVM_BIN, a folder with clang, wasm-ld and wasm-opt. The folder
 //   upstream/bin of an Emscripten SDK has them: that was 4.0.9.
 // - native makes the program and the library of this computer in out/, and puts what the package for Python needs in it.
@@ -28,9 +28,10 @@ const parts = {
 
 	test() {
 
-		// what needs a disk runs as a program, and each of those takes a while to start
+		// what needs a disk runs as a program, and each of those takes a while to start. The time of a test has that of the ones before it
 		run( BLOOD, [ 'test', 'store', '--engine', 'vm', '--skip-tag', 'disk' ] );
-		run( BLOOD, [ 'test', 'store', '--engine', 'native', '--tag', 'disk', '--timeout', '60' ] );
+		run( BLOOD, [ 'test', 'store', '--engine', 'native', '--tag', 'disk', '--timeout', '240' ] );
+		run( BLOOD, [ 'test', 'native', '--engine', 'native', '--tag', 'disk', '--timeout', '240' ] );
 
 	},
 

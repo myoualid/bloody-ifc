@@ -18,6 +18,10 @@ Questions, and each answer is one line of JSON:
   inverse <entity> [<name>]  what refers to it, or only what this inverse attribute has
   traverse <entity> [<depth>]
                              the entity and all that it refers to
+  versions                   each save that the file has: when it was, who it is of, and what was done. The first bytes of the
+                             file, as many as its size says, are that version
+  drafts                     the changes that are in the file, but not part of the model yet
+  edits <version>            all that a version or a draft did, by its name or by the one that somebody gave it: "Tender 1"
 
 Changes, with values in the same JSON:
 
@@ -26,9 +30,23 @@ Changes, with values in the same JSON:
   set <entity> <attribute> <value>
                              gives an attribute a value: "It", 1.5, null, {"id": 12}, {"type": "IfcLabel", "value": "It"}
   remove <entity>            takes an entity away, also from what refers to it
+  restore #<id>              brings it back, also to what referred to it
+  back <version>             makes all as it was in a version
+  name {"title": "Tender"}   gives the last version a name, or the one that "name" says
+  aside {"title": "Try"}     puts what is new into a draft, and the model is as it was. With "shared": true others get it too.
+                             With the "name" of a draft, that is changed
+  take {"name": "Try"}       does what a draft says. It can ask as a sync does, and has the same answers
+  drop <draft>               takes a draft out of the file
+  sync <shared.ifcdata> [<answers>]
+                             saves, and brings the file and the shared one that it is a copy of together
+
+What others put into a shared file comes first, then what is new here goes on top of it. What is in there stays as it is, and if
+there is none, it is made. If others changed the same as you, a sync gives the conflicts and does nothing. Then do it again with
+the answers, by the ids of the things, and one for all others: {"keep": {"12": "mine", "15": "theirs"}, "rest": "mine"}
 
 An entity is #12 or a GlobalId. Without a question, ifcdata reads questions and changes, one on each line, until there are no
-more. Then what does not work gives {"error": "the reason"}, and the changes go into the file with the word save.
+more. Then what does not work gives {"error": "the reason"}, and the changes go into the file with the word save. After it can
+come who it is of: save {"who": "Ann"}
 "#
 
 pub fn main() -> u8 {
@@ -73,8 +91,9 @@ pub fn main() -> u8 {
             let s = Session.new(ROOM)
             let file = s.open(std.bytes.of_str(args[0]))?
             if args.len() > 1 {
+                if args[1] == "sync" { return if synced(mut s, file, args[2..])? { 0 } else { 2 } }
                 provide { OnDisk(s.files.clone(), NONE) } { answer(mut s.reader, file, args[1..])? }
-                let _ = s.save(file)?
+                let _ = signed(mut s, file, "")?
                 return 0
             }
             let bytes = std.bytes.Bytes.new()
@@ -87,6 +106,12 @@ pub fn main() -> u8 {
                 let at: u64 = 0
                 while at < end {
                     let from = at
+                    // a path can have spaces, and answers come after it
+                    if line[at] == '"' && words.len() == 1 && words[0] == "sync" {
+                        at = std.num.min(end, std.bytes.find_byte(line, at + 1, end, '"') + 1)
+                        words.push(std.bytes.to_str(line[from + 1..at - 1]) catch { _ => "" })
+                        continue
+                    }
                     // JSON goes to the end of the line
                     if line[at] == '{' || line[at] == '[' || line[at] == '"' { at = end }
                     while at < end && line[at] > ' ' { at += 1 }
@@ -98,7 +123,8 @@ pub fn main() -> u8 {
                 bytes.push_bytes(rest)
                 if words.is_empty() { continue }
                 try {
-                    if words.len() == 1 && words[0] == "save" { std.sys.Stdio.write_out("${s.save(file)?}\n")? }
+                    if words[0] == "save" && words.len() <= 2 { std.sys.Stdio.write_out("${signed(mut s, file, if words.len() == 2 { words[1] } else { "" })?}\n")? }
+                    else if words[0] == "sync" { let _ = synced(mut s, file, words.view_of()[1..])? }
                     else { provide { OnDisk(s.files.clone(), NONE) } { answer(mut s.reader, file, words)? } }
                 } catch { ifcdata.Refused { why } => {
                     let said: Vec<u8> = []
@@ -133,6 +159,65 @@ priv fn other_name(path: str, ending: str) -> str {
     "${path[0..dot]}$ending"
 }
 
+/// Saves the changes of now, or of what this JSON says.
+priv fn signed(mut s: Session, file: u32, said: str) -> u64 needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    sign(mut s.reader, file, said)?
+    s.save(file)?
+}
+
+/// What is saved now is of this moment, or of what this JSON says.
+priv fn sign(mut r: ifcdata.Reader, file: u32, said: str) needs { std.sys.Clock } fails { ifcdata.Refused } {
+    r.sign(file, std.bytes.of_str("{\"when\":${std.sys.Clock.wall().ns / 1000000}}"))?
+    if !said.is_empty() { r.sign(file, std.bytes.of_str(said))? }
+}
+
+/// Syncs with a shared file, and writes what that did. False if it asks something first.
+priv fn synced(mut s: Session, file: u32, words: [str]) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { ifcdata.Refused, std.sys.IoError } {
+    if words.is_empty() || words.len() > 2 { fail ifcdata.Refused { why: "sync needs the path of the shared file, and then only answers" } }
+    let answers = if words.len() == 2 { words[1] } else { "" }
+    sign(mut s.reader, file, answers)?
+    s.sync(file, std.bytes.of_str(words[0]), std.bytes.of_str(answers))?
+    let said = s.reader.answer.clone()
+    let at: u64 = 1
+    let out: Vec<u8> = []
+    let done = said[at] >> 4 == 0
+    provide { OnDisk(s.files.clone(), NONE) } {
+        out.push_str("{\"conflicts\":")
+        listed(mut s.reader, file, said, mut at, CONFLICT, mut out)?
+        named(mut s.reader, file, said, mut at, [",\"moved\":"], mut out)?
+        ifcdata.over(said, mut at)
+        named(mut s.reader, file, said, mut at, [",\"changed\":", ",\"received\":", ",\"sent\":"], mut out)?
+    }
+    out.push_str("}\n")
+    std.sys.Stdio.write_out(out)?
+    done
+}
+
+/// Writes the values that come next, each with what is before it.
+priv fn named(mut r: ifcdata.Reader, file: u32, said: [u32], mut at: u64, names: [str], mut out: Vec<u8>) needs { ifcdata.Disk } fails { ifcdata.Refused } {
+    for name in names {
+        out.push_str(name)
+        r.value(file, said, mut at, ifcdata.JSON, mut out)?
+    }
+}
+
+/// Writes a list of what has these names.
+priv fn listed(mut r: ifcdata.Reader, file: u32, said: [u32], mut at: u64, names: [str], mut out: Vec<u8>) needs { ifcdata.Disk } fails { ifcdata.Refused } {
+    out.push_byte('[')
+    let count = said[at] >> 4
+    at += 1
+    for i in 0..count {
+        if i > 0 { out.push_byte(',') }
+        at += 1
+        named(mut r, file, said, mut at, names, mut out)?
+        out.push_byte('}')
+    }
+    out.push_byte(']')
+}
+
+priv const ACTION: [str; 3] = ["{\"what\":", ",\"about\":", ",\"edits\":"]
+priv const CONFLICT: [str; 7] = ["{\"id\":", ",\"why\":", ",\"attribute\":", ",\"mine\":", ",\"theirs\":", ",\"who\":", ",\"when\":"]
+
 /// Adds the entity of a word: #12 or a GlobalId.
 priv fn find(mut r: ifcdata.Reader, file: u32, word: [u8], mut said: Vec<u32>) needs { ifcdata.Disk } fails { ifcdata.Refused } {
     if !word.is_empty() && word[0] == '#' {
@@ -142,10 +227,11 @@ priv fn find(mut r: ifcdata.Reader, file: u32, word: [u8], mut said: Vec<u32>) n
 }
 
 /// Writes the answer to a question, or what a change gives.
-priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.Disk, std.sys.Stdio } fails { ifcdata.Refused, std.sys.IoError } {
+priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.Disk, std.sys.Stdio, std.sys.Clock } fails { ifcdata.Refused, std.sys.IoError } {
     let question = words[0]
-    let known = if question == "about" { words.len() == 1 }
-        else if question == "class" || question == "count" || question == "get" || question == "create" || question == "remove" { words.len() == 2 }
+    let known = if question == "about" || question == "versions" || question == "drafts" { words.len() == 1 }
+        else if question == "edits" || question == "back" || question == "name" || question == "aside" || question == "take" || question == "drop" { words.len() == 2 }
+        else if question == "class" || question == "count" || question == "get" || question == "create" || question == "remove" || question == "restore" { words.len() == 2 }
         else if question == "set" { words.len() == 4 }
         else { (question == "inverse" || question == "traverse") && (words.len() == 2 || words.len() == 3) }
     if !known {
@@ -154,6 +240,10 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
         fail ifcdata.Refused { why: "there is no question or change$all. See ifcdata --help" }
     }
     let of = if words.len() > 1 { std.bytes.of_str(words[1]) } else { [] }
+    if (question == "edits" || question == "back" || question == "drop") && !of.is_empty() && of[0] == '"' {
+        let name = std.json.Cursor.new(of).as_str() catch { std.json.Bad { .. } => fail ifcdata.Refused { why: "${words[1]} is no name" } }
+        of = std.bytes.of_str(name)
+    }
     let last = if words.len() > 2 { std.bytes.of_str(words[2]) } else { [] }
     let out: Vec<u8> = []
     let said: Vec<u32> = []
@@ -216,6 +306,43 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
             }
         }
         out.push_byte(']')
+    } else if question == "versions" || question == "drafts" {
+        r.say(file, if question == "versions" { ifcdata.ASK_VERSIONS } else { ifcdata.ASK_DRAFTS }, 0, 0, 0, [], mut said)?
+        out.push_byte('[')
+        for i in 0..said[0] >> 4 {
+            if i > 0 { out.push_byte(',') }
+            at += 1
+            if question == "versions" { named(mut r, file, said, mut at, ["{\"size\":", ",\"name\":", ",\"when\":", ",\"who\":"], mut out)? }
+            else { named(mut r, file, said, mut at, ["{\"name\":", ",\"title\":", ",\"when\":", ",\"who\":", ",\"shared\":", ",\"version\":"], mut out)? }
+            out.push_str(",\"actions\":")
+            listed(mut r, file, said, mut at, ACTION, mut out)?
+            named(mut r, file, said, mut at, [if question == "versions" { ",\"titles\":" } else { ",\"text\":" }], mut out)?
+            out.push_byte('}')
+        }
+        out.push_byte(']')
+    } else if question == "edits" {
+        r.say(file, ifcdata.ASK_EDITS, 0, 0, 0, of, mut said)?
+        // that is JSON already
+        out.push_bytes(ifcdata.text_in(said, 0))
+    } else if question == "back" || question == "drop" {
+        r.say(file, if question == "back" { ifcdata.ASK_GO_BACK } else { ifcdata.ASK_DROP }, 0, 0, 0, of, mut said)?
+        out.push_str("null")
+    } else if question == "name" || question == "aside" {
+        sign(mut r, file, words[1])?
+        r.say(file, if question == "name" { ifcdata.ASK_NAME } else { ifcdata.ASK_PUT_ASIDE }, 0, 0, 0, of, mut said)?
+        at = 0
+        if question == "name" { out.push_str("null") } else { r.value(file, said, mut at, ifcdata.JSON, mut out)? }
+    } else if question == "take" {
+        r.say(file, ifcdata.ASK_TAKE, 0, 0, 0, of, mut said)?
+        out.push_str("{\"conflicts\":")
+        listed(mut r, file, said, mut at, CONFLICT, mut out)?
+        named(mut r, file, said, mut at, [",\"moved\":"], mut out)?
+        out.push_byte('}')
+    } else if question == "restore" {
+        let id: u64 = 1
+        let number = if of.len() > 1 && of[0] == '#' { ifcdata.digits(of, mut id).to_u32() } else { 0 }
+        r.say(file, ifcdata.ASK_RESTORE, number, 0, 0, [], mut said)?
+        r.entity(file, said[0] >> 4, ifcdata.JSON, [], mut out)?
     } else if question == "create" {
         r.say(file, ifcdata.ASK_CREATE, 0, 0, 0, of, mut said)?
         at = 0

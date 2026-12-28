@@ -51,6 +51,18 @@ pub fn export_save(session: u64, file: u32) -> i64 {
     provide { std.sys.Host } { try { s.save(file)?.to_i64() } catch { ifcdata.Refused { why } => s.reader.refuse(why) } }
 }
 
+@export("ifcdata_sync")
+pub fn export_sync(session: u64, file: u32, path: [u8], answers: [u8], mut out: [u32]) -> i32 {
+    let s = std.hot.box_take<Session>(session)
+    defer { std.hot.box_put<Session>(session, move s) }
+    let count = provide { std.sys.Host } { try {
+        s.sync(file, path, answers)?
+        s.reader.answer.len().to_i32()
+    } catch { ifcdata.Refused { why } => s.reader.refuse(why).to_i32() } }
+    s.reader.fill(mut out)
+    count
+}
+
 @export("ifcdata_pack")
 pub fn export_pack(session: u64, ifc: [u8], path: [u8]) -> i64 {
     let s = std.hot.box_take<Session>(session)

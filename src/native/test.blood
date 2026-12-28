@@ -1,0 +1,109 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata_native
+
+priv const IFC: str = r#"ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('a.ifc','2026-01-01T00:00:00',(''),(''),'','','');
+FILE_SCHEMA(('IFC4X3_ADD2'));
+ENDSEC;
+DATA;
+#1=IFCWALL('0000000000000000000001',$,'One',$,$,$,$,$,$);
+#2=IFCWALL('0000000000000000000002',$,'Two',$,$,$,$,$,$);
+#3=IFCWALL('0000000000000000000003',$,'Three',$,$,$,$,$,$);
+ENDSEC;
+END-ISO-10303-21;
+"#
+
+priv const OWN: str = "/own.ifcdata"
+priv const SHARED: str = "/shared.ifcdata"
+
+/// Gives an attribute of the wall with this id a value.
+priv fn set(mut s: Session, file: u32, id: u32, attribute: u32, value: str) needs { std.sys.Fs } {
+    let count = s.ask(file, ifcdata.ASK_BY_ID, id, 0, 0, [])
+    assert count > 0
+    count = s.ask(file, ifcdata.ASK_SET, s.reader.answer[0] >> 4, attribute, 0, std.bytes.of_str(value))
+    assert count > 0
+}
+
+/// The .ifc of a file, and "" if it does not open.
+priv fn text_of(path: str) -> str needs { std.sys.Fs } {
+    let s = Session.new(0)
+    try {
+        let file = s.open(std.bytes.of_str(path))?
+        let _ = s.unpack(file, std.bytes.of_str("/text.ifc"))?
+        s.close(file)
+        std.sys.Fs.read_text("/text.ifc")?
+    } catch { _ => "" }
+}
+
+/// Two people with a copy. One saved, and the other one has saves of its own and a draft that nobody else gets.
+priv fn begin(ours: bool) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused, std.sys.IoError } {
+    std.sys.Fs.write("/a.ifc", std.slice.to_vec(std.bytes.of_str(IFC)))?
+    let _ = pack(std.bytes.of_str("/a.ifc"), std.bytes.of_str(OWN))?
+    let _ = pack(std.bytes.of_str("/a.ifc"), std.bytes.of_str("/other.ifcdata"))?
+    let s = Session.new(0)
+    let other = s.open(std.bytes.of_str("/other.ifcdata"))?
+    set(mut s, other, 1, 2, "\"theirs\"")
+    s.sync(other, std.bytes.of_str(SHARED), [])?
+    s.close(other)
+    let own = s.open(std.bytes.of_str(OWN))?
+    if ours {
+        set(mut s, own, 2, 2, "\"ours\"")
+        let _ = s.save(own)?
+    }
+    set(mut s, own, 3, 2, "\"maybe\"")
+    let count = s.ask(own, ifcdata.ASK_PUT_ASIDE, 0, 0, 0, std.bytes.of_str("{\"title\": \"Try\"}"))
+    assert count > 0
+    let _ = s.save(own)?
+    s.close(own)
+    for path in [OWN, SHARED] {
+        let fd = std.sys.Fs.open(path, .ReadWrite)?
+        std.sys.Fs.sync(fd, .Stable) catch { std.sys.IoError { .. } => assert false }
+        std.sys.Fs.close_quiet(move fd)
+    }
+    std.sys.Fs.sync_dir_os(std.path.OsPath.from_str("/"))?
+}
+
+priv fn go() needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let s = Session.new(0)
+    let own = s.open(std.bytes.of_str(OWN))?
+    set(mut s, own, 1, 3, "\"seen\"")
+    s.sync(own, std.bytes.of_str(SHARED), [])?
+    s.close(own)
+}
+
+/// After a stop, both files open and have a version that somebody saved, and the next sync brings all together.
+priv fn is_well(ours: bool) -> bool needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let own = text_of(OWN)
+    let shared = text_of(SHARED)
+    if own.is_empty() || !shared.contains("'theirs'") || ours && !own.contains("'ours'") { return false }
+    let s = Session.new(0)
+    let file = s.open(std.bytes.of_str(OWN))?
+    s.sync(file, std.bytes.of_str(SHARED), [])?
+    let drafts = s.ask(file, ifcdata.ASK_DRAFTS, 0, 0, 0, [])
+    let has_draft = drafts > 0 && s.reader.answer[0] >> 4 == 1
+    s.close(file)
+    let now = text_of(OWN)
+    has_draft && now == text_of(SHARED) && now.contains("'theirs'") && (!ours || now.contains("'ours'")) && !now.contains("'maybe'")
+}
+
+layer Stops(ours: bool): std.sim.CutSweepTarget needs { std.sys.Fs, std.sys.Clock } {
+    fn setup() fails { std.sys.IoError } { begin(ours) catch { ifcdata.Refused { why } => assert why == "", std.sys.IoError { .. } => assert false } }
+    fn run() fails { std.sys.IoError } { go() catch { ifcdata.Refused { .. } => {} } }
+    fn verify() -> bool fails { std.sys.IoError } { is_well(ours) catch { ifcdata.Refused { .. } => false } }
+}
+
+@tag("disk")
+test "a sync can stop anywhere, and nothing that was saved is lost" {
+    for ours in [true, false] {
+        provide { std.sim.SimDisk(), std.sys.SimFs, std.sim.SimClockStore(), std.sim.SimClock } {
+            provide { Stops(ours) } {
+                let sweep = std.sim.sim_fs_cut_sweep()?
+                let _ = dbg(sweep.first_bad()) // it only shows if the test fails
+                assert sweep.baseline()
+                assert sweep.passed()
+            }
+        }
+    }
+}

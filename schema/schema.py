@@ -12,8 +12,8 @@ file comes last. The columns, separated by tabs:
 5. JSON: the name, its own attributes, its own inverse attributes, the types of its own attributes, and the
    positions of the attributes that it derives, which a file has as *
 
-An inverse attribute is its name, the line number of the class that refers, and the position of the attribute
-of it that does. A type is one of these:
+An inverse attribute is its name, the line number of the class that refers, the position of the attribute of it
+that does, and 1 if no more than one can: an element is in one storey. A type is one of these:
 
 - "real", "integer", "number", "string", "boolean", "logical" or "binary"
 - the line number of a declaration
@@ -74,7 +74,9 @@ def write(schema_name: str, folder: Path) -> None:
             for inverse in entity.inverse_attributes():
                 source = inverse.entity_reference()
                 position = source.attribute_index(inverse.attribute_reference())
-                inverses.append([inverse.name(), number[source.name()], position])
+                # without bounds it is not a set, but the one
+                one = inverse.bound2() == 1 or inverse.bound1() == inverse.bound2() == -1
+                inverses.append([inverse.name(), number[source.name()], position, *([1] if one else [])])
         elif named := declaration.as_type_declaration():
             width = 1
             own = ["wrappedValue"] if len(line_of_descent) == 1 else []

@@ -28,6 +28,35 @@ struct Open {
     changes: Changes
     /// No other file that was opened has the same.
     opening: u32
+    /// The number of the file on the disk. A version of a file that is open has the number of that.
+    disk: u32
+    /// How many bytes the file has, where the last of its ends that is whole stops, where the first one starts, and where the
+    /// last snapshot does or else the first one, and how many bytes that end has.
+    size: u64
+    last: u64
+    first: u64
+    start: u64
+    long: u64
+    past: Past
+    /// What came behind the file since it was opened, when it had `opened` bytes. The saves gave what is until `given`, and the last
+    /// one from `gave` on.
+    opened: u64
+    tail: Vec<u8>
+    given: u64
+    gave: u64
+    /// It is a version or a draft of a file.
+    fixed: bool
+    /// The file on the disk is not as this says yet: `tail` belongs behind its first `opened` bytes, and nothing behind that.
+    unfinished: bool
+    /// The drafts that the changes since the last save are.
+    taken: Vec<[u8; 32]>
+}
+
+fn Open.closed() -> Open {
+    Open {
+        directory: Directory.new(), schema: 0, entries: [], changes: Changes.new(0), opening: 0, disk: 0, size: 0, last: 0, first: 0, start: 0, long: 0,
+        past: Past.new(zeros(), 0), opened: 0, tail: [], given: 0, gave: 0, fixed: false, unfinished: false, taken: [],
+    }
 }
 
 /// The files that are open. They share the blocks that are in memory, and the oldest ones leave when there is no room.
@@ -41,6 +70,8 @@ pub struct Reader {
     openings: u32
     stored: Vec<u8>
     raw: Vec<u8>
+    /// The ends of the file that is opened.
+    tail: Vec<u8>
     /// The block that was read last. What stays in memory is a copy, which has no room to grow.
     words: Vec<u32>
     bytes: Vec<u8>
@@ -49,25 +80,86 @@ pub struct Reader {
     answer: Vec<u32>
     /// By form: the style of what is no part of an .ifc that was there.
     styles: Vec<Style>
+    /// So many bytes come after a snapshot before the next one.
+    snapshot_after: u64
 }
 
 pub fn Reader.new(room: u64) -> Reader {
     Reader {
-        files: [], schemas: [], entries: [], size: 0, room, time: 0, openings: 0, stored: [], raw: [], words: [], bytes: [], scratch: std.compress.deflate.InflateScratch.new(),
-        answer: [], styles: [Style.new(LINE), Style.new(STEP), Style.new(JSON)],
+        files: [], schemas: [], entries: [], size: 0, room, time: 0, openings: 0, stored: [], raw: [], tail: [], words: [], bytes: [], scratch: std.compress.deflate.InflateScratch.new(),
+        answer: [], styles: [Style.new(LINE), Style.new(STEP), Style.new(JSON)], snapshot_after: SNAPSHOT_AFTER,
     }
 }
 
 /// Opens a file of this size. Without a schema it is one of `TABLES`.
 pub fn Reader.open(mut r: Reader, file: u32, size: u64, move schema: Option<Schema>) needs { Disk } fails { Refused } {
-    while r.files.len() <= file.to_u64() { r.files.push(Open { directory: Directory.new(), schema: 0, entries: [], changes: Changes.new(), opening: 0 }) }
+    r.close(file)
+    while r.files.len() <= file.to_u64() { r.files.push(Open.closed()) }
+    r.files[file.to_u64()] = Open { disk: file, opened: size, ..Open.closed() }
+    r.open_ends(file, size, move schema, false)?
+}
+
+/// Opens the first bytes of an open file as another one, that nothing can be added to: a version of it.
+fn Reader.open_front(mut r: Reader, file: u32, of: u32, size: u64) needs { Disk } fails { Refused } {
+    r.close(file)
+    while r.files.len() <= file.to_u64() { r.files.push(Open.closed()) }
+    let o = of.to_u64()
+    let there = r.files[o].tail.view_of()[0..std.num.min(r.files[o].tail.len(), std.u64.saturating_sub(size, r.files[o].opened))]
+    r.files[file.to_u64()] = Open { disk: r.files[o].disk, opened: r.files[o].opened, tail: std.slice.to_vec(there), fixed: true, ..Open.closed() }
+    r.open_ends(file, size, .None, false)?
+}
+
+/// Reads the ends of a file, and makes what they say.
+priv fn Reader.open_ends(mut r: Reader, file: u32, size: u64, move schema: Option<Schema>, from_first: bool) needs { Disk } fails { Refused } {
+    let f = file.to_u64()
     let start = MAGIC.len()
-    let head: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
-    if size < start || !Disk.read(file, 0, mut head) || !std.bytes.starts_with(head, b"ifcdata") { fail Refused { why: "This is not an .ifcdata" } }
-    if !std.bytes.eq(head, MAGIC) { fail Refused { why: "This .ifcdata has another version of the format. Make it again of its .ifc" } }
+    let magic: [u8; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    if size < start || !r.read(file, 0, mut magic) || !std.bytes.starts_with(magic, b"ifcdata") { fail Refused { why: "This is not an .ifcdata" } }
+    if !std.bytes.eq(magic, MAGIC) { fail Refused { why: "This .ifcdata has another version of the format. Make it again of its .ifc" } }
     let end = size
-    while !r.load_end(file, end) { end = magic_before(file, end)? }
-    let at: u64 = 0
+    // where the last end stops that is whole
+    let last: u64 = 0
+    let ends: Vec<(u64, u64)> = []
+    loop {
+        ends.clear()
+        if r.load_ends(file, end, mut ends) {
+            let (at, to) = ends[ends.len() - 1]
+            r.inflate((at, to))?
+            // a snapshot in its right place has all that the others say
+            if at > 0 && !r.raw.is_empty() && r.raw[0] == SNAPSHOT {
+                r.tail = std.slice.to_vec(r.tail.view_of()[at..])
+                ends = [(0, to - at)]
+            } else if at > 0 { r.inflate(ends[0])? }
+            if !r.raw.is_empty() && (r.raw[0] == DIRECTORY || r.raw[0] == SNAPSHOT) { break }
+        }
+        if last == 0 && !ends.is_empty() { last = end }
+        end = r.magic_before(file, end)?
+    }
+    let from = end - r.tail.len()
+    if from_first && r.raw[0] == SNAPSHOT {
+        let there: u64 = 65
+        last = std.num.max(last, end)
+        from -= take(r.raw, mut there)
+    }
+    if last > 0 {
+        // the snapshot that it should start from is damaged, but what is before that has all too
+        r.tail = Vec.filled(last - from, 0)
+        end = last
+        if !r.read(file, from, mut r.tail.view_of_mut()) || !walk(r.tail, from, mut ends) { fail Refused { why: DAMAGED } }
+        r.inflate(ends[0])?
+        if r.raw.is_empty() || r.raw[0] != DIRECTORY && r.raw[0] != SNAPSHOT { fail Refused { why: DAMAGED } }
+    }
+    let name = std.crypto.sha256(r.tail.view_of()[ends[0].0..ends[0].1])
+    let at: u64 = 1
+    let past = Past.new(name, 0)
+    let first = from
+    if r.raw[0] == SNAPSHOT {
+        past.whole = false
+        past.head = name_at(r.raw, mut at)
+        past.base = name_at(r.raw, mut at)
+        first = from - take(r.raw, mut at)
+        past.count = take(r.raw, mut at)
+    }
     let directory = Directory.unpack(r.raw, mut at)
     let known: u64 = 0
     for i in 0..r.schemas.len() { if std.bytes.eq(r.schemas[i].identifier, directory.schema) { known = i + 1 } }
@@ -82,31 +174,64 @@ pub fn Reader.open(mut r: Reader, file: u32, size: u64, move schema: Option<Sche
         fail Refused { why: "This .ifcdata was made with another table of ${text_of(directory.schema)}. Make it again of its .ifc" }
     }
     let entries: Vec<u32> = Vec.filled(directory.sums.len(), 0)
-    let changes = Changes.unpack(r.raw, mut at, directory.rows, r.schemas[known - 1])
+    let changes = Changes.new(directory.rows)
+    if r.raw[0] == SNAPSHOT { changes.redo(Said.of(r.raw, at)?, directory, r.schemas[known - 1])? }
+    past.rows = directory.rows + changes.made
+    past.ends.push(End { name, kind: r.raw[0], from, size: from + ends[0].1 + FOOTER })
+    for i in 1..ends.len() {
+        r.inflate(ends[i])?
+        if i + 1 == ends.len() && !r.raw.is_empty() && r.raw[0] == PLACED {
+            at = 1
+            // a sync did not get to the end of writing this: it is as if it did
+            let place = from + take(r.raw, mut at)
+            let bytes = std.slice.to_vec(r.raw.view_of()[at..])
+            let all = place + bytes.len()
+            r.files[f] = Open { disk: r.files[f].disk, opened: place, tail: move bytes, unfinished: true, ..Open.closed() }
+            r.open_ends(file, all, .None, false)?
+            return
+        }
+        let name = std.crypto.sha256(r.tail.view_of()[ends[i].0..ends[i].1])
+        let said = past.take(r.raw, name, from + ends[i].0, from + ends[i].1 + FOOTER)?
+        // an end is lost, or its writer did not know the last ones: what is before the snapshot says which
+        if past.unsure { return r.open_ends(file, size, .None, true)? }
+        if said is .Some(it) { changes.redo(it, directory, r.schemas[known - 1])? }
+    }
     r.openings += 1
-    r.files[file.to_u64()] = Open { directory: move directory, schema: known, entries: move entries, changes: move changes, opening: r.openings }
+    let o = std.mem.replace(mut r.files[f], Open.closed())
+    r.files[f] = Open {
+        directory: move directory, schema: known, entries: move entries, changes: move changes, opening: r.openings, size, last: end, first, start: from, long: ends[0].1 + FOOTER, past: move past, given: size, gave: size, ..move o
+    }
 }
 
-/// Leaves the directory and the changes in `raw`, if a file that ends here is whole.
-priv fn Reader.load_end(mut r: Reader, file: u32, end: u64) -> bool needs { Disk } {
-    let footer: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    if end < MAGIC.len() + FOOTER || !Disk.read(file, end - FOOTER, mut footer) { return false }
+/// Leaves the ends from the last snapshot on in `tail`, if a file that stops here is whole, and says where the bytes of each of them
+/// are there.
+priv fn Reader.load_ends(mut r: Reader, file: u32, end: u64, mut ends: Vec<(u64, u64)>) -> bool needs { Disk } {
+    let footer: [u8; 24] = [0u8; 24]
+    if end < MAGIC.len() + FOOTER || !r.read(file, end - FOOTER, mut footer) { return false }
     let length = word_at(footer, 0).to_u64()
-    if !std.bytes.eq(footer[8..16], MAGIC) || length > end - FOOTER - MAGIC.len() { return false }
-    try {
-        r.load(file, end - FOOTER - length, length, word_at(footer, 4))?
-        true
-    } catch { Refused { .. } => false }
+    let back = key(word_at(footer, 12), word_at(footer, 8))
+    let room = end - FOOTER - MAGIC.len()
+    if !std.bytes.eq(footer[16..24], MAGIC) || back > room || length > room - back { return false }
+    let tail: Vec<u8> = Vec.filled(length + back + FOOTER, 0)
+    if !r.read(file, end - tail.len(), mut tail.view_of_mut()) { return false }
+    r.tail = move tail
+    walk(r.tail, end - r.tail.len(), mut ends)
 }
 
-/// The last place before the end where a file could end. A file has its old end until a new one is whole behind it.
-priv fn magic_before(file: u32, end: u64) -> u64 needs { Disk } fails { Refused } {
+/// Leaves what an end has in `raw`.
+priv fn Reader.inflate(mut r: Reader, end: (u64, u64)) fails { Refused } {
+    r.raw.clear()
+    let _ = std.compress.deflate.inflate_with_scratch_into(r.tail.view_of()[end.0..end.1], std.compress.deflate.Options { max_out: 0xffff_ffff }, mut r.scratch, mut r.raw) catch { _ => fail Refused { why: DAMAGED } }
+}
+
+/// The last place before the end where an end could stop. A file has its old ends until a new one is whole behind them.
+priv fn Reader.magic_before(r: Reader, file: u32, end: u64) -> u64 needs { Disk } fails { Refused } {
     let part: Vec<u8> = []
     let to = end - 1
     while to >= MAGIC.len() + FOOTER {
         let from = std.u64.saturating_sub(to, BLOCK)
         part.resize_u8(to - from, 0)
-        if !Disk.read(file, from, mut part.view_of_mut()) { break }
+        if !r.read(file, from, mut part.view_of_mut()) { break }
         for i in 0..to - from - MAGIC.len() + 1 {
             let at = to - from - MAGIC.len() - i
             if part[at] == 'i' && std.bytes.eq(part.view_range(at, at + MAGIC.len()), MAGIC) { return from + at + MAGIC.len() }
@@ -125,11 +250,11 @@ pub fn Reader.close(mut r: Reader, file: u32) {
     for i in 0..r.entries.len() {
         if r.entries[i].file == file && !r.entries[i].words.is_empty() { r.leave(i) }
     }
-    if file.to_u64() < r.files.len() { r.files[file.to_u64()] = Open { directory: Directory.new(), schema: 0, entries: [], changes: Changes.new(), opening: 0 } }
+    if file.to_u64() < r.files.len() { r.files[file.to_u64()] = Open.closed() }
 }
 
 /// Takes an entry out of memory.
-priv fn Reader.leave(mut r: Reader, i: u64) {
+fn Reader.leave(mut r: Reader, i: u64) {
     r.size -= 4 * r.entries[i].words.len() + r.entries[i].bytes.len()
     r.files[r.entries[i].file.to_u64()].entries[r.entries[i].block.to_u64()] = 0
     r.entries[i] = Entry { file: 0, block: 0, used: 0, words: [], bytes: [], places: [] }
@@ -138,7 +263,7 @@ priv fn Reader.leave(mut r: Reader, i: u64) {
 /// Reads bytes that are compressed, and leaves them in `raw`.
 priv fn Reader.load(mut r: Reader, file: u32, from: u64, length: u64, sum: u32) needs { Disk } fails { Refused } {
     r.stored.resize_u8(length, 0)
-    if !Disk.read(file, from, mut r.stored.view_of_mut()) || std.hash.crc32(r.stored) != sum { fail Refused { why: DAMAGED } }
+    if !Disk.read(r.files[file.to_u64()].disk, from, mut r.stored.view_of_mut()) || std.hash.crc32(r.stored) != sum { fail Refused { why: DAMAGED } }
     r.raw.clear()
     let _ = std.compress.deflate.inflate_with_scratch_into(r.stored, std.compress.deflate.Options { max_out: 0xffff_ffff }, mut r.scratch, mut r.raw) catch { _ => fail Refused { why: DAMAGED } }
 }
@@ -196,8 +321,7 @@ fn Reader.before(r: Reader, file: u32, family: u64, key: u64) -> u64 {
 
 /// The id of a row, or 0 in the header.
 pub fn Reader.id(mut r: Reader, file: u32, row: u32) -> u32 needs { Disk } fails { Refused } {
-    let n = r.files[file.to_u64()].changes.of(row)
-    if n > 0 { return r.files[file.to_u64()].changes.all[n - 1].id }
+    if row >= r.files[file.to_u64()].directory.rows { return r.files[file.to_u64()].changes.all[r.files[file.to_u64()].changes.of(row) - 1].id }
     let i = r.before(file, ROW_IDS, key(row, 1))
     let (e, start) = r.segment(file, ROW_IDS, i)?
     r.entries[e].words[start + row.to_u64() - (r.files[file.to_u64()].directory.families[ROW_IDS].firsts[i] >> 32)]
@@ -218,21 +342,42 @@ pub fn Reader.say_entity(r: Reader, file: u32, row: u32, mut out: Vec<u32>) {
 /// Adds the value of an attribute, or of all of a row for 32.
 pub fn Reader.attribute(mut r: Reader, file: u32, row: u32, attribute: u32, mut out: Vec<u32>) needs { Disk } fails { Refused } {
     let f = file.to_u64()
-    let n = r.files[f].changes.of(row)
-    if n > 0 {
-        let words = r.files[f].changes.all[n - 1].words.view_of()
-        let from: u64 = 0
-        let end = words.len()
-        if attribute < 32 {
-            from = 1
-            for _ in 0..attribute { over(words, mut from) }
-            end = from
-            over(words, mut end)
-        }
-        for i in from..end { out.push(words[i]) }
+    let changed = r.files[f].changes.of(row) > 0
+    let all_there = r.files[f].changes.gone == 0
+    if !changed && all_there {
+        r.stored(file, row, attribute, mut out)?
         return
     }
-    r.stored(file, row, attribute, mut out)?
+    let words: Vec<u32> = []
+    let from: u64 = 0
+    if changed {
+        let n = r.change(file, row)?
+        let its = r.files[f].changes.all[n].words.view_of()
+        let end = its.len()
+        if attribute < 32 {
+            from = 1
+            for _ in 0..attribute { over(its, mut from) }
+            end = from
+            over(its, mut end)
+        }
+        if all_there {
+            for i in from..end { out.push(its[i]) }
+            return
+        }
+        words = std.slice.to_vec(its[from..end])
+    } else { r.stored(file, row, attribute, mut words)? }
+    let line = r.line(file, row)
+    if attribute < 32 {
+        r.seen(file, line, attribute, words, mut out)
+        return
+    }
+    out.push(words[0])
+    let at: u64 = 1
+    for k in 0..words[0] >> 4 {
+        let start = at
+        over(words, mut at)
+        r.seen(file, line, k, words.view_of()[start..at], mut out)
+    }
 }
 
 /// The same for a row of the blocks, as it is there.
@@ -275,8 +420,10 @@ pub fn say_text(mut out: Vec<u32>, kind: u32, text: [u8]) {
     }
 }
 
-pub fn say_integer(mut out: Vec<u32>, number: u32) {
-    if number <= 134217727 { out.push((number << 4) | INTEGER) }
+pub fn say_integer(mut out: Vec<u32>, number: u32) { say_whole(mut out, number.to_u64()) }
+
+pub fn say_whole(mut out: Vec<u32>, number: u64) {
+    if number <= 134217727 { out.push((number.to_u32() << 4) | INTEGER) }
     else {
         let bits = number.to_f64().to_bits()
         for word in [LARGE, bits.to_u32(), (bits >> 32).to_u32()] { out.push(word) }
@@ -333,8 +480,15 @@ fn Directory.cell(d: Directory, cell: u32, numbers: [u32], strings: [u32], bytes
 /// What refers to a row with this attribute, or with any for 32, of the classes from a line until another. It is there once
 /// for each time that it does.
 pub fn Reader.references(mut r: Reader, file: u32, row: u32, from_line: u32, to_line: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    r.refer(file, row, from_line, to_line, attribute, false)?
+}
+
+/// The same, or with `gone` also what is gone, and what refers to a row that is gone.
+fn Reader.refer(mut r: Reader, file: u32, row: u32, from_line: u32, to_line: u32, attribute: u32, gone: bool) -> Vec<u32> needs { Disk } fails { Refused } {
     let f = file.to_u64()
     let found: Vec<u32> = []
+    // what was changed, so it may not refer to it any more
+    let maybe = r.files[f].changes.linked(row.to_u64())
     let from = r.files[f].directory.row_from(from_line)
     let to = r.files[f].directory.row_from(to_line)
     let i = r.before(file, REFERENCES, key(row, from << 5))
@@ -348,23 +502,32 @@ pub fn Reader.references(mut r: Reader, file: u32, row: u32, from_line: u32, to_
         if at < words[start].to_u64() {
             for k in words[start + 1 + at].to_u64()..words[start + 2 + at].to_u64() {
                 let one = words[k]
-                if one >> 5 >= from && one >> 5 < to && (attribute == 32 || one & 31 == attribute) && r.files[f].changes.of(one >> 5) == 0 { found.push(one) }
+                if one >> 5 < from || one >> 5 >= to || attribute != 32 && one & 31 != attribute { continue }
+                let n = r.files[f].changes.of(one >> 5)
+                if n == 0 { found.push(one) }
+                else if r.files[f].changes.all[n - 1].edited >> (one & 31) & 1 == 1 { maybe.push(one) }
+                else if gone || r.files[f].changes.all[n - 1].state == LIVE { found.push(one) }
             }
         }
         i += 1
     }
-    for one in r.files[f].changes.linked(row.to_u64()) {
+    std.slice.sort_u32(mut maybe.view_of_mut())
+    maybe.dedup()
+    for one in maybe {
         let line = r.line(file, one >> 5)
-        if line < from_line || line >= to_line || attribute != 32 && one & 31 != attribute || r.files[f].changes.is_gone(one >> 5) { continue }
+        if line < from_line || line >= to_line || attribute != 32 && one & 31 != attribute || !gone && r.files[f].changes.is_gone(one >> 5) { continue }
         let value: Vec<u32> = []
-        r.attribute(file, one >> 5, one & 31, mut value)?
+        if gone {
+            if r.files[f].changes.all[r.files[f].changes.of(one >> 5) - 1].state == UNMADE { continue }
+            value = r.held(file, one >> 5, one & 31)?
+        } else { r.attribute(file, one >> 5, one & 31, mut value)? }
         for its in rows_in(value) { if its == row { found.push(one) } }
     }
     found
 }
 
 /// The rows of the blocks with this id, or with this hash of a GlobalId.
-priv fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+fn Reader.rows(mut r: Reader, file: u32, family: u64, value: u32) -> Vec<u32> needs { Disk } fails { Refused } {
     let found: Vec<u32> = []
     let i = r.before(file, family, key(value, 0))
     while i < r.files[file.to_u64()].directory.families[family].firsts.len() {
@@ -397,7 +560,7 @@ pub fn Reader.ids(mut r: Reader, file: u32, from: u32) -> Vec<u32> needs { Disk 
     let f = file.to_u64()
     let count = r.files[f].directory.families[IDS].firsts.len()
     let found: Vec<u32> = []
-    let news = r.files[f].changes.news(r.files[f].directory.rows, 1, r.schemas[r.files[f].schema - 1].header)
+    let news = r.files[f].changes.news(1, r.schemas[r.files[f].schema - 1].header)
     let i = r.before(file, IDS, key(from, 0))
     let first = from.to_u64()
     loop {
@@ -444,8 +607,8 @@ pub fn Reader.count(r: Reader, file: u32, from: u32, to: u32) -> u32 {
     let count = o.directory.row_from(to) - o.directory.row_from(from)
     for one in o.changes.all {
         if one.line < from || one.line >= to { continue }
-        if one.row >= o.directory.rows && !one.gone { count += 1 }
-        if one.row < o.directory.rows && one.gone { count -= 1 }
+        if one.row >= o.directory.rows && one.state == LIVE { count += 1 }
+        if one.row < o.directory.rows && one.state == AWAY { count -= 1 }
     }
     count
 }
@@ -455,7 +618,7 @@ pub fn Reader.by_type(mut r: Reader, file: u32, from: u32, to: u32, mut out: Vec
     let f = file.to_u64()
     let head = out.len()
     out.push(LIST)
-    let news = r.files[f].changes.news(r.files[f].directory.rows, from, to)
+    let news = r.files[f].changes.news(from, to)
     let next: u64 = 0
     let run = std.slice.partition_point(r.files[f].directory.lines, { line => line < from })
     loop {

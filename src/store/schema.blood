@@ -162,6 +162,24 @@ pub fn Schema.type_name(s: Schema, from: u64) -> str {
 
 /// An inverse attribute: the number of its name, the line of what refers, and which attribute of that does.
 pub fn Schema.inverse(s: Schema, line: u32, inverse: u32) -> (u32, u32, u32) {
+    let (name, from, attribute) = s.inverse_of(line, inverse)
+    (name, from, attribute & 31)
+}
+
+/// If no more than one attribute `attribute` of a class can refer to an entity of the class on line `line`, the line that says it
+/// for that class, or 0.
+fn Schema.only_one(s: Schema, line: u32, from: u32, attribute: u32) -> u32 {
+    for i in 0..s.lines[line.to_u64()].inverses {
+        let (_, by, one) = s.inverse_of(line, i)
+        if one == (attribute | ONE) && s.is_a(from, by) { return by }
+    }
+    0
+}
+
+/// What the table has with the attribute of an inverse attribute if no more than one can refer by it.
+priv const ONE: u32 = 32
+
+priv fn Schema.inverse_of(s: Schema, line: u32, inverse: u32) -> (u32, u32, u32) {
     let l = s.lines[line.to_u64()]
     while inverse < s.lines[l.above.to_u64()].inverses { l = s.lines[l.above.to_u64()] }
     let at = l.own_inverses

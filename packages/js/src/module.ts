@@ -145,6 +145,32 @@ export class Session {
     this.sources[file] = undefined;
   }
 
+  /** Opens a version or a draft of an open file as another file. */
+  openVersion(file: number, question: number, name: string): number {
+    const free = this.sources.indexOf(undefined);
+    const number = free < 0 ? this.sources.length : free;
+    this.sources[number] = this.sources[file];
+    try { this.ask(file, question, number, 0, 0, name); } catch (error) {
+      this.sources[number] = undefined;
+      throw error;
+    }
+    return number;
+  }
+
+  /** Brings an open file and a shared one together, and gives the answer. If somebody has to be asked first, nothing changes. */
+  sync(file: number, question: number, shared: Source, answers: string): Uint32Array {
+    const number = this.open(shared);
+    let words;
+    try { words = this.ask(file, question, number, 0, 0, answers); } catch (error) {
+      if (!(error instanceof WebAssembly.RuntimeError)) this.close(number);
+      throw error;
+    }
+    // the first list has what to ask. Without it, the file is the shared one now, with what came behind that
+    if (words[1]! >>> 4 === 0) this.sources[file] = shared;
+    this.close(number);
+    return words;
+  }
+
   /** Gives `to` what this writes, part by part, and gives the size of it. */
   private write(to: (part: Uint8Array) => void, what: () => bigint): number {
     this.to = to;

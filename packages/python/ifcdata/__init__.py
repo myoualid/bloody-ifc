@@ -11,6 +11,10 @@
             wall.Description = "Seen"
         file.save()
 
+Several people can work on one file. Each has a copy, and sync() brings it and the shared file together:
+
+        mine.sync("//server/house.ifcdata", who="Ann")
+
 The names are those of IfcOpenShell, so the functions of ifcopenshell.util and ifcopenshell.api work on these files, but this
 does not need it. The code is in the library next to this file: ../../c/ifcdata.h says what it does.
 """
@@ -18,6 +22,7 @@ does not need it. The code is in the library next to this file: ../../c/ifcdata.
 from __future__ import annotations
 
 import ctypes
+import gc
 import importlib
 import io
 import json
@@ -28,12 +33,13 @@ import tempfile
 import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
+from datetime import datetime, timezone
 from functools import partial
 from itertools import count
 from types import SimpleNamespace
-from typing import Any, Optional, Union
+from typing import Any, NamedTuple, Optional, Union
 
-__all__ = ["Entity", "File", "open", "pack"]
+__all__ = ["Action", "Conflict", "Draft", "Entity", "File", "Synced", "Taken", "Version", "open", "pack"]
 
 ROOM = 8388608
 
@@ -49,6 +55,7 @@ for _name, _result, _arguments in (
     ("ask", ctypes.c_int32, [ctypes.c_uint64, _u32, _u32, _u32, _u32, _u32, _text, _size, ctypes.c_void_p, _size]),
     ("answer", None, [ctypes.c_uint64, ctypes.c_void_p, _size]),
     ("save", ctypes.c_int64, [ctypes.c_uint64, _u32]),
+    ("sync", ctypes.c_int32, [ctypes.c_uint64, _u32, _text, _size, _text, _size, ctypes.c_void_p, _size]),
     ("unpack", ctypes.c_int64, [ctypes.c_uint64, _u32, _text, _size]),
 ):
     _function = getattr(_library, f"ifcdata_{_name}")
@@ -58,8 +65,11 @@ _pack = ctypes.CDLL(_path).ifcdata_pack
 _pack.restype, _pack.argtypes = ctypes.c_int64, [ctypes.c_uint64, _text, _size, _text, _size]
 
 ABOUT, TYPES, CLASS, COUNT, BY_TYPE, PAGE, BY_ID, BY_GUID, IDS, ID, ATTRIBUTE, ATTRIBUTES, INVERSE, REFERENCES, TRAVERSE, TEXT, HEADER = range(17)
-PART, CREATE, SET, REMOVE, ADD, TRANSACTION = range(17, 23)
+PART, CREATE, SET, REMOVE, ADD, TRANSACTION, SIGN, UNSAVE, RESTORE, VERSIONS = range(17, 27)
+DRAFTS, PUT_ASIDE, TAKE, DROP, NAME, OPEN, GO_BACK, EDITS = range(27, 35)
 NO_ROW = 0xFFFFFFFF
+# the row of an entity that a sync let go
+GONE = 0xFFFFFFFE
 
 # all open files are in one session, so that an entity can go from one to another
 _session = _library.ifcdata_new(ROOM)
@@ -258,10 +268,108 @@ class _Header:
         self.__dict__[name] = value
 
 
+class Action(NamedTuple):
+    """What was done at once: what it is called, the ids of the entities that it is about, and how many edits it has."""
+
+    what: str
+    about: tuple[int, ...]
+    edits: int
+
+
+class Version(NamedTuple):
+    """A save that is in a file. The first `size` bytes of the file are this version of it: open() opens a copy of them too."""
+
+    size: int
+    #: The SHA-256 of the save, in hexadecimal digits. No other save of any file has it
+    name: str
+    who: str
+    when: Optional[datetime]
+    actions: list[Action]
+    #: The names that people gave it with name_version()
+    titles: tuple[str, ...]
+
+
+class Draft(NamedTuple):
+    """Changes that are in the file, but not part of the model yet."""
+
+    #: What no other draft has. It gets another one when it changes
+    name: str
+    title: str
+    who: str
+    when: Optional[datetime]
+    #: Whether a sync gives it to others
+    shared: bool
+    #: The name of the version that it was made on
+    version: str
+    actions: list[Action]
+    #: What a program put there: a layer of USD, for example
+    text: str
+
+
+class Conflict(NamedTuple):
+    """Something that others changed, and somebody here too."""
+
+    #: The id of the thing that it is about, in this file
+    id: int
+    #: "gone" if others took it away, "changed" if they changed it and it was taken away here, "same" if both changed the same
+    why: str
+    #: What of it, or None for the thing as such
+    attribute: Optional[str]
+    #: What was done here, and what the others did, who, and when
+    mine: str
+    theirs: Optional[str]
+    who: Optional[str]
+    when: Optional[datetime]
+
+
+class Taken(NamedTuple):
+    """What take() did."""
+
+    #: What somebody has to decide first. If there is any, nothing changed
+    conflicts: list[Conflict]
+    #: New entities of the draft whose id is somebody else's by now: the id that they had, and the one that they have
+    moved: dict[int, int]
+
+
+class Synced(NamedTuple):
+    """What a sync did."""
+
+    #: What somebody has to decide first. If there is any, nothing changed: call sync() again with the answers
+    conflicts: list[Conflict]
+    #: The ids of what others changed, made or took away, and of what an answer let go here
+    changed: tuple[int, ...]
+    #: New entities of this file whose id somebody else took first: the id that they had, and the one that they have
+    moved: dict[int, int]
+    #: How many saves came, and how many went
+    received: int
+    sent: int
+
+
+def _date(when: Optional[float]) -> Optional[datetime]:
+    return None if when is None else datetime.fromtimestamp(when / 1000, timezone.utc)
+
+
+def _asked(some: Iterable[Any]) -> list[Conflict]:
+    return [Conflict(*one[:-1], _date(one[-1])) for one in some]
+
+
+def _pairs(all: tuple[int, ...]) -> dict[int, int]:
+    return dict(zip(all[::2], all[1::2]))
+
+
+def _said(**what: Any) -> bytes:
+    """As JSON, without what is None."""
+    return json.dumps({name: one for name, one in what.items() if one is not None}).encode()
+
+
+def _named(one: Union[Version, Draft, str]) -> str:
+    return one if isinstance(one, str) else one.name
+
+
 class File:
     """An .ifcdata that is open. `open()` makes it. Its changes are in memory until `save()`."""
 
-    def __init__(self, path: Union[str, os.PathLike[str]]):
+    def __init__(self, path: Union[str, os.PathLike[str]], _number: int = 0):
         self._serial = next(_serials)
         self._classes: dict[int, _Class] = {}
         # the functions of IfcOpenShell keep the units of the project here, and entities to remove
@@ -270,7 +378,7 @@ class File:
         self._out = (ctypes.c_uint32 * 1024)()
         name = os.fspath(path).encode()
         with _lock:
-            self._number = _library.ifcdata_open(_session, name, len(name))
+            self._number = _number or _library.ifcdata_open(_session, name, len(name))
             if self._number <= 0:
                 _fail(_session, self._number)
         #: The schema with its addendum: IFC4X3_ADD2
@@ -299,11 +407,14 @@ class File:
             self.close()
 
     def _ask(self, question: int, a: int = 0, b: int = 0, c: int = 0, text: bytes = b"") -> Any:
+        return self._call(_library.ifcdata_ask, question, a, b, c, text, len(text))
+
+    def _call(self, function: Any, *arguments: Any) -> Any:
         if self._number <= 0:
             raise RuntimeError("This file is closed")
         with _lock:
             room = len(self._out)
-            count = _library.ifcdata_ask(_session, self._number, question, a, b, c, text, len(text), self._out, room)
+            count = function(_session, self._number, *arguments, self._out, room)
             if count <= 0:
                 _fail(_session, count)
             if count > room:
@@ -465,8 +576,13 @@ class File:
         raise AttributeError(f"'File' object has no attribute '{name}'")
 
     def remove(self, inst: Entity) -> None:
-        """Takes an entity away. An attribute that has it is None then, and a list has it no more."""
+        """Takes an entity away. An attribute that has it is None then, and a list has it no more. restore() brings it back."""
         self._ask(REMOVE, inst._row)
+
+    def restore(self, id: int) -> Entity:
+        """Brings the entity with this id back that was taken away, also before the last save. What referred to it does that
+        again."""
+        return self._ask(RESTORE, id)
 
     def batch(self) -> None:
         """The functions of IfcOpenShell say with this that they remove many. It is as fast without."""
@@ -481,25 +597,121 @@ class File:
             raise TypeError(f"{inst} is not of an .ifcdata")
         return self._ask(ADD, inst.file._number, inst._row, _id or 0)
 
-    def begin_transaction(self) -> None:
-        """From here on the changes can be taken back."""
-        self._ask(TRANSACTION, 0)
+    def begin_transaction(self, what: str = "", about: Iterable[Entity] = ()) -> None:
+        """From here on the changes can be taken back. They are one action of the next save: `what` is what it is called, "Move
+        the wall", and `about` are the entities that it is about."""
+        self._transact(0, what, about)
 
-    def end_transaction(self) -> None:
-        """The changes since begin_transaction() stay."""
-        self._ask(TRANSACTION, 1)
+    def end_transaction(self, what: str = "", about: Iterable[Entity] = ()) -> None:
+        """The changes since begin_transaction() stay. What it is called and what it is about can also come here."""
+        self._transact(1, what, about)
+
+    def _transact(self, how: int, what: str, about: Iterable[Entity]) -> None:
+        ids = [one.id() for one in about]
+        self._ask(TRANSACTION, how, text=json.dumps({"what": what, "about": ids}).encode() if what or ids else b"")
 
     def discard_transaction(self) -> None:
         """Takes the changes since begin_transaction() back."""
         self._ask(TRANSACTION, 2)
 
-    def save(self) -> int:
-        """Writes the changes behind the file, and gives how many bytes that are, or 0 if there is nothing new."""
+    def save(self, who: Optional[str] = None, when: Optional[datetime] = None) -> int:
+        """Writes what is new since the last save behind the file, and gives how many bytes that are, or 0 if there is nothing
+        new. What is in the file stays as it is. `who` says who it is of, and also counts for the next saves. `when` is now if it
+        is not there."""
         if self._number <= 0:
             raise RuntimeError("This file is closed")
+        self._sign(who, when)
         with _lock:
             size = _library.ifcdata_save(_session, self._number)
             return size if size >= 0 else _fail(_session, size)
+
+    def _sign(self, who: Optional[str], when: Optional[datetime] = None) -> None:
+        self._ask(SIGN, text=_said(who=who, when=int((when or datetime.now(timezone.utc)).timestamp() * 1000)))
+
+    @property
+    def versions(self) -> list[Version]:
+        """The saves that the file has, from the first to the last."""
+        return [Version(int(size), name, who, _date(when), [Action(*one) for one in actions], titles) for size, name, when, who, actions, titles in self._ask(VERSIONS)]
+
+    def name_version(self, title: str, version: Optional[Version] = None, who: Optional[str] = None) -> None:
+        """Gives the last version a name, or another one: "Tender". What is new is a save of its own first. The next save() has it."""
+        self._sign(who)
+        self._ask(NAME, text=_said(title=title, name=version and version.name))
+
+    def at(self, version: Union[Version, Draft, str]) -> File:
+        """Opens a version or a draft as a file of its own, to look at: a Version, a Draft, or the name that somebody gave it. An
+        empty name is the file as it was before its first save. It cannot be saved."""
+        with _lock:
+            return File("", self._ask(OPEN, text=_named(version).encode()))
+
+    def go_back_to(self, version: Union[Version, str]) -> None:
+        """Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history."""
+        self._ask(GO_BACK, text=_named(version).encode())
+
+    def edits(self, version: Union[Version, Draft, str]) -> list[dict[str, Any]]:
+        """What a version or a draft did: its actions, each with its edits. {"what": "", "about": [12], "edits": [{"does": "set",
+        "id": 12, "type": "IfcWall", "attribute": "Name", "had": "It", "value": "That"}]}. An edit does "make", "set", "join" or
+        "leave" for a list, "remove" or "restore"."""
+        return json.loads(self._ask(EDITS, text=_named(version).encode()))
+
+    @property
+    def drafts(self) -> list[Draft]:
+        """The drafts: changes that are in the file, but not part of the model yet."""
+        return [
+            Draft(name, title, who, _date(when), shared, version, [Action(*one) for one in actions], text)
+            for name, title, when, who, shared, version, actions, text in self._ask(DRAFTS)
+        ]
+
+    def put_aside(self, title: str, text: Optional[str] = None, shared: Optional[bool] = None, who: Optional[str] = None) -> str:
+        """Puts all that is new since the last save into a draft, and the model is as that save left it. Nobody else gets the draft
+        until it is `shared`. It gives its name. The next save() has it."""
+        self._sign(who)
+        return self._ask(PUT_ASIDE, text=_said(title=title, text=text, shared=shared))
+
+    def change_draft(
+        self, draft: Union[Draft, str], title: Optional[str] = None, text: Optional[str] = None, shared: Optional[bool] = None, who: Optional[str] = None
+    ) -> str:
+        """Gives a draft another title or text, or shares it. It gives its new name."""
+        self._sign(who)
+        return self._ask(PUT_ASIDE, text=_said(name=_named(draft), title=title, text=text, shared=shared))
+
+    def take(self, draft: Union[Draft, str], keep: Optional[dict[int, str]] = None, rest: Optional[str] = None) -> Taken:
+        """Does the changes of a draft, on top of what the model has now. They are new since the last save then, and the save that has
+        them drops the draft. If somebody changed the same since, it gives the conflicts and does nothing: call it again with the
+        answers, as those of sync()."""
+        asked, moved = self._ask(TAKE, text=_said(name=_named(draft), keep=keep, rest=rest))
+        return Taken(_asked(asked), _pairs(moved))
+
+    def drop(self, draft: Union[Draft, str]) -> None:
+        """Takes a draft out of the file."""
+        self._ask(DROP, text=_named(draft).encode())
+
+    def sync(
+        self,
+        shared: Union[str, os.PathLike[str]] = "",
+        keep: Optional[dict[int, str]] = None,
+        rest: Optional[str] = None,
+        who: Optional[str] = None,
+        when: Optional[datetime] = None,
+    ) -> Synced:
+        """Brings this file, a copy, and a shared file together, and saves both. What others saved comes first, then what is new here
+        goes on top of it. The shared file only gets more: what is in it stays as it is. If there is none, it is made. Without a path
+        it is this file itself, which several programs have open.
+
+        If others changed the same as somebody here, it gives the conflicts and does nothing. Ask, and call it again with the
+        answers: `keep` says "mine" or "theirs" by the ids of the things, and `rest` for all others.
+
+        An entity that you have stays the same one. But if it is new here it can get another id, and then a set or a dict that has it
+        as a key does not find it any more."""
+        self._sign(who, when)
+        name, answers = os.fspath(shared).encode(), _said(keep=keep, rest=rest)
+        asked, moved, rows, changed, received, sent, *_ = self._call(_library.ifcdata_sync, name, len(name), answers, len(answers))
+        if to := _pairs(rows):
+            # this is rare, so it looks for them now, and an entity costs nothing more when it is made
+            for one in gc.get_objects():
+                if type(one) is Entity and one.file is self and (row := to.get(one._row)) is not None:
+                    object.__setattr__(one, "_row", GONE if row == NO_ROW else row)
+        return Synced(_asked(asked), changed, _pairs(moved), received, sent)
 
     def part(self, entities: Iterable[Entity]) -> str:
         """An .ifc with these entities and all that IfcOpenShell needs to make their shapes, for ifcopenshell.file.from_string().
