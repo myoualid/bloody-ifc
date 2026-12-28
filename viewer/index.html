@@ -503,7 +503,7 @@ const thousands = count => count.toLocaleString('en');
 const counted = (count, one) => `${thousands(count)} ${count === 1 ? one : `${one}s`}`;
 
 // Another version of the viewer can need other .ifcview files: then make those in models/ again
-const VIEWER = 'https://cdn.jsdelivr.net/npm/@aeco-dev/viewer@0.0.2-horsepower/dist';
+const VIEWER = 'https://cdn.jsdelivr.net/npm/@aeco-dev/viewer@0.0.3-horsepower/dist';
 const HIDE = /^Oversailing|radius$/; // high zones that no crane may cross: they are in the way
 const GHOST = '#9db3ad18', BUSY = '#d98c00';
 
