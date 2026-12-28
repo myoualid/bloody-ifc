@@ -1,0 +1,94 @@
+# This file was generated with the assistance of an AI coding tool.
+
+name: Pages
+
+# Puts docs/, the white paper and the demo pages on GitHub Pages, about a minute after one of them changes on main. To do it by
+# hand, run it on main.
+#
+# It compiles no Blood: the demo pages get the ifcdata.wasm that is in packages/js/src. GitHub Pages takes a site only as a whole,
+# so a change of one page puts all of them there again.
+#
+# Settings > Pages > Source has to be "GitHub Actions", and the repository public.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'index.html'
+      - 'docs/**'
+      - 'whitepaper/**'
+      - 'viewer/**'
+      - 'bms/**'
+      - 'packages/js/**'
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Build and test the package
+        working-directory: packages/js
+        run: |
+          npm ci
+          npm test
+
+      - name: Test the building
+        run: node --test bms/check.mjs
+
+      - name: Put the site together
+        run: |
+          mkdir -p site/demo/packages/js
+          cp docs/* site/
+          cp -r whitepaper site/
+          cp -r index.html viewer bms site/demo/
+          cp -r packages/js/dist site/demo/packages/js/
+
+      # a second try of a run needs a name of its own, or deploy-pages finds two sites and stops
+      - name: Name the site
+        id: name
+        run: echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: site
+
+  deploy:
+    needs: site
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5.0.1
+        id: deploy
+        with:
+          artifact_name: ${{ needs.site.outputs.artifact }}

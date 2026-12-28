@@ -125,9 +125,10 @@ npm start                                                   # the page to try it
 
 A change of a schema is `python schema/schema.py schema` and then `node schema/pack.mjs`.
 
-On GitHub, `.github/workflows/build.yml` does all of this on each system for each push to `main`, and puts the pages on
-GitHub Pages. Start it by hand with `publish` on, and it puts the version of `packages/js/package.json` on npm and makes a
-release with the other files.
+On GitHub, `.github/workflows/build.yml` does all of this on each system for each push to `main` that changes more than the pages.
+Start it by hand with `publish` on, and it puts the version of `packages/js/package.json` on npm and makes a
+release with the other files. `.github/workflows/pages.yml` puts the pages on GitHub Pages when one of them changes, and you can also
+start it by hand.
 
 `packages/js/tests/compare.mjs` compares any `.ifc` with what IfcOpenShell says, also after changes by chance.
 
