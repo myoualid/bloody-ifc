@@ -39,6 +39,8 @@
   .top { background: var(--steel); border-bottom: 1px solid var(--line); padding: 2.5rem clamp(1rem, 4vw, 3.5rem) 2.25rem; }
   .top > * { max-width: 82rem; margin-inline: auto; }
   .lead { font-size: 1.2rem; }
+  .brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.5rem; font-size: 1.4rem; font-weight: 600; line-height: 1; }
+  .brand img { width: 2.4rem; height: 2.4rem; }
   .top .lead { margin-top: .75rem; }
   .lead p { max-width: 62ch; }
   .ways { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin-bottom: 2rem; }
@@ -216,6 +218,7 @@
 </head>
 <body>
 <header class="top">
+  <p class="brand"><img src="logo.svg" alt="">Bloody IFC</p>
   <h1>How an .ifcdata works</h1>
   <div class="lead">
     <p>An <b>.ifcdata</b> is a whole IFC file as a store on a disk. A model of 164 MB opens in 2 milliseconds, and each question reads only the parts that have the answer. You can also change it, and IfcOpenShell can make shapes from it. It is made from the <b>.ifc</b>, and the .ifc stays the file that you keep.</p>
@@ -263,7 +266,14 @@
     </li>
     <li><a href="#write">How it is written</a></li>
     <li><a href="#question">How a question is answered</a></li>
-    <li><a href="#change">How it is changed</a></li>
+    <li><a href="#change">How it is changed</a>
+      <ul>
+        <li><a href="#history">It keeps its history</a></li>
+        <li><a href="#together">Several people, one model</a></li>
+        <li><a href="#draft">Drafts</a></li>
+        <li><a href="#usd">Drafts in USD programs</a></li>
+      </ul>
+    </li>
     <li><a href="#ifcopenshell">With IfcOpenShell</a>
       <ul>
         <li><a href="#inside">How IfcOpenShell works</a></li>
@@ -607,18 +617,18 @@ def open_cache(ifc):
 </figure>
 
 <h3 id="block">6. Blocks, and then the file</h3>
-<p>There are now five sorted tables: rows, the ids of the rows, references, ids, and GlobalIds. Two more are only for the way back: the order of the lines in the <code>.ifc</code>, and <a href="#back">the patches of its text</a>. All of them are cut into segments, and the segments go into blocks of about 64 KB. Each block is compressed alone, so that it can be read alone. At the end of the file comes the directory: where each block is, and the first key of each segment.</p>
+<p>There are now five sorted tables: rows, the ids of the rows, references, ids, and GlobalIds. Two more are only for the way back: the order of the lines in the <code>.ifc</code>, and <a href="#back">the patches of its text</a>. All of them are cut into segments, and the segments go into blocks of about 64 KB. Each block is compressed alone, so that it can be read alone. Behind them comes the directory: where each block is, and the first key of each segment.</p>
 <figure>
-  <div class="strip" role="img" aria-label="The file: 8 bytes of start, 455 and 63 of blocks, 170 of directory and 16 of end">
-    <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i><i style="flex:455" data-tip="A block with the data: 455 bytes"></i><i style="flex:63" data-tip="A block with the patches of the text: 63 bytes"></i><i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i><i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
+  <div class="strip" role="img" aria-label="The file: 8 bytes of start, 455 and 63 of blocks, 170 of directory and 24 of footer">
+    <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i><i style="flex:455" data-tip="A block with the data: 455 bytes"></i><i style="flex:63" data-tip="A block with the patches of the text: 63 bytes"></i><i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i><i class="end" style="flex:24" data-tip="Footer: 24 bytes"></i>
   </div>
-  <p class="keys"><span><i class="key read"></i>Two blocks, 455 and 63 bytes</span><span><i class="key now"></i>Directory, 170 bytes</span><span><i class="key end"></i>Start and end, 8 and 16 bytes</span></p>
+  <p class="keys"><span><i class="key read"></i>Two blocks, 455 and 63 bytes</span><span><i class="key now"></i>Directory, 170 bytes</span><span><i class="key end"></i>Start and footer, 8 and 24 bytes</span></p>
   <p style="margin:1.75rem 0 .35rem">What is in the first block, before it is compressed:</p>
   <div class="strip" role="img" aria-label="The block: 608 bytes of rows in 14 segments, 36 of references, 55 of ids, 72 of GlobalIds and 4 of the order">
     <i class="c" style="flex:17" data-tip="Ids of rows: 17 bytes"></i><i class="c" style="flex:4" data-tip="Order of the lines: 4 bytes"></i><i class="a" style="flex:24" data-tip="Rows of IfcPropertySingleValue: 24 bytes"></i><i class="a" style="flex:15" data-tip="Rows of FILE_DESCRIPTION: 15 bytes"></i><i class="a" style="flex:26" data-tip="Rows of FILE_NAME: 26 bytes"></i><i class="a" style="flex:14" data-tip="Rows of FILE_SCHEMA: 14 bytes"></i><i class="a" style="flex:44" data-tip="Rows of IfcProject: 44 bytes"></i><i class="a" style="flex:49" data-tip="Rows of IfcSlab: 49 bytes"></i><i class="a" style="flex:102" data-tip="Rows of IfcWall: 102 bytes"></i><i class="a" style="flex:68" data-tip="Rows of IfcBuildingStorey: 68 bytes"></i><i class="a" style="flex:59" data-tip="Rows of IfcWallType: 59 bytes"></i><i class="a" style="flex:52" data-tip="Rows of IfcPropertySet: 52 bytes"></i><i class="a" style="flex:40" data-tip="Rows of IfcRelContainedInSpatialStructure: 40 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelAggregates: 38 bytes"></i><i class="a" style="flex:38" data-tip="Rows of IfcRelDefinesByProperties: 38 bytes"></i><i class="a" style="flex:39" data-tip="Rows of IfcRelDefinesByType: 39 bytes"></i><i class="b" style="flex:36" data-tip="References: 36 bytes"></i><i class="c" style="flex:38" data-tip="Ids: 38 bytes"></i><i class="d" style="flex:72" data-tip="GlobalIds: 72 bytes"></i>
   </div>
   <p class="keys"><span><i class="key read"></i>Rows, 608 bytes, a segment for each class</span><span><i class="key now"></i>References, 36 bytes</span><span><i class="key end"></i>Ids, 17 and 38 bytes, and the order of the lines, 4 bytes</span><span><i class="key"></i>GlobalIds, 72 bytes</span></p>
-  <figcaption>The whole file of the small model, 712 bytes, with each part as wide as it is long. The <code>.ifc</code> has 1,031 bytes. The large model at the top of this page has 1,287 blocks, and its directory has 25 KB.</figcaption>
+  <figcaption>The whole file of the small model, 720 bytes, with each part as wide as it is long. The <code>.ifc</code> has 1,031 bytes. The large model at the top of this page has 1,287 blocks, and its directory has 25 KB.</figcaption>
 </figure>
 <p>Entities with a GlobalId fill their blocks class by class, because a program often wants all walls or all doors. The others go by what they belong to: all that serves the walls is in the same blocks, with a segment for each class. A new block begins between two walls, so a wall is only cut if it does not fit in two blocks.</p>
 <figure>
@@ -686,34 +696,86 @@ def open_cache(ifc):
   <ol class="flow">
     <li><b>A change</b>The entity is kept in memory with all its values. Each question looks there first, and then in the blocks.</li>
     <li><b>Does it fit?</b>The schema says what an attribute can have. A name that is a number is refused, with the reason.</li>
-    <li><b>Save</b>All changes go behind the file, with the directory and a new end.</li>
-    <li><b>Open it again</b>The last end counts. If a save stopped halfway, that end is not there, and the one before it counts.</li>
+    <li><b>Save</b>Only what is new since the last save goes behind the file. No byte that is there changes.</li>
+    <li><b>Open it again</b>All saves are read at once, and the blocks stay on the disk. If a save stopped halfway, it is not there, and the ones before it are.</li>
   </ol>
 </figure>
 <figure>
-  <div class="strip" role="img" aria-label="Before: 8 bytes start, 518 bytes blocks, 170 bytes directory, 16 bytes end" style="width:75%">
+  <div class="strip" role="img" aria-label="Before: 8 bytes start, 518 bytes blocks, 170 bytes directory, 24 bytes footer" style="width:87%">
 <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i>
     <i class="a" style="flex:518" data-tip="Blocks: 518 bytes"></i>
     <i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i>
-    <i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
+    <i class="end" style="flex:24" data-tip="Footer: 24 bytes"></i>
   </div>
-  <div class="strip" role="img" aria-label="After: the same bytes, and then 222 bytes with the directory and the change, and 16 bytes end">
+  <div class="strip" role="img" aria-label="After: the same bytes, and then 85 bytes with the change, and 24 bytes footer">
 <i class="end" style="flex:8" data-tip="Start: 8 bytes"></i>
     <i class="a" style="flex:518" data-tip="Blocks: 518 bytes"></i>
     <i class="directory" style="flex:170" data-tip="Directory: 170 bytes"></i>
-    <i class="end" style="flex:16" data-tip="End: 16 bytes"></i>
-    <i class="directory" style="flex:222" data-tip="Directory with the change: 222 bytes"></i>
-    <i class="end" style="flex:16" data-tip="New end: 16 bytes"></i>
+    <i class="end" style="flex:24" data-tip="Footer: 24 bytes"></i>
+    <i class="directory" style="flex:85" data-tip="The change: 85 bytes"></i>
+    <i class="end" style="flex:24" data-tip="Its footer: 24 bytes"></i>
   </div>
-  <p class="keys"><span><i class="key read"></i>Blocks</span><span><i class="key now"></i>Directory</span><span><i class="key end"></i>Start and end</span></p>
-  <figcaption>The small house of this page: 712 bytes, and 238 bytes more after “North wall” got the name “Garden wall”. In the model of 164 MB, one new name adds 25 KB, almost all of it the directory, and 1,000 new names add 45 KB.</figcaption>
+  <p class="keys"><span><i class="key read"></i>Blocks</span><span><i class="key now"></i>Directory, and then the change</span><span><i class="key end"></i>Start and footers</span></p>
+  <figcaption>The small house of this page: 720 bytes, and 109 bytes more after “North wall” got the name “Garden wall”. In the model of 164 MB, one new name of a wall adds 133 bytes, and 1,000 new names at once add 11 KB. After 1,000 saves, the file is 152 KB larger, and it opens in 2.4 ms.</figcaption>
 </figure>
-<p>There are four kinds of change: make an entity, give an attribute a value, take an entity away, and copy an entity from another file with all that it refers to. A transaction can hold many of them, and take them all back.</p>
+<p>There are five kinds of change: make an entity, give an attribute a value, take an entity away, bring it back, and copy an entity from another file with all that it refers to. A transaction can hold many of them, and take them all back.</p>
 <ul>
-  <li>When an entity is taken away, what referred to it has no value there, and a list has one entity less.</li>
+  <li>When an entity is taken away, what referred to it has no value there, and a list has one entity less. The file still knows both, so <code>restore</code> brings the entity back with all that referred to it, also years later.</li>
   <li>In the <code>.ifc</code> that comes back, only the text of what was changed is another one. After 1,000 new names in the large model, exactly 1,000 of its 767,029 lines are different.</li>
-  <li>Each save writes all changes since the file was packed, so a file that is saved many times grows. To make it compact, write the <code>.ifc</code> and pack that.</li>
   <li>If another program saved the file after you opened it, your save is refused, so no change is lost without a word.</li>
+</ul>
+<h3 id="history">The file keeps its history</h3>
+<p>A save is one more part at the end, and the parts before it never change. So the front of the file is an older version of it: the first bytes, as many as there were after a save, are the file of that time. A program opens them like any other file, and nothing has to be calculated back.</p>
+<ul>
+  <li><b>Who, when and what.</b> A save says who it is of and when it was. A transaction can have a name, such as “Move the wall”, and the entities that it is about. <code>versions</code> gives all of this.</li>
+  <li><b>Each save has a name</b> that comes from its bytes, as in git: the SHA-256 of them. And it has the name of the save before it. So nobody can change or lose a save in the middle without a word: then the names do not fit, and the file is refused.</li>
+  <li><b>If two programs save at the same moment</b>, both parts are in the file, and both say that they come after the same one. The first of them counts, for everybody.</li>
+  <li><b>What is new for a list</b> is saved as what came into it and what left it, and not as a new list.</li>
+</ul>
+<p>The file grows with each save, by what is new and never by what was there. To make it compact and to forget the history, write the <code>.ifc</code> and pack that.</p>
+<p>A version can have a name, such as “Tender”. <code>goBackTo</code> makes everything as it was in a version. That is one more save, so what came in between stays in the history, and you can go forward again.</p>
+
+<h3 id="together">Several people, one model</h3>
+<p>There is one shared file, for example on a shared disk, and each person or program has a copy of it. You work in your copy, also without a network. A <b>sync</b> brings both together:</p>
+<figure>
+  <ol class="flow">
+    <li><b>Theirs first</b>What others saved comes into your copy, as they saved it.</li>
+    <li><b>Then yours</b>Your saves are done again on top of that, action by action.</li>
+    <li><b>Only if needed: a question</b>If you and somebody else changed the same thing, you say which one stays. Nothing changes before that.</li>
+    <li><b>Send</b>Your saves go behind the shared file. No byte that is there changes, and nothing is ever taken out.</li>
+  </ol>
+</figure>
+<p>No server decides anything, and no program has to be the first. The order is the order of the bytes in the shared file. If two people send at the same moment, the first one counts, and the other one only syncs again.</p>
+<p>You are asked in three cases, and only about these things:</p>
+<ul>
+  <li>Somebody took away what you changed, or what you put something into.</li>
+  <li>Somebody changed what you took away.</li>
+  <li>Both of you gave the same attribute another value, or moved the same thing. Its place is one thing here, although many entities describe it.</li>
+</ul>
+<p>What two people add to one storey is no reason to ask: both are in it. What stays keeps what it needs. If you take away a wall with its openings and the answer is that the wall stays, the openings stay too. And a relation that has nothing on one side any more goes away.</p>
+<p>The ids of new entities can change in a sync, because somebody else can have used the same number. The sync gives the old and the new ones. A GlobalId always stays, and it is one thing: if two people take the same draft, or bring in the same wall, the model has it once. What has no GlobalId is always a thing of its own.</p>
+
+<h3 id="draft">Drafts</h3>
+<p>A draft is a set of changes that is in the file, but not part of the model yet. It is for “what if this door was here?”. A program can look at the model with a draft, take it into the model, or drop it. A draft also has a text, where a program can keep what IFC has no word for.</p>
+<ul>
+  <li>Only you have your draft. It stays in your copy when you sync, until you share it.</li>
+  <li>A draft has what is different in the end. If you move a chair away and back again, there is nothing.</li>
+  <li>If the model changed since you made it, taking it can ask you the same questions as a sync.</li>
+</ul>
+
+<h3 id="usd">Drafts in USD programs</h3>
+<p>The package for Python can show an <code>.ifcdata</code> as a USD stage, in a folder with some layers. Open <code>stage.usda</code> in a USD program, and all that you do there goes into one of them, <code>mine.usda</code>. <code>put_aside()</code> makes a draft of that in the <code>.ifcdata</code>:</p>
+<pre tabindex="0">from ifcdata import usd
+
+stage = usd.Stage(file, "house")     <span class="faint"># makes house/stage.usda</span>
+stage.put_aside("Try the door here") <span class="faint"># your work there is a draft</span>
+stage.take()                         <span class="faint"># it is part of the model</span>
+stage.sync("shared/house.ifcdata")   <span class="faint"># others have it too</span></pre>
+<p>After a sync, a color marks what others changed.</p>
+<ul>
+  <li><b>The <code>.ifcdata</code> is the source.</b> The folder is only a picture of it, so you can delete it and make it again. The draft has all that was in <code>mine.usda</code>.</li>
+  <li><b>What becomes a change of the model:</b> another place, another name, another value of an attribute with a text or a number, and a product that you switch off. What is in a wall goes along with it.</li>
+  <li><b>What stays a text of the draft:</b> all else, such as a comment, a color or a new sphere. IFC has no simple word for that. <code>left</code> says what it is, and nothing is lost.</li>
 </ul>
 
 <h2 id="ifcopenshell">With IfcOpenShell</h2>
@@ -802,7 +864,7 @@ with ifcdata.open("house.ifcdata") as file:
   <div class="bars">
     <div>
       <h4>Size on the disk</h4>
-      <div class="bar">.ifcdata<div tabindex="0" data-tip="25,166,818 bytes, 15 % of the .ifc"><i class="ours" style="--part:0.1536"></i><b>25 MB</b></div></div>
+      <div class="bar">.ifcdata<div tabindex="0" data-tip="25,166,819 bytes, 15 % of the .ifc"><i class="ours" style="--part:0.1536"></i><b>25 MB</b></div></div>
       <div class="bar">.ifc in IfcOpenShell<div tabindex="0" data-tip="164 MB"><i style="--part:1"></i><b>164 MB</b></div></div>
     </div>
     <div>
@@ -827,7 +889,8 @@ with ifcdata.open("house.ifcdata") as file:
     <tr><th>Memory after that</th><td class="number">0.7 MB</td><td class="number">1.9 MB</td><td class="number">687 MB</td></tr>
     <tr><th>Memory after all values were read</th><td></td><td class="number">16 MB</td><td></td></tr>
     <tr><th>An entity by its GlobalId, with what refers to it</th><td></td><td class="number">0.05 ms</td><td></td></tr>
-    <tr><th>To save one new name</th><td></td><td class="number">3 ms, 25 KB</td><td></td></tr>
+    <tr><th>To make the bytes for one new name</th><td></td><td class="number">0.05 ms, 133 bytes</td><td></td></tr>
+    <tr><th>Time to open it after 1,000 saves</th><td></td><td class="number">2.4 ms, 177 KB read</td><td></td></tr>
     <tr><th>To write the .ifcdata</th><td class="number">2.3 s, 62 MB</td><td class="number">4.5 s, 83 MB (5.4 s in a browser)</td><td></td></tr>
     <tr><th>To write the .ifc back</th><td class="number">1.1 s, 15 MB</td><td class="number">2.2 s (2.5 s in a browser)</td><td></td></tr>
   </tbody>
@@ -838,7 +901,7 @@ with ifcdata.open("house.ifcdata") as file:
 <p>From your code to the disk there are five layers. Each one only knows the one below it, and only the core knows the format.</p>
 <h3 id="layers">One question, through five layers</h3>
 <figure>
-  <div class="wide" tabindex="0"><svg viewBox="0 0 760 436" style="min-width:42rem;display:block" role="img" aria-label="A question goes down from your code through the package, the nine functions and the core to the disk, and the answer comes back up.">
+  <div class="wide" tabindex="0"><svg viewBox="0 0 760 436" style="min-width:42rem;display:block" role="img" aria-label="A question goes down from your code through the package, the ten functions and the core to the disk, and the answer comes back up.">
     <defs><marker id="go" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>
     <g><rect x="0" y="32" width="270" height="64"/><text x="12" y="54" style="font-weight:600">Your code</text><text class="faint" x="12" y="73">Python, TypeScript, C++, C, a shell</text></g>
     <text x="326" y="69">file.byGuid(&#8220;&#8230;&#8221;)</text>
@@ -846,7 +909,7 @@ with ifcdata.open("house.ifcdata") as file:
     <g><rect x="0" y="114" width="270" height="64"/><text x="12" y="136" style="font-weight:600">The package</text><text class="faint" x="12" y="155">the names of your language</text></g>
     <text x="326" y="151">question 7, and 22 characters</text>
     <text x="582" y="151">an object with a row</text>
-    <g><rect x="0" y="196" width="270" height="64"/><text x="12" y="218" style="font-weight:600">Nine functions</text><text class="faint" x="12" y="237">numbers and bytes, nothing else</text></g>
+    <g><rect x="0" y="196" width="270" height="64"/><text x="12" y="218" style="font-weight:600">Ten functions</text><text class="faint" x="12" y="237">numbers and bytes, nothing else</text></g>
     <text x="326" y="233">22 bytes</text>
     <text x="582" y="233">2 words of 32 bits</text>
     <g class="wall"><rect x="0" y="278" width="270" height="64"/><text x="12" y="300" style="font-weight:600">The core, in Blood</text><text class="faint" x="12" y="319">the format, the schemas, all logic</text></g>
@@ -863,8 +926,8 @@ with ifcdata.open("house.ifcdata") as file:
 </figure>
 <ul>
   <li><b>The package</b> gives your language the names that people expect. It turns <code>wall.Name</code> into “question 10, row 502,434, attribute 2”, and the words of the answer into a string. It knows nothing of the format. An entity is a small object that has its file, its class and its row, and no values.</li>
-  <li><b>The nine functions</b> are the door between the languages. Only numbers and bytes go through it, so every language can use it. The WebAssembly module has eight of them: a page drops the whole module, so it does not need <code>ifcdata_free</code>. One function, <code>ifcdata_ask</code>, has <a href="#questions">all questions and changes</a>.</li>
-  <li><b>The core</b> has all the logic: the format, the schemas, the questions, the changes, and which blocks stay in memory. It has about 3,500 lines of Blood, and the tables of the three schemas.</li>
+  <li><b>The ten functions</b> are the door between the languages. Only numbers and bytes go through it, so every language can use it. The WebAssembly module has eight of them. A page drops the whole module, so it does not need <code>ifcdata_free</code>. And it writes the bytes of a sync itself, so that is a question like the others there. One function, <code>ifcdata_ask</code>, has <a href="#questions">all questions and changes</a>.</li>
+  <li><b>The core</b> has all the logic: the format, the schemas, the questions, the changes, and which blocks stay in memory. It has about 7,900 lines of Blood, and the tables of the three schemas.</li>
   <li><b>The disk</b> is all that the core needs from outside: “read these bytes” and “write these bytes”. The WebAssembly module asks its page for exactly these two functions, and for nothing else.</li>
 </ul>
 
@@ -889,7 +952,7 @@ with ifcdata.open("house.ifcdata") as file:
     <tr><th><a href="https://github.com/anomalyco/blood">Blood</a> 0.0.23</th><td>The language of the core, the program and the library</td><td>One source gives fast programs and small WebAssembly. Memory is checked when it compiles, so there is no garbage collector. And a function has to say what it needs from outside, so a test can give it a disk that breaks</td></tr>
     <tr><th>LLVM and clang</th><td>Blood writes LLVM code, and clang makes the program from it</td><td>Blood needs it, and it knows all four systems</td></tr>
     <tr><th>WebAssembly</th><td>The core in a browser and in Node</td><td>Every browser runs it. The tools <code>wasm-ld</code> and <code>wasm-opt</code> come from the Emscripten SDK, but no code of Emscripten is in the module</td></tr>
-    <tr><th>A C interface</th><td>The nine functions of the library</td><td>Nearly every language can call C</td></tr>
+    <tr><th>A C interface</th><td>The ten functions of the library</td><td>Nearly every language can call C</td></tr>
     <tr><th><code>ctypes</code></th><td>Calls the library from Python</td><td>It is a part of Python, so one wheel for each system works with Python 3.9 and all later versions</td></tr>
     <tr><th>TypeScript and esbuild</th><td>The package for npm: one module and its types</td><td>An editor knows all names, and a page can load the module as it is</td></tr>
     <tr><th>Deflate</th><td>Compresses the blocks</td><td>It is small and fast to read. The code is in the library of Blood</td></tr>
@@ -908,9 +971,9 @@ with ifcdata.open("house.ifcdata") as file:
     <path marker-end="url(#head)" d="M190 130C225 130 225 40 253 40"/>
     <path marker-end="url(#head)" d="M190 150H253"/>
     <path marker-end="url(#head)" d="M190 170C225 170 225 260 253 260"/>
-    <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 1.2 MB</text></g>
-    <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">9 functions, 1.1 MB</text></g>
-    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 508 KB</text></g>
+    <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 1.8 MB</text></g>
+    <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">10 functions, 1.7 MB</text></g>
+    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 716 KB</text></g>
     <path marker-end="url(#head)" d="M450 40H513"/>
     <path marker-end="url(#head)" d="M450 150H513"/>
     <path marker-end="url(#head)" d="M450 260H513"/>
@@ -929,7 +992,7 @@ ifcdata house.ifcdata inverse '#10' IsDefinedBy
 ifcdata house.ifcdata set '#10' Name '"Garden wall"'
 ifcdata part house.ifcdata wall.ifc '#10'   <span class="faint"># only what its shape needs</span>
 ifcdata unpack house.ifcdata back.ifc</pre>
-<p>Each answer is one line of JSON. Without a question, the program reads questions and changes from its input, one on each line, and <code>save</code> keeps the changes. So a script or an AI can start it once and go on with it.</p>
+<p>Each answer is one line of JSON. Without a question, the program reads questions and changes from its input, one on each line, and <code>save</code> keeps the changes. <code>versions</code> says what each save did, and <code>restore</code> brings an entity back. So a script or an AI can start it once and go on with it.</p>
 </section>
 <section data-name="Python">
 <pre tabindex="0">import ifcdata
@@ -968,7 +1031,7 @@ int main(void) {
   printf("%d walls\n", (int)(out[0] &gt;&gt; 4)); <span class="faint">/* without the 4 bits of the form */</span>
   ifcdata_free(session);
 }</pre>
-<p>The library has 9 functions, and <code>ifcdata_ask</code> has all questions and changes.</p>
+<p>The library has 10 functions, and <code>ifcdata_ask</code> has all questions and changes.</p>
 </section>
 <section data-name="TypeScript">
 <pre tabindex="0">import * as ifcdata from '@aeco-dev/bloody-ifc';
@@ -980,7 +1043,7 @@ for (const wall of file.page('IfcWall', 0, 100)) {
 file.create('IfcWall', { Name: 'Garden wall' });
 const end = file.save(); <span class="faint">// the bytes to put behind the file</span>
 file.destroy();</pre>
-<p>One module and one wasm, 269 KB together when a server compresses them, without dependencies. It works in Node, in a page and in a worker.</p>
+<p>One module and one wasm, 370 KB together when a server compresses them, without dependencies. It works in Node, in a page and in a worker.</p>
 </section>
 <section data-name="Another language">
 <p>There are two ways:</p>
@@ -1014,31 +1077,63 @@ file.destroy();</pre>
     <tr><td class="number">15</td><th>Text</th><td>An entity as a line of an <code>.ifc</code> or as JSON</td></tr>
     <tr><td class="number">16</td><th>Header</th><td>What the header of the <code>.ifc</code> has</td></tr>
     <tr><td class="number">17</td><th>Part</th><td>An <code>.ifc</code> with some entities, and with all that IfcOpenShell needs for their shapes</td></tr>
+    <tr><td class="number">26</td><th>Versions</th><td>The saves: the size of the file with each one, its name, when it was, who it is of, what was done, and the names that people gave it</td></tr>
+    <tr><td class="number">27</td><th>Drafts</th><td>Each draft: its name, title, when it was, who it is of, if it is shared, the version it was made on, what it does, and its text</td></tr>
+    <tr><td class="number">32</td><th>Open</th><td>Opens a version or a draft as a file, to look at it</td></tr>
+    <tr><td class="number">34</td><th>Edits</th><td>All that a version or a draft did, with the old and the new values</td></tr>
   </tbody>
   <thead><tr><th class="number">Number</th><th>Change</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td class="number">18</td><th>Create</th><td>Makes an entity, from JSON</td></tr>
     <tr><td class="number">19</td><th>Set</th><td>Gives an attribute of an entity, or of the header, a value</td></tr>
     <tr><td class="number">20</td><th>Remove</th><td>Takes an entity away</td></tr>
+    <tr><td class="number">25</td><th>Restore</th><td>Brings the entity with this id back</td></tr>
     <tr><td class="number">21</td><th>Add</th><td>Copies an entity of another open file, with all that it refers to</td></tr>
-    <tr><td class="number">22</td><th>Transaction</th><td>Starts one, keeps what it did, or takes it back</td></tr>
+    <tr><td class="number">22</td><th>Transaction</th><td>Starts one, keeps what it did, or takes it back. It can have a name</td></tr>
+    <tr><td class="number">23</td><th>Sign</th><td>Says who the next save is of, and when it is</td></tr>
+    <tr><td class="number">24</td><th>Unsave</th><td>Takes the last save back, for a program that could not write what it gave</td></tr>
+    <tr><td class="number">28</td><th>Put aside</th><td>Puts what is new since the last save into a draft, or gives a draft another title or text, or shares it</td></tr>
+    <tr><td class="number">29</td><th>Take</th><td>Does what a draft says. It gives what to ask, as a sync does</td></tr>
+    <tr><td class="number">30</td><th>Drop</th><td>Takes a draft out of the file</td></tr>
+    <tr><td class="number">31</td><th>Name</th><td>Gives a version a name</td></tr>
+    <tr><td class="number">33</td><th>Go back</th><td>Makes everything as it was in a version</td></tr>
+    <tr><td class="number">35</td><th>Sync</th><td>Brings the file and a shared one together, or gives what to ask</td></tr>
   </tbody>
 </table></div>
 
 <h2 id="format">The format, byte by byte</h2>
-<p>This is all that is needed to write another reader. It is version 4. While this is an early release, the format can still change.</p>
+<p>This is all that is needed to write another reader. It is version 5. While this is an early release, the format can still change. A program that knows one version refuses the others, so make the file again of its <code>.ifc</code>.</p>
 <p>All numbers have their lowest byte first. A <b>varint</b> has 7 bits in a byte, the lowest first, and the highest bit says that more come. A <b>step</b> is a varint too: the difference to the value before, or to 0 if there is none, with the sign in the lowest bit.</p>
 <h3>The file</h3>
 <div class="wide"><table class="small">
   <thead><tr><th>Part</th><th>What it is</th></tr></thead>
   <tbody>
-    <tr><th>Start</th><td>8 bytes: <code>ifcdata</code> and the version, 4</td></tr>
+    <tr><th>Start</th><td>8 bytes: <code>ifcdata</code> and the version, 5</td></tr>
     <tr><th>Blocks</th><td>One after the other, each compressed with raw deflate</td></tr>
-    <tr><th>Directory</th><td>Compressed in the same way</td></tr>
-    <tr><th>End</th><td>16 bytes: the length of the directory and its CRC-32 (<code>u32</code> each), and then the first 8 bytes again</td></tr>
+    <tr><th>Ends</th><td>One after the other. The first one has the directory, and each save, draft or name adds one</td></tr>
   </tbody>
 </table></div>
-<p style="margin-top:1rem">A save adds one more directory and end. A reader begins at the last byte of the file. If there is no end, or its directory is not whole, it looks before that for the 8 bytes of an older end.</p>
+<p style="margin-top:1rem">An end is its content, compressed in the same way as a block, and then a footer of 24 bytes:</p>
+<ol>
+  <li>The length of the compressed content (<code>u32</code>).</li>
+  <li>A sum (<code>u32</code>). It is the CRC-32 of 20 bytes: the CRC-32 of the compressed content (<code>u32</code>), the place in the file where this end starts (<code>u64</code>), and the number that follows here (<code>u64</code>).</li>
+  <li>How many bytes there are from the start of the last <a href="#snapshot">snapshot</a> before this end to its own start (<code>u64</code>). Without a snapshot it is from the start of the first end.</li>
+  <li>The first 8 bytes of the file again.</li>
+</ol>
+<p>So a reader needs two reads, however many saves there are: the last 24 bytes, and then all ends that it needs at once. If the last bytes of the file are not a whole end, it looks before them for the 8 bytes of an older one. That is a save that stopped halfway, and it does not count. Because the sum has the place, an end counts only where it was written for. If two programs write at the same moment, a half of one is never taken for a whole one.</p>
+<p>The first byte of the content says what the end is:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Kind</th><th>What it is</th><th>Who needs it</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0</td><th>The directory</th><td>Each reader. It is the first end</td></tr>
+    <tr><td class="number">1</td><th>A save</th><td>Each reader</td></tr>
+    <tr><td class="number">2</td><th>A draft</th><td>Who shows drafts. It changes nothing in the model</td></tr>
+    <tr><td class="number">3</td><th>A name of a version</th><td>Who shows versions</td></tr>
+    <tr><td class="number">4</td><th>A snapshot</th><td>Each reader</td></tr>
+    <tr><td class="number">5</td><th>A note of a sync</th><td>Who writes into a copy</td></tr>
+  </tbody>
+</table></div>
+<p>A reader goes over a kind that it does not know. In a sync, such an end stays in the copy and goes to nobody else. The <b>name</b> of an end is the SHA-256 of its compressed content.</p>
 <h3>The directory</h3>
 <ol>
   <li>The name of the schema: its length, then its bytes.</li>
@@ -1046,9 +1141,61 @@ file.destroy();</pre>
   <li>The count of the classes that have rows. Of each class: its line, its first row, and 1 if its ids do not ascend.</li>
   <li>The count of the blocks. Of each block: its length in the file and its CRC-32 (<code>u32</code>).</li>
   <li>The seven tables. Of each table: the count of its segments. Of each segment: its first key, as the difference to the one before, its block, and its place in that block.</li>
-  <li>If something was changed: the count of the changed entities. Of each one: its row, the line of its class, its id, 1 if it was taken away, the count of its words, and these.</li>
 </ol>
 <p>All of these are varints, except the bytes of the name and each CRC-32. A key has 64 bits: two numbers of 32 bits, the first one above.</p>
+<h3>A save</h3>
+<ol>
+  <li>The name of the end that it comes after: 32 bytes. This is the last end that counted for the program that saved.</li>
+  <li>When it was, in milliseconds since 1970, or 0. Then who it is of: the length of the name, and its bytes.</li>
+  <li>Where it comes from: a length, and so many bytes. This is nothing if the save is as it was made. If a sync did it again after saves of others, it is the first 8 bytes of the name that the save had when it was new, then a byte, and then <b>runs</b>. The byte is 1 if a sync let something go before that, in this save or in one that it was made on. The runs say where all entities are now that the save made when it was new, in the same order. Each run is a count, and then the row of its first entity plus 1, or 0 if these entities were let go. So a program that stopped in the middle of a sync sees that its save is there already, and a draft that was made on the save can follow it.</li>
+  <li>The count of the actions. Of each action: what it is called, as a length and its bytes, the count of the entities that it is about, their rows, the count of its edits, and these.</li>
+</ol>
+<p>An edit is one of these. A value here is the count of its <a href="#words">words</a>, and then each word:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Edit</th><th>What it does</th><th>What it has</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0</td><th>Make an entity</th><td>Its row, the line of its class, its id, and a list of its attributes as a value</td></tr>
+    <tr><td class="number">1</td><th>Give an attribute a value</th><td>The row, the attribute, the value that it had, and the new one. A value of more than 1,000 words is not there as the one that it had: then this has no words, and the version before has it</td></tr>
+    <tr><td class="number">2</td><th>Put entities at the end of a list</th><td>The row, the attribute, and the entities as a value without the word for the list</td></tr>
+    <tr><td class="number">3</td><th>Take entities out of a list</th><td>The same</td></tr>
+    <tr><td class="number">4</td><th>Take the entity away</th><td>The row</td></tr>
+    <tr><td class="number">5</td><th>Bring it back</th><td>The row</td></tr>
+  </tbody>
+</table></div>
+<ul style="margin-top:1rem">
+  <li>All numbers are varints. A row is only right after the end that the save comes after: the first new entity has the row after the last one, and the next one follows.</li>
+  <li>If the name is that of an end that is not the last one that counts, another program was first. The save does nothing then, and what comes after it in the same way does nothing too.</li>
+  <li>If no end has that name, something is missing in the file. It is damaged, and a reader refuses it.</li>
+  <li>An entity that was taken away keeps its values, and what refers to it keeps that too. A reader gives no value there, and a list without it. An optional list that has nothing left is no value.</li>
+</ul>
+<h3>A draft</h3>
+<p>It starts like a save: the name of the end that it was made on, when, who, and where it comes from. Here that is nothing, or the whole name of the draft that it takes the place of. Then:</p>
+<ol>
+  <li>A byte. Its lowest bit says that the draft is shared. The next one says that two varints follow. The third one says that a sync let something go that the draft was made on. So the draft can put something into a second place, and who takes it takes that out of the first one.</li>
+  <li>These two varints, if they are there: how many saves of others came before the version that the draft was made on, that it was not compared with yet, and how many of its own person came after these.</li>
+  <li>The title and the text, each as a length and its bytes.</li>
+  <li>The actions, as in a save.</li>
+</ol>
+<p>A draft without actions takes the other one away. If a draft has only a text, it has one action without edits. If a draft takes the place of one that is not there any more, it stands on its own.</p>
+<h3>A name of a version</h3>
+<p>The name of the end of the version: 32 bytes. Then when it was, who gave it, and the title. For one title, the last one counts.</p>
+<h3 id="snapshot">A snapshot</h3>
+<p>If a file has many saves, a snapshot says all that they say together. A reader starts at the last one and needs nothing before it, except the blocks. The writer here adds one after 1 MB of saves, and only if that is twice as much as the last snapshot has.</p>
+<ol>
+  <li>The name of the last end that counts before it, and the name of the first end: 32 bytes each.</li>
+  <li>How many bytes there are from the start of the first end to its own start, and how many saves count until here.</li>
+  <li>The directory, without its first byte.</li>
+  <li>One action with all that is different from the blocks. A new entity is made with the values that it has now.</li>
+</ol>
+<p>All saves before it stay, so older versions still open. To read the history or the drafts, a reader needs all ends.</p>
+<h3>A sync</h3>
+<p>The shared file and the copy have the same bytes at the start. Behind that, each has its own ends. The sync writes in this order:</p>
+<ol>
+  <li>It adds the saves, the shared drafts and the names of the copy behind the shared file, in one write. Each save goes there once, also if nothing is left of it, for example because others did the same. Then it has no actions.</li>
+  <li>It adds a note of kind 5 behind the copy: where bytes belong, counted from the start of the first end, and these bytes. They are what the shared file has now from the place on where both are different, and then the drafts that are not shared.</li>
+  <li>It writes these bytes to their place in the copy, and cuts off the rest.</li>
+</ol>
+<p>If the last end of a file is such a note, a sync stopped there. Who writes to the file next does the third step again. A reader takes the bytes of the note for those in the file. So the copy is whole at each moment, and the shared file only ever gets more.</p>
 <h3>The tables</h3>
 <p>A block has one segment after the other. Each segment starts with a byte that has the number of its table.</p>
 <div class="wide"><table class="small">
@@ -1095,8 +1242,8 @@ file.destroy();</pre>
   <li>A place in the sequences counts words of 32 bits: 1 for a head, 1 for a cell or an integer, 2 for a real. A list of numbers has 1 more, for the length of its inner lists.</li>
   <li>A list is a list of numbers if it has 12 or more, all of them reals or all of them integers of 28 bits, and if its inner lists have the same length.</li>
 </ul>
-<h3>The words of a value</h3>
-<p>An answer has this form, and so has a changed entity, as a list of its attributes. A value starts with a word of 32 bits. The last 4 bits are its form, with the same numbers as in a cell, and the other 28 bits are a number:</p>
+<h3 id="words">The words of a value</h3>
+<p>An answer has this form, and so has a value in a save. A value starts with a word of 32 bits. The last 4 bits are its form, with the same numbers as in a cell, and the other 28 bits are a number:</p>
 <div class="wide"><table class="small">
   <thead><tr><th class="number">The last 4 bits</th><th>Form</th><th>The other 28 bits</th><th>What follows</th></tr></thead>
   <tbody>
@@ -1158,8 +1305,8 @@ file.destroy();</pre>
 </figure>
 <ul>
   <li><b>Schemas and graphs by chance.</b> They are written with blocks of 1 to 65,536 bytes and a memory of 0 to 1 MB. What comes back is compared with the graph, and the <code>.ifc</code> has to be the same byte by byte.</li>
-  <li><b>Changes by chance.</b> The same schemas and graphs are changed. In the new <code>.ifc</code> only the text of these changes may be different.</li>
-  <li><b>Damage.</b> One byte is changed, or the file is cut. Then the reader has to say that it is damaged.</li>
+  <li><b>Changes by chance.</b> The same schemas and graphs are changed. In the new <code>.ifc</code> only the text of these changes may be different, and each older version has to open as it was.</li>
+  <li><b>Damage.</b> One byte is changed, or the file is cut. Then the reader has to say that it is damaged. If that is only in the last save, it has to give the version before it.</li>
   <li><b>Any text.</b> The parts of the grammar come in any order. Each text has to end in a store that can be read and that gives the same text back, or in an error that says why not.</li>
   <li><b>Entity by entity.</b> The same models are made again with changes only, from an empty file: in JavaScript, in Python, in C++ and in the program. Then the same answers have to be correct, and the files of Python, C++ and the program have to be the same bytes.</li>
   <li><b>A second witness.</b> A script compares any <code>.ifc</code> with what IfcOpenShell says. We did this with 220 models and 8.2 million answers. One thing was different: an inverse of a derived attribute. It can also make 1,500 changes by chance in both first. After 80,000 changes in 54 models, all answers were the same. The way there and back was tried with 626 models: 582 gave the same bytes, and 44 were refused, because their schema is not one of the three.</li>
@@ -1203,7 +1350,7 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th><code>packages/</code></th><td>The packages for C and C++, Python, and JavaScript</td></tr>
     <tr><th><code>tests/</code></th><td>The model that comes from the schema, and the test of all languages together</td></tr>
     <tr><th><code>docs/</code></th><td>This page</td></tr>
-    <tr><th><code>index.html</code></th><td>The <a href="demo/">page to try it</a></td></tr>
+    <tr><th><code>index.html</code></th><td>The <a href="demo/">page to try it</a>. It opens <code>viewer/</code> with your own models only</td></tr>
     <tr><th><code>viewer/</code></th><td>The <a href="demo/viewer/">example with the viewer</a>, its 121 models, and the parts of IfcOpenShell that it needs</td></tr>
   </tbody>
 </table></div>
@@ -1213,7 +1360,9 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
   <li><b>It makes no triangles.</b> IfcOpenShell does that, from a part of the model.</li>
   <li><b>The program IfcOpenShell cannot open an <code>.ifcdata</code>.</b> It gets an <code>.ifc</code>: a part, or the whole model.</li>
   <li><b>Changes stay in memory</b> as long as the file is open. A tool that changes most of a large model needs memory for that.</li>
-  <li><b>One program changes a file at a time.</b> There is no way to join the changes of two.</li>
+  <li><b>It does not say who may change what.</b> Who can write to the shared file can add to it. And who can delete it can delete it, so keep that right for a few people. Each copy has all of it until its last sync.</li>
+  <li><b>The shared file needs one disk that all write to.</b> OneDrive and Dropbox give each computer a copy of its own, so nobody is first there. And we tested with many programs on one computer, not yet on a network share.</li>
+  <li><b>It does not see what makes no sense together.</b> If one person moves a wall and another one puts a cabinet where it is now, nobody is asked.</li>
   <li><b>It does not know its <code>.ifc</code>.</b> A program has to see for itself if the <code>.ifc</code> is newer: <a href="#source">this is one way</a>.</li>
   <li><b>It knows three schemas:</b> IFC2X3, IFC4 and IFC4X3_ADD2. For another one there is an error.</li>
 </ul>
@@ -1237,7 +1386,12 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th>Line, row, cell</th><td>The number of a class in the list of the schema, the number of an entity in the file, and one value in 32 bits. Steps <a href="#class">2</a>, <a href="#row">3</a> and <a href="#cell">4</a> show them.</td></tr>
     <tr><th>Block</th><td>A part of the file of about 64 KB before it is compressed. It is the smallest part that is read.</td></tr>
     <tr><th>Segment</th><td>A part of a block, with rows of one class or a part of one table.</td></tr>
-    <tr><th>Directory</th><td>The list at the end of the file that says where each block is, and what it begins with.</td></tr>
+    <tr><th>Directory</th><td>The list behind the blocks that says where each one is, and what it begins with.</td></tr>
+    <tr><th>End</th><td>A part behind the blocks: the directory, a save, a draft, or another one.</td></tr>
+    <tr><th>Version</th><td>The model as it was after a save.</td></tr>
+    <tr><th>Draft</th><td>Changes that are in the file, but not part of the model yet.</td></tr>
+    <tr><th>Sync</th><td>To bring a copy and the shared file together.</td></tr>
+    <tr><th>Snapshot</th><td>An end that says all that the saves before it say, so that a file with many saves still opens fast.</td></tr>
     <tr><th>Cache</th><td>A copy that is only there to be faster. It can be deleted at any time.</td></tr>
     <tr><th>Core</th><td>Our code in Blood that has all the logic. A package is the thin part around it for one language.</td></tr>
     <tr><th>Data model</th><td>How a program keeps the entities, so that other code can ask for them.</td></tr>
@@ -1259,10 +1413,10 @@ const thousands = number => Math.round(number).toLocaleString('en');
 
 // what is read of a real file, one question after the other. A block has its number, and this is the size of each in KB
 const SIZES = '14 14 5 5 5 9 12 14 14 9 6 11 16 14 13 16 6 15 13 8 7 5 11 14 12 5 6 11 9 15 15 14 5 5 7 4 4 3 5 8 5 4 4 4 3 4 4 24 5 22 25 20 24 22 25 12 17 13 12 12 16 16 103 66 62 122 304 147 276 17 25 66 51 23 107 108 31 14 24 29 22 26 23 23 13 108 21 27 21 22 25 20 13 19 13 10 30 19 27 30 33 25 36 24 26 25 24 15 16 21 18 25 5 22 11 11 6 14 12 22 25 38 14 39 21 13 24 32 29 13 27 8 22 22 21 21 25 21 13 17 40 23 4 23 27 30 24 12 22 22 30 27 25 20 22 20 6 24 15 16 24 13 24 12 25 22 21 20 24 23 14 38 21 13 17 25 5 13 23 34 21 21 14 26 22 21 24 108 6 13 21 22 109 12 25 13 20 13 22 22 8 12 25 25 4 13 21 22 26 25 13 22 12 22 25 22 30 26 22 5 17 24 27 27 25 31 25 26 21 24 16 13 24 20 21 4 26 12 22 26 27 27 12 11 25 23 21 12 28 41 123 304 24 29 20 51 14 25 20 5 22 21 13 22 22 8 23 25 14 25 4 22 13 11 24 23 14 22 24 24 23 16 22 24 24 15 22 24 12 25 5 24 22 4 21 29 14 22 24 23 19 41 22 35 26 38 24 40 41 24 41 13 32 14 38 17 37 35 22 36 39 23 40 38 41 40 40 20 28 30 37 16 24 22 21 37 33 25 13 19 21 11 41 14 35 34 29 18 31 10 16 19 13 8 22 6 23 25 34 22 44 17 14 14 26 38 38 41 5 15 15 15 25 22 12 20 13 18 17 13 17 26 26 26 23 11 24 32 32 24 32 31 21 35 37 33 29 27 32 41 32 32 22 25 25 22 39 15 22 17 25 22 24 30 6 25 36 25 35 24 13 21 45 13 35 28 23 30 29 25 21 5 14 11 25 21 25 25 37 24 40 14 32 33 16 21 24 5 8 28 30 13 49 15 20 25 31 29 33 22 33 24 14 21 24 4 26 45 33 11 20 15 36 21 25 12 29 25 28 32 15 30 27 28 25 37 39 22 25 28 27 25 41 31 16 22 25 6 13 24 38 40 42 34 26 14 21 28 24 24 28 13 5 39 22 13 24 30 13 108 21 27 50 13 27 25 25 32 24 8 28 13 25 27 5 23 24 21 26 28 32 27 29 14 23 25 40 25 23 20 14 21 5 22 25 13 29 30 21 25 12 37 33 14 34 23 25 36 31 13 22 23 37 22 7 5 28 28 27 25 16 36 27 26 26 33 46 14 12 12 21 13 12 4 12 40 37 38 22 24 25 34 14 31 25 29 26 26 26 27 38 42 21 29 21 25 38 23 23 40 14 25 42 34 8 13 12 31 21 6 25 34 24 41 24 13 34 28 21 28 27 11 15 5 11 42 17 24 37 33 42 22 29 12 21 38 33 29 35 24 25 34 34 40 12 32 46 17 27 28 22 12 21 29 25 38 12 6 20 31 26 39 37 24 26 23 12 29 24 22 38 24 29 28 42 29 21 30 30 26 29 33 15 33 30 26 40 28 23 5 24 26 15 21 24 15 7 22 13 13 11 13 11 15 23 25 13 19 14 11 12 23 13 25 14 4 23 14 11 25 15 19 23 14 10 15 12 17 17 13 9 11 14 24 23 13 4 12 5 10 23 11 11 2 24 25 19 11 22 25 22 8 25 22 21 4 12 5 22 9 25 12 10 22 25 5 21 22 7 25 5 22 4 9 12 14 22 25 18 21 18 22 32 17 22 17 32 17 20 32 17 17 21 32 17 22 17 32 22 17 32 17 23 17 32 22 17 17 32 22 17 24 32 17 21 17 32 17 22 17 32 21 17 32 17 22 17 32 22 17 17 32 21 17 32 17 19 17 21 32 17 17 32 19 17 21 32 17 22 17 32 17 22 32 17 21 17 32 17 21 17 32 22 17 32 21 17 17 21 32 17 20 17 32 17 20 32 17 22 17 32 22 22 21 22 22 22 22 22 21 21 21 21 21 21 21 21 15 15 3 18 2 9 21 12 10 12 12 7 9 7 1 1 4 1 1 1 1 2 22 5 1 2 7 4 1 1 22 1 7 1 8 1 10 1 1 22 6 1 1 22 1 8 11 1 2 1 1 20 10 14 1 2 9 8 8 15 3 3 13 11 9 11 6 10 9 5 17 2 12 9 6 9 17 5 10 16 16 5 4 6 1 7 7 2 5 5 5 6 4 3 7 17 12 13 13 7 13 24 3 16 18 11 19 3 6 26 27 25 24 12 1 1 1 1 3 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 7 9 3 3 2 5 4 1 1 1 1 1 1 1 2 1 4 2 10 11 10 6 4 9 9 10 3 3 1 2 1 1 1 1 1 1 1 1 2 2 1 1 1 1 1 1 1 1 5 3 1 9 15 6 1 8 20 18 15 18 18 18 18 17 15 14 14 14 21 20 21 21 20 20 21 21 21 21 1 1 1 1 1 1 1 2 2 3 1 1 1 1 1 1 1 1 6 6 5 5 5 5 5 4 5 5 6 5 5 5 5 5 6 5 5 5 5 5 5 5 5 4 4 5 5 5 5 5 5 5 5 5 5 5 5 5 4 5 5 4 5 5 4 4 4 4 4 4 4 1 2 4 4 5 5 4 4 5 4 5 5 4 4 2 2 1 2 2 2 2 2 2 2 2 1 1 1 2 2 2 2 2 1 1 2 1 1 1 4 4 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 31 3'.split(' ');
-const TOTAL = 25166818;
+const TOTAL = 25166819;
 const TABLES = [['Rows', 49, 1024], ['Ids of rows', 0, 47], ['References', 1024, 1159], ['Ids', 1159, 1253], ['GlobalIds', 1253, 1286], ['Order of the lines', 47, 49], ['Patches', 1286, 1287]];
 const ASKED = [
-  { ask: 'Open the file', parts: [0, 1, 2], bytes: 24912, blocks: [], say: 'The start, the end and the directory. The count of each class is known now, and no entity is in memory.' },
+  { ask: 'Open the file', parts: [0, 1, 2], bytes: 24937, blocks: [], say: 'The start, the footer and the directory. The count of each class is known now, and no entity is in memory.' },
   { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1264, 758], say: 'Other walls of this storey are in the same block, so they come with it.' },
   { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1121, 45, 742, 739, 716, 763, 353] },
   { ask: 'What is its type?', bytes: 33642, blocks: [923, 1014] },
@@ -1271,7 +1425,7 @@ const ASKED = [
   { ask: 'Give all that its geometry needs to IfcOpenShell', bytes: 462981, blocks: [30, 1211, 920, 40, 34, 1140, 1019, 1002, 1119, 46, 0, 13, 1073, 972, 798, 1075, 15, 1081, 17, 1092, 23, 1103, 4, 8, 12, 28, 1114, 6, 14, 1077, 929, 22, 1101, 26, 1111, 38, 714, 1148, 10, 39, 921, 1024, 7, 11, 27, 969, 1118, 1086, 18, 1079, 1087, 1104], say: 'Also openings, styles, materials and units: a small .ifc of 135 entities. IfcOpenShell makes the triangles.' },
   { ask: 'What are the names of all 1,440 walls?', bytes: 9408, blocks: [735, 1006], say: 'A part of them is in memory already.' },
   { ask: 'Change the name of the wall', bytes: 0, blocks: [], changed: true, say: 'The new name is in memory. Nothing is written yet.' },
-  { ask: 'Save', parts: [3, 4], bytes: 0, written: 25039, blocks: [], changed: true, say: 'The file has a new end, with the change in it. No other byte of the file is different.' },
+  { ask: 'Save', parts: [3, 4], bytes: 0, written: 133, blocks: [], changed: true, say: 'Only the change is new, behind all that was there. No other byte of the file is different.' },
 ];
 const squares = [];
 const area = (name, count, tip) => {
@@ -1285,7 +1439,7 @@ const area = (name, count, tip) => {
   return section.lastChild.children;
 };
 for (const [name, from, to] of TABLES) [...area(name, to - from, i => `${name}, block ${thousands(from + i)}: ${SIZES[from + i]} KB`)].forEach((square, i) => { squares[from + i] = square; });
-const parts = area('Start, directory, end', 5, i => ['Start: 8 bytes', 'Directory: 25 KB', 'End: 16 bytes', 'After a save, the change and the directory again: 25 KB', 'After a save, the new end: 16 bytes'][i]);
+const parts = area('Start, directory, saves', 5, i => ['Start: 8 bytes', 'Directory: 25 KB', 'Its footer: 24 bytes', 'After a save, the change: 109 bytes', 'After a save, its footer: 24 bytes'][i]);
 parts[0].parentNode.previousSibling.lastChild.remove(); // its number says nothing
 $('map').insertAdjacentHTML('beforeend', '<p class="keys"><span>A model of 164 MB. Each square is a block of its .ifcdata.</span><span><i class="key now"></i>Read or written in this step</span><span><i class="key read"></i>Read before</span><span><i class="key"></i>Not read</span></p>');
 
@@ -1359,7 +1513,7 @@ for (const [type, on] of [['pointerover', true], ['pointerout', false]]) documen
 let playing;
 ASKED.forEach(({ ask, bytes, written }, i) => {
   const button = $('asked').appendChild(document.createElement('li')).appendChild(document.createElement('button'));
-  button.innerHTML = `${ask} <span>${thousands((written ?? bytes) / 1000)} KB</span>`;
+  button.innerHTML = `${ask} <span>${written ? `${written} bytes` : `${thousands(bytes / 1000)} KB`}</span>`;
   button.onclick = () => {
     clearInterval(playing);
     $('sum').ariaLive = 'polite'; // not while it plays

@@ -1,23 +1,21 @@
 <!-- This file was generated with the assistance of an AI coding tool. -->
 
-# bloody-ifc
+<h1 align="center">
+  <img src="docs/logo.svg" width="88" alt=""><br>
+  Bloody IFC
+</h1>
 
 [![One small house in three files. The .ifc is how it is written: 1,069 lines of text, in any order. The .ifcview is what you see: 19 shapes, in 25 places. The .ifcdata is what it knows: 1,069 objects, and all links between them.](docs/banner.webp)](https://myoualid.github.io/bloody-ifc/)
 
-> **Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** It is part of the HorsePower Pack, together with [IfcOpenShell C++ Core (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/faster-horsepower#horsepower), [IfcOpenShell JS (HorsePower)](https://www.npmjs.com/package/@aeco-dev/ifcopenshell) and [IfcViewer (HorsePower)](https://github.com/myoualid/IfcOpenShell/tree/ifcviewer-horsepower#ifcviewer-horsepower). The pack is made by the community for [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell), and it is not an official release.
->
-> IfcOpenShell v0.9.0 has nothing of what is here. It adds:
->
-> - the `.ifcdata` format, a store on the disk that opens at once and reads only what is asked for;
-> - one core with the same questions and changes for a shell, C, C++, Python and TypeScript;
-> - the relations of a model as a graph, to follow from one entity to the next;
-> - files that `ifcopenshell.util` and `ifcopenshell.api` can work on.
->
-> It is a project of its own, so no PR has been opened upstream.
+**Bloody IFC is the `.ifcdata` format, with the tools and workflows around it.** It is a project of its own.
 
 An `.ifcdata` is an IFC file as a store on a disk. It has all that the `.ifc` has: each entity, attribute, relation and
 shape. It opens at once, and reads only what is asked for, so the size of a model does not decide how much memory it takes. You can
-change it and save it, and IfcOpenShell can make shapes from a part of it.
+change it and save it, and follow its relations as a graph, from one entity to the next. A shell, C, C++, Python and TypeScript all
+have the same questions and changes, because they share one core.
+
+It works without [IfcOpenShell](https://github.com/IfcOpenShell/IfcOpenShell). If you use both, `ifcopenshell.util` and
+`ifcopenshell.api` work on these files, and IfcOpenShell can make shapes from a part of one.
 
 [![An .ifc of 164 MB becomes an .ifcdata of 25 MB in 1,287 blocks. A question reads only the blocks that have the answer.](docs/overview.svg)](https://myoualid.github.io/bloody-ifc/)
 
@@ -27,7 +25,7 @@ is in memory and what is on the disk.
 possible: see 120 building sites at once, ask them, follow two years of work, change something, and write the `.ifc` again.
 Or drop your own `.ifc` files on it.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
-**[Read the white paper](https://myoualid.github.io/bloody-ifc/whitepaper/)**: what IFC really is, and how `.ifcdata`, `.ifcview` and USD can share the work.
+**[Read the white paper](https://myoualid.github.io/bloody-ifc/whitepaper/)**: how `.ifcdata` streams a model, keeps its versions and lets many people work on it, what STEP and IFC have for this today, and how `.ifcview` and USD go with it. You can try a sync in it.
 
 ## What it is for
 
@@ -41,6 +39,12 @@ It is for large models that you open again and again:
 3. **When you share it**, it writes the `.ifc` again. It is [the same file, byte by byte](https://myoualid.github.io/bloody-ifc/#back),
    with its comments and also with its errors. Only what you changed is different.
 
+Several people, and several programs, can work on one model. There is one shared file, and each has a copy of it. A sync first brings
+what others saved, and then sends yours. You are only asked if you and somebody else changed the same thing. No server is needed, and
+the shared file only ever gets more, so each version of it stays there and can have a name.
+[This is how](https://myoualid.github.io/bloody-ifc/#together). A [draft](https://myoualid.github.io/bloody-ifc/#draft) is yours
+until you share it, and you can also make one [in a USD program](https://myoualid.github.io/bloody-ifc/#usd).
+
 [This page](https://myoualid.github.io/bloody-ifc/#role) shows it as a graph, with the times.
 [The stack](https://myoualid.github.io/bloody-ifc/#stack) shows each layer, from your code down to the disk.
 
@@ -52,8 +56,8 @@ give it the names and the objects that people there expect.
 
 | For | What it is | What to get |
 | --- | --- | --- |
-| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 1.2 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
-| [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 9 functions | the same |
+| [a shell, or any language that can start a program](packages/c/README.md#command-line) | `ifcdata`, 1.8 MB, answers in JSON | `ifcdata-<system>.tar.gz` |
+| [C, and any language that can call C](packages/c/README.md#c-and-any-other-language) | a library and `ifcdata.h`, 10 functions | the same |
 | [C++17](packages/c/README.md#c) | `ifcdata.hpp` on top of that | the same |
 | [Python 3.9 and later](packages/python/README.md) | `ifcdata`, with the names of IfcOpenShell | `bloody_ifc-*.whl` |
 | [TypeScript and JavaScript](packages/js/README.md), in a browser and in Node | `@aeco-dev/bloody-ifc`, in WebAssembly | npm |
@@ -96,7 +100,7 @@ These are early versions, and the format can still change: keep the `.ifc` of ea
 | `src/wasm/` | the WebAssembly module, where the page or Node is the disk |
 | `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
 | `docs/` | the page that explains it |
-| `index.html` | the page to try it |
+| `index.html` | the page to try it: it opens `viewer/` with your own models only |
 | `whitepaper/` | the white paper, and the small house that it measures |
 | `viewer/` | the example with the viewer, its 121 models, and the parts of IfcOpenShell that it needs |
 
