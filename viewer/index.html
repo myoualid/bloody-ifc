@@ -747,8 +747,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   draw();
 });
 
-// The numbers of the viewer are exact near its zero, and not hundreds of kilometres from it. So its zero goes with the camera.
+// The numbers of the viewer are exact near its zero. From about 10 km the picture breaks up, so its zero goes with the camera before that.
 // All places on this page are places on the map, in metres.
+const FAR = 5000;
 let zero;
 const setZero = place => viewer.setFalseOrigin({ xyz: zero = place });
 let seen = OWN ? { target: [0, 0, 0], distance: 40, yaw: 305, pitch: 14 } : { target: [0, 0, 0], distance: 1, yaw: 270, pitch: 60 }; // what the camera sees, also when there is no viewer yet
@@ -771,7 +772,7 @@ let drawn = ''; // where the camera was then
 function everyFrame() {
   if (posing) return;
   const now = camera();
-  if (now.distance < 2e4 && Math.hypot(...now.target.map((value, i) => value - zero[i])) > 2e4) { // too far to see it happen
+  if (now.distance < 2e4 && Math.hypot(...now.target.map((value, i) => value - zero[i])) > FAR) { // from far above, nobody sees it
     setZero(now.target.map(Math.round));
     aim(now);
   }
