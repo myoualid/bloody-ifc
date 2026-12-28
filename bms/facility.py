@@ -7,8 +7,11 @@ import uuid
 
 import ifcopenshell
 import ifcopenshell.guid
+import ifcopenshell.util.placement
 import numpy as np
 from ifcopenshell.api import run
+
+from mep import Line, radius
 
 random.seed(11)
 ifcopenshell.guid.new = lambda: ifcopenshell.guid.compress(uuid.UUID(int=random.getrandbits(128), version=4).hex)
@@ -16,8 +19,10 @@ f = run("project.create_file", version="IFC4X3_ADD2")
 new = f.create_entity
 project = run("root.create_entity", f, ifc_class="IfcProject", name="Harbour Lab")
 run("unit.assign_unit", f, length={"is_metric": True, "raw": "METERS"})
+run("unit.assign_unit", f, units=[*f.by_type("IfcUnitAssignment")[0].Units, run("unit.add_si_unit", f, unit_type="PLANEANGLEUNIT")])
 model = run("context.add_context", f, context_type="Model")
 body = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model)
+axis = run("context.add_context", f, context_type="Model", context_identifier="Axis", target_view="GRAPH_VIEW", parent=model)
 
 # ---- Shapes ----
 
@@ -37,7 +42,9 @@ GLASS, STEEL, DARK = style("Glass", 0.55, 0.72, 0.76, 0.6), style("Galvanised st
 CASE, GREEN, RACK = style("Casing", 0.86, 0.89, 0.88), style("Pump green", 0.07, 0.42, 0.34), style("Rack", 0.16, 0.19, 0.20)
 SUPPLY, RETURN = style("Supply air", 0.50, 0.68, 0.76), style("Return air", 0.78, 0.72, 0.58)
 CHILLED, HOT = style("Chilled water", 0.13, 0.42, 0.74), style("Hot water", 0.80, 0.33, 0.16)
+CHILLED_END, HOT_END = style("Chilled water, end of a fitting", 0.08, 0.27, 0.50), style("Hot water, end of a fitting", 0.55, 0.20, 0.09)
 FILTER, CELL = style("Filter", 0.93, 0.90, 0.76), style("Solar cell", 0.10, 0.17, 0.30)
+CABLE, SCREEN, LIGHT = style("Control cable", 0.45, 0.30, 0.80), style("Screen", 0.05, 0.11, 0.20), style("Light of a screen", 0.16, 0.60, 0.95)
 
 
 def solid(profile, at, depth, axis=(0, 0, 1), ref=(1, 0, 0)):
@@ -54,18 +61,8 @@ def cylinder(at, radius, depth, axis=(0, 0, 1)):
     return solid(new("IfcCircleProfileDef", "AREA", None, None, float(radius)), at, depth, axis, ref)
 
 
-def duct(points, w, h):
-    """A rectangular duct along straight legs that are parallel to the axes."""
-    legs = []
-    for a, b in zip(points, points[1:]):
-        size = (w, w, h) if a[2] == b[2] else (w, w, 0)
-        low = [min(p, q) - s / 2 for p, q, s in zip(a, b, size)]
-        legs.append(box(*low, *(abs(p - q) + s for p, q, s in zip(a, b, size))))
-    return legs
-
-
-def pipe(points, radius, bend=None):
-    """A pipe along straight legs, with a round bend at each corner."""
+def tube(points, radius, bend=None):
+    """A cable or conduit in one piece along straight legs, with a round bend at each corner."""
     points, bend = [np.array(p, float) for p in points], bend or radius * 2.5
     line, parts = [points[0]], []
     for a, b, c in zip(points, points[1:], points[2:]):
@@ -164,7 +161,7 @@ def hole(host, x, y, z, w, d, h, storey):
 
 
 for level in ("First floor", "Roof"):
-    hole(slabs[level], SHAFT[0] + 0.1, 8.7, -0.4, 1.28, 5.4, 0.6, level)
+    hole(slabs[level], SHAFT[0] + 0.1, 8.7, -0.4, 1.37, 5.4, 0.6, level)
 hole(slabs["First floor"], STAIR[0] + 0.1, 8.7, -0.4, 1.4, 5.3, 0.6, "First floor")
 rim = [box(0, 0, 0, W, 0.2, 0.45), box(0, D - 0.2, 0, W, 0.2, 0.45), box(0, 0.2, 0, 0.2, D - 0.4, 0.45), box(W - 0.2, 0.2, 0, 0.2, D - 0.4, 0.45)]
 put("IfcWall", "Parapet", [(one, WALL) for one in rim], (0, 0, 0), "Roof", "PARAPET")
@@ -212,20 +209,21 @@ for level in ("Ground floor", "First floor"):
 LOW, HIGH = (0.3, 6.2), (8.32, 14.7)
 ROOMS = [
     ("0.01", "Reception", "Ground floor", 0.3, 8.0, LOW, 6, 23, {"South wall": (2, 2.4), "West wall": (1, 2.6)}, 4.0, "lounge"),
-    ("0.02", "Café", "Ground floor", 8.12, 17.0, LOW, 24, 23, {"South wall": (3, 2.4)}, 12.0, "cafe"),
+    ("0.02", "Café", "Ground floor", 8.12, 13.0, LOW, 14, 23, {"South wall": (2, 1.8)}, 9.7, "cafe"),
     ("0.03", "Workshop", "Ground floor", 17.12, 29.7, LOW, 10, 21, {"South wall": (4, 2.4), "East wall": (1, 2.6)}, 23.0, "bench"),
     ("0.04", "Corridor, ground floor", "Ground floor", 0.3, 29.7, (6.32, 8.2), 0, None, {}, None, None),
     ("0.05", "Plant room", "Ground floor", 0.3, 9.5, HIGH, 0, None, {}, 7.6, None),
     ("0.06", "Server room", "Ground floor", 9.62, 13.6, HIGH, 0, None, {}, 11.2, "racks"),
-    ("0.07", "Meeting room Elm", "Ground floor", 18.62, 23.8, HIGH, 10, 22, {"North wall": (2, 1.8)}, 20.6, "meeting"),
+    ("0.07", "Meeting room Elm", "Ground floor", 18.62, 23.8, HIGH, 10, 22, {"North wall": (2, 1.8)}, 20.4, "meeting"),
     ("0.08", "Meeting room Oak", "Ground floor", 23.92, 29.7, HIGH, 12, 22, {"North wall": (2, 1.8), "East wall": (1, 2.6)}, 26.0, "meeting"),
+    ("0.09", "Control room", "Ground floor", 13.12, 17.0, LOW, 2, 23, {"South wall": (1, 2.6)}, 13.4, "control"),
     ("1.01", "Open office", "First floor", 0.3, 14.0, LOW, 22, 23, {"South wall": (5, 2.1), "West wall": (1, 2.6)}, 7.0, "desks"),
     ("1.02", "Studio", "First floor", 14.12, 22.0, LOW, 10, 23, {"South wall": (3, 2.1)}, 18.0, "desks"),
     ("1.03", "Laboratory", "First floor", 22.12, 29.7, LOW, 8, 21, {"South wall": (2, 2.4), "East wall": (1, 2.6)}, 25.0, "bench"),
     ("1.04", "Corridor, first floor", "First floor", 0.3, 29.7, (6.32, 8.2), 0, None, {}, None, None),
     ("1.05", "Finance", "First floor", 0.3, 6.5, HIGH, 6, 23, {"North wall": (2, 1.8), "West wall": (1, 2.6)}, 3.4, "desks"),
     ("1.06", "Quiet room", "First floor", 6.62, 13.6, HIGH, 8, 23, {"North wall": (2, 1.8)}, 9.6, "lounge"),
-    ("1.07", "Meeting room Ash", "First floor", 18.62, 23.8, HIGH, 12, 22, {"North wall": (2, 1.8)}, 20.6, "meeting"),
+    ("1.07", "Meeting room Ash", "First floor", 18.62, 23.8, HIGH, 12, 22, {"North wall": (2, 1.8)}, 20.4, "meeting"),
     ("1.08", "Training room", "First floor", 23.92, 29.7, HIGH, 20, 22, {"North wall": (2, 1.8), "East wall": (1, 2.6)}, 26.0, "desks"),
 ]
 for level in ("Ground floor", "First floor"):
@@ -239,7 +237,7 @@ for level in ("Ground floor", "First floor"):
         wall(name, level, x, HIGH[0], 0.12, HIGH[1] - HIGH[0])
 
 spaces = {}
-USE = {"desks": "Office", "meeting": "Meeting", "cafe": "Café", "bench": "Laboratory", "lounge": "Lounge"}
+USE = {"desks": "Office", "meeting": "Meeting", "cafe": "Café", "bench": "Laboratory", "lounge": "Lounge", "control": "Office"}
 
 
 def table(x, y, w, d, h=0.74, look=WOOD):
@@ -263,7 +261,7 @@ def furniture(kind, w, d):
         seats = [s for i in range(4) for s in seat(x + 0.25 + i * 0.7, y - 0.55) + seat(x + 0.25 + i * 0.7, y + 1.55)]
         yield "Meeting table", table(x, y, 3.0, 1.4) + seats
     elif kind == "cafe":
-        for i in range(4):
+        for i in range(int((w - 0.9) // 1.95)):
             for j in range(2):
                 x, y = 1.0 + i * 1.95, 1.0 + j * 2.1
                 yield "Café table", table(x, y, 0.8, 0.8) + seat(x + 0.2, y - 0.5) + seat(x + 0.2, y + 0.88)
@@ -273,6 +271,8 @@ def furniture(kind, w, d):
     elif kind == "lounge":
         yield "Sofa", [(box(1.0, 1.0, 0, 2.2, 0.85, 0.42), GREEN), (box(1.0, 1.0, 0.42, 2.2, 0.2, 0.4), GREEN)] + table(1.4, 2.3, 1.2, 0.7, 0.4)
         yield "Counter", [(box(w - 2.9, d - 2.4, 0, 2.2, 0.6, 1.05), WOOD)]
+    elif kind == "control":
+        yield "Desk of the operator", table(1.25, 1.9, 2.2, 0.85) + seat(2.15, 1.25) + [(box(2.15, 1.2, 0.47, 0.42, 0.05, 0.5), GREEN)]
     elif kind == "racks":
         for i in range(4):
             yield "Server rack", [(box(0.75 + i * 0.66, 2.0, 0, 0.6, 1.0, 2.0), RACK), (box(0.79 + i * 0.66, 1.985, 0.1, 0.52, 0.02, 1.8), GREEN if i % 2 else DARK)]
@@ -361,22 +361,17 @@ def flow(system, *chain):
                 members[system] += [one for one in (source, sink) if one not in members[system]]
 
 
-def run_of(cls, name, parts, storey, look, to=None):
-    """A duct or pipe that is drawn in the coordinates of the building. A riser goes on to another storey."""
-    kind = "RIGIDSEGMENT"
-    z = HEIGHT[storey]
-    one = put(cls, name, [(p, look) for p in parts], (0, 0, -z), storey, kind)
-    if to:
-        run("spatial.reference_structure", f, products=[one], relating_structure=storeys[to])
-    return one
+line = lambda system, *rest: Line(f, body, axis, list(storeys.values()), rest[0], rest[1], flows[system], members[system], *rest[2:])
+supplied, returned = line("Supply air", "Duct", "supply air", SUPPLY, STEEL), line("Supply air", "Duct", "return air", RETURN, STEEL)
+chilled, warm = line("Chilled water", "Pipe", "chilled water", CHILLED, CHILLED_END), line("Hot water", "Pipe", "hot water", HOT, HOT_END)
 
 
-def ducts(name, points, w, h, storey, look=SUPPLY, to=None):
-    return run_of("IfcDuctSegment", name, duct(points, w, h), storey, look, to)
-
-
-def pipes(name, points, radius, storey, look, to=None):
-    return run_of("IfcPipeSegment", name, pipe(points, radius) if len(points) > 1 else points, storey, look, to)
+def nozzle(host, at, radius, look, out=(0, -1, 0), length=0.1):
+    """The piece of pipe on a device where the pipework begins. `at` is its end, in the coordinates of the device."""
+    items = [cylinder([p - q * length for p, q in zip(at, out)], radius, length, out)]
+    representation = host.Representation.Representations[0]
+    representation.Items = [*representation.Items, *items]
+    new("IfcStyledItem", items[0], [look], None)
 
 
 # The air handling unit: outside air comes in at the west, and goes through each part to the shaft
@@ -407,82 +402,115 @@ supply = part("IfcFan", "Supply fan", "Plug fan 800", rotor(0.78, 7, 0.34), (X +
 extract = part("IfcFan", "Return fan", "Plug fan 710", rotor(0.7, 7, 0.32), (X + 8.0, Y + WIDE / 2, Z2 + 0.85), ROOF, "CENTRIFUGALBACKWARDINCLINEDCURVED", "Return_Fan", turned=sideways)
 outlet = part("IfcDamper", "Exhaust air damper", "Damper 180", louvre(1.6), (X + 0.05, Y, Z2), ROOF, "CONTROLDAMPER", "Exhaust_Damper")
 
+# In the unit the air goes through its parts, from west to east, and back above
+ZS, ZR = 8.75, 10.7  # the middle of the supply air and of the return air
+SECTION, SHAFT_DUCT, MAIN, RETURN_DUCT = (1.9, 1.6), (0.55, 0.55), (0.5, 0.35), (0.45, 0.35)
+EAST, WEST, NORTH, SOUTH, TOP, DOWN = (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)
+
+
+def inside(chain, places, way, z):
+    """Connects the parts of the unit, in the middle between them."""
+    back = [-v for v in way]
+    for a, b, x in zip(chain, chain[1:], places):
+        supplied.link(supplied.port(a, (x, 10.6, z), way, SECTION, True), supplied.port(b, (x, 10.6, z), back, SECTION, False))
+
+
+inside((intake, filters, wheel, heating, cooling, supply), (4.2, 5.8, 7.8, 9.0, 10.4), EAST, ZS)
+inside((extract, wheel, outlet), (9.4, 5.4), WEST, ZR)
+
 # Ducts: from the unit down the shaft, and along the corridor of each storey
-AIR, BACK, RY, MID = (14.1, 10.6), (14.75, 10.6), 10.6, 7.26
+AIR, BACK, MID, HOT_Y = (14.1, 10.6), (14.75, 10.6), 7.26, 7.85
 level_of = {"Ground floor": 2.95, "First floor": 6.75}
-top = 8.75
-roof_duct = ducts("Supply duct on the roof", [(X + 9.6, RY, top), (*AIR, top)], 0.6, 0.6, ROOF)
-back_duct = ducts("Return duct on the roof", [(X + 9.6, RY, 10.7), (*BACK, 10.7), (*BACK, top)], 0.55, 0.55, ROOF, RETURN)
-risers = {
-    "First floor": ducts("Supply riser, first floor", [(*AIR, level_of["First floor"]), (*AIR, top)], 0.6, 0.6, "First floor", to=ROOF),
-    "Ground floor": ducts("Supply riser, ground floor", [(*AIR, level_of["Ground floor"]), (*AIR, level_of["First floor"])], 0.5, 0.5, "Ground floor", to="First floor"),
-}
-backs = {
-    "First floor": ducts("Return riser, first floor", [(*BACK, level_of["First floor"]), (*BACK, top)], 0.55, 0.55, "First floor", RETURN, ROOF),
-    "Ground floor": ducts("Return riser, ground floor", [(*BACK, level_of["Ground floor"]), (*BACK, level_of["First floor"])], 0.45, 0.45, "Ground floor", RETURN, "First floor"),
-}
-flow("Supply air", intake, filters, wheel, heating, cooling, supply, roof_duct, risers["First floor"], risers["Ground floor"])
-flow("Supply air", backs["Ground floor"], backs["First floor"], back_duct, extract, wheel, outlet)
-grilles = {}
+fan_out = supplied.port(supply, (X + 9.6, 10.6, ZS), EAST, SHAFT_DUCT, True, joint="flexible connection")
+fan_in = returned.port(extract, (X + 9.6, 10.6, ZR), EAST, SHAFT_DUCT, False, joint="flexible connection")
+z = level_of["First floor"]
+top, below, first = supplied.tee("Supply riser, first floor", (*AIR, z), DOWN, SOUTH, SHAFT_DUCT, MAIN, NORTH)
+supplied.route(fan_out, "Supply duct on the roof", (*AIR, ZS), "Supply riser, first floor", top)
+splits = {level: supplied.tee(f"Supply main, {level.lower()}", (AIR[0], MID, z), EAST, NORTH, MAIN, MAIN, gives=(True, True, False)) for level, z in level_of.items()}
+supplied.route(first, "Supply main, first floor", splits["First floor"][2])
+supplied.route(below, "Supply riser, ground floor", (*AIR, level_of["Ground floor"]), "Supply main, ground floor", splits["Ground floor"][2], size=MAIN, side=EAST)
+from_ground, up_there, from_first = returned.tee("Return riser, first floor", (*BACK, z), TOP, SOUTH, SHAFT_DUCT, RETURN_DUCT, NORTH, (False, True, False))
+returned.route(up_there, "Return riser, first floor", (*BACK, ZR), "Return duct on the roof", fan_in)
 for level, z in level_of.items():
-    grille = ducts(f"Return duct, {level.lower()}", [(*BACK, z), (BACK[0], 7.9, z)], 0.45, 0.35, level, RETURN)
-    grilles[level] = put("IfcAirTerminal", f"Return grille, {level.lower()}", [(box(-0.3, -0.06, -0.2, 0.6, 0.06, 0.4), FRAME)], (BACK[0], 7.68, z - HEIGHT[level]), level, "GRILLE")
-    flow("Supply air", grilles[level], grille, backs[level])
+    grille = put("IfcAirTerminal", f"Return grille, {level.lower()}", [(box(-0.3, -0.06, -0.2, 0.6, 0.06, 0.4), FRAME)], (BACK[0], 7.68, z - HEIGHT[level]), level, "GRILLE")
+    drawn = returned.port(grille, (BACK[0], 7.68, z), NORTH, RETURN_DUCT, True)
+    if level == "Ground floor":
+        returned.route(drawn, "Return duct, ground floor", (*BACK, z), "Return riser, ground floor", from_ground)
+    else:
+        returned.route(drawn, "Return duct, first floor", from_first)
 
 # Water: the pumps are in the plant room, the chiller is on the roof. The pipes that bring the water back are left out
 chiller_case = [(box(0, 0, 0.1, 4.6, 2.1, 0.25), FRAME), (box(0, 0, 0.35, 4.6, 2.1, 1.15), CASE), (box(0.1, -0.03, 0.5, 4.4, 0.04, 0.85), DARK), (box(0, 0, 1.5, 4.6, 2.1, 0.14), FRAME)]
+PUMPED, MADE = 100, 80  # the nominal diameters of the pipes for chilled water and for hot water
 chiller_case += [(cylinder((1.2 + i * 2.2, 1.05, 1.64), 0.92, 0.12), DARK) for i in range(2)]
 chiller = device("IfcChiller", "CH-1", "Air cooled chiller 60", chiller_case, (20.0, 9.4, 0), ROOF, "AIRCOOLED", "Chiller", maker="Example Water", text="Chilled water for the cooling coil", sets={"Pset_Warranty": {"WarrantyPeriod": "P3Y", "PointOfContact": "service@water.example"}}, of_type={"Pset_ChillerTypeCommon": {"ChillerCapacity": 60000.0, "NominalEfficiency": 3.4}})
 for i in range(2):
     device("IfcFan", f"Condenser fan {i + 1}", "Condenser fan 900", rotor(0.84, 5, 0.42, 0.2, 0.14), (21.2 + i * 2.2, 10.45, 1.86), ROOF, "PROPELLORAXIAL", "Fan", whole=chiller)
 boiler = device("IfcBoiler", "B-1", "Condensing boiler 80", [(box(0, 0, 0.1, 1.0, 0.9, 1.6), CASE), (box(0, 0, 0, 1.0, 0.9, 0.1), FRAME), (box(0.2, -0.02, 1.15, 0.6, 0.03, 0.3), DARK), (cylinder((0.5, 0.6, 1.7), 0.1, 1.1), STEEL)], (0.7, 13.3, 0), "Ground floor", "WATER", "Condensing_Natural_Gas_Boiler", maker="Example Water", text="Hot water for all coils")
 separator = put("IfcPipeFitting", "Hydraulic separator", [(cylinder((0, 0, 0.4), 0.17, 1.8), CASE), (cylinder((0, 0, 2.2), 0.1, 0.06), CASE), (cylinder((0, 0, 0), 0.05, 0.4), FRAME), (cylinder((0, 0, 1.2), 0.18, 0.05), HOT)], (2.7, 13.75, 0), "Ground floor", "CONNECTOR")
+nozzle(separator, (-0.25, 0, 1.3), radius(MADE), CASE, WEST), nozzle(separator, (0, -0.25, 1.9), radius(MADE), CASE)
 
 
 def pump(name, x, y, look, brick_class, text):
-    parts = [(box(-0.3, -0.25, 0, 0.6, 0.5, 0.3), SLAB), (cylinder((0, 0, 0.3), 0.21, 0.28), GREEN), (cylinder((0, 0, 0.58), 0.14, 0.5), GREEN), (cylinder((0, 0, 1.08), 0.15, 0.06), DARK), (cylinder((0, -0.34, 0.44), 0.075, 0.68, (0, 1, 0)), look)]
+    parts = [(box(-0.3, -0.25, 0, 0.6, 0.5, 0.3), SLAB), (cylinder((0, 0, 0.3), 0.21, 0.28), GREEN), (cylinder((0, 0, 0.58), 0.14, 0.5), GREEN), (cylinder((0, 0, 1.08), 0.15, 0.06), DARK), (cylinder((0, -0.34, 0.44), radius(PUMPED if look == CHILLED else MADE), 0.68, (0, 1, 0)), look)]
     return device("IfcPump", name, "Inline pump 40" if look == CHILLED else "Inline pump 32", parts, (x, y, 0), "Ground floor", "VERTICALINLINE", brick_class, maker="Example Water", text=text, sets={"Pset_Warranty": {"WarrantyPeriod": "P2Y", "PointOfContact": "service@water.example"}})
 
 
 chw = [pump(f"CHWP-{i + 1}", 6.9 + i * 1.2, 11.0, CHILLED, "Chilled_Water_Pump", text) for i, text in enumerate(("Chilled water, the pump that runs", "Chilled water, in reserve"))]
 hwp = [pump(f"HWP-{i + 1}", 4.2 + i * 1.2, 11.0, HOT, "Hot_Water_Pump", text) for i, text in enumerate(("Hot water, the pump that runs", "Hot water, in reserve"))]
-G, F1, R0, PY = 2.45, 6.25, 7.95, {"down": 11.9, "up": 12.5, "hot": 13.1}
-shaft_x = 14.3
-down = [
-    pipes("Chilled water from the chiller", [(20.0, 11.0, 8.3), (17.5, 11.0, 8.3), (17.5, PY["down"], 8.3), (shaft_x, PY["down"], 8.3), (shaft_x, PY["down"], R0)], 0.07, ROOF, CHILLED),
-    pipes("Chilled water riser down, first floor", [(shaft_x, PY["down"], F1), (shaft_x, PY["down"], R0)], 0.07, "First floor", CHILLED, ROOF),
-    pipes("Chilled water riser down, ground floor", [(shaft_x, PY["down"], G), (shaft_x, PY["down"], F1)], 0.07, "Ground floor", CHILLED, "First floor"),
-]
-to_pumps = run_of("IfcPipeSegment", "Chilled water to the pumps", pipe([(shaft_x, PY["down"], G), (6.9, PY["down"], G), (6.9, PY["down"], 0.44), (6.9, 11.3, 0.44)], 0.07) + pipe([(8.1, PY["down"], G), (8.1, PY["down"], 0.44), (8.1, 11.3, 0.44)], 0.07), "Ground floor", CHILLED)
-from_pumps = run_of("IfcPipeSegment", "Chilled water from the pumps", pipe([(6.9, 10.7, 0.44), (6.9, 10.1, 0.44), (6.9, 10.1, 2.7), (8.1, 10.1, 2.7), (9.2, 10.1, 2.7), (9.2, PY["up"], 2.7), (shaft_x, PY["up"], 2.7)], 0.07) + pipe([(8.1, 10.7, 0.44), (8.1, 10.1, 0.44), (8.1, 10.1, 2.7)], 0.07), "Ground floor", CHILLED)
-up = [
-    pipes("Chilled water riser up, ground floor", [(shaft_x, PY["up"], 2.7), (shaft_x, PY["up"], F1)], 0.07, "Ground floor", CHILLED, "First floor"),
-    pipes("Chilled water riser up, first floor", [(shaft_x, PY["up"], F1), (shaft_x, PY["up"], R0)], 0.07, "First floor", CHILLED, ROOF),
-    pipes("Chilled water to the cooling coil", [(shaft_x, PY["up"], R0), (shaft_x, PY["up"], 8.2), (13.6, PY["up"], 8.2), (13.6, 9.2, 8.2), (X + 6.03, 9.2, 8.2), (X + 6.03, 9.5, 8.2)], 0.06, ROOF, CHILLED),
-]
-flow("Chilled water", chiller, *down, to_pumps, chw, from_pumps, *up, cooling)
-to_separator = pipes("Hot water from the boiler", [(1.7, 13.75, 1.3), (2.55, 13.75, 1.3)], 0.05, "Ground floor", HOT)
-to_hwp = run_of("IfcPipeSegment", "Hot water to the pumps", pipe([(2.7, 13.6, 1.9), (2.7, 12.6, 1.9), (4.2, 12.6, 1.9), (4.2, 12.6, 0.44), (4.2, 11.3, 0.44)], 0.05) + pipe([(4.2, 12.6, 1.9), (5.4, 12.6, 1.9), (5.4, 12.6, 0.44), (5.4, 11.3, 0.44)], 0.05), "Ground floor", HOT)
-from_hwp = run_of("IfcPipeSegment", "Hot water from the pumps", pipe([(4.2, 10.7, 0.44), (4.2, 9.6, 0.44), (4.2, 9.6, G), (5.4, 9.6, G), (9.0, 9.6, G), (9.0, PY["hot"], G), (shaft_x, PY["hot"], G)], 0.05) + pipe([(5.4, 10.7, 0.44), (5.4, 9.6, 0.44), (5.4, 9.6, G)], 0.05), "Ground floor", HOT)
-hot_risers = {
-    "Ground floor": pipes("Hot water riser, ground floor", [(shaft_x, PY["hot"], G), (shaft_x, PY["hot"], F1)], 0.05, "Ground floor", HOT, "First floor"),
-    "First floor": pipes("Hot water riser, first floor", [(shaft_x, PY["hot"], F1), (shaft_x, PY["hot"], R0)], 0.05, "First floor", HOT, ROOF),
-}
-hot_roof = pipes("Hot water to the heating coil", [(shaft_x, PY["hot"], R0), (shaft_x, PY["hot"], 8.0), (13.3, PY["hot"], 8.0), (13.3, 9.0, 8.0), (X + 5.13, 9.0, 8.0), (X + 5.13, 9.5, 8.0)], 0.045, ROOF, HOT)
-hot_mains = {}
-for level, z in (("Ground floor", G), ("First floor", F1)):
-    parts = pipe([(shaft_x, PY["hot"], z), (13.95, PY["hot"], z), (13.95, 7.85, z), (2.6, 7.85, z)], 0.04) + pipe([(13.95, 7.85, z), (28.4, 7.85, z)], 0.04)
-    hot_mains[level] = run_of("IfcPipeSegment", f"Hot water main, {level.lower()}", parts, level, HOT)
-flow("Hot water", boiler, to_separator, separator, to_hwp, hwp, from_hwp, hot_risers["Ground floor"], hot_risers["First floor"], hot_roof, heating)
-flow("Hot water", from_hwp, hot_mains["Ground floor"])
-flow("Hot water", hot_risers["Ground floor"], hot_mains["First floor"])
+
+
+def pumped(kind, some, dn):
+    """The ends of the pumps: the water comes from the north, and goes to the south."""
+    ends = [(kind.port(one, (x, 11.34, 0.44), NORTH, dn, False, joint="flange"), kind.port(one, (x, 10.66, 0.44), SOUTH, dn, True, joint="flange")) for one, x in some]
+    return zip(*ends)
+
+
+# Chilled water: from the chiller down the shaft, through one of the pumps, and up to the coil. The lines are at different heights where they cross
+RISE, HOLD = 14.3, 6.25  # where the risers are, and where two lengths of a riser meet
+low, high, name = 2.95, 2.7, "Chilled water to the pumps"
+to_one, to_two = (chw[0], 6.9), (chw[1], 8.1)
+taken, given = pumped(chilled, (to_one, to_two), PUMPED)
+before, after, branch = chilled.tee(name, (8.1, 11.9, low), WEST, DOWN, PUMPED, PUMPED)
+start = chilled.port(chiller, (20.0, 11.0, 8.3), WEST, PUMPED, True, joint="flange")
+chilled.route(start, "Chilled water from the chiller", (17.5, 11.0, 8.3), (17.5, 11.9, 8.3), (RISE, 11.9, 8.3), "Chilled water riser down, first floor", (RISE, 11.9, HOLD), "Chilled water riser down, ground floor", (RISE, 11.9, low), name, before)
+chilled.route(branch, name, (8.1, 11.9, 0.44), taken[1])
+chilled.route(after, name, (6.9, 11.9, low), (6.9, 11.9, 0.44), taken[0])
+name = "Chilled water from the pumps"
+before, after, branch = chilled.tee(name, (8.1, 10.1, high), EAST, DOWN, PUMPED, PUMPED, gives=(False, True, False))
+chilled.route(given[0], name, (6.9, 10.1, 0.44), (6.9, 10.1, high), before)
+chilled.route(given[1], name, (8.1, 10.1, 0.44), branch)
+nozzle(cooling, (0.13, -0.18, 0.35), radius(80), CHILLED)
+end = chilled.port(cooling, (X + 6.03, 9.42, 8.3), SOUTH, 80, False, joint="flange")
+chilled.route(after, name, (9.2, 10.1, high), (9.2, 12.5, high), (RISE, 12.5, high), "Chilled water riser up, ground floor", (RISE, 12.5, HOLD), "Chilled water riser up, first floor", (RISE, 12.5, 8.3), "Chilled water to the cooling coil", (13.6, 12.5, 8.3), 80, (13.6, 9.1, 8.3), (X + 6.03, 9.1, 8.3), end)
+
+# Hot water: from the boiler through the separator and one of the pumps, along each corridor, and up to the coil
+warm.route(warm.port(boiler, (1.7, 13.75, 1.3), EAST, MADE, True, joint="flange"), "Hot water from the boiler", warm.port(separator, (2.45, 13.75, 1.3), WEST, MADE, False, joint="flange"))
+name, high, HOT_MAIN = "Hot water to the pumps", 2.45, 50
+taken, given = pumped(warm, ((hwp[0], 4.2), (hwp[1], 5.4)), MADE)
+before, after, branch = warm.tee(name, (4.2, 12.6, 1.9), EAST, DOWN, MADE, MADE)
+warm.route(warm.port(separator, (2.7, 13.5, 1.9), SOUTH, MADE, True, joint="flange"), name, (2.7, 12.6, 1.9), before)
+warm.route(branch, name, (4.2, 12.6, 0.44), taken[0])
+warm.route(after, name, (5.4, 12.6, 1.9), (5.4, 12.6, 0.44), taken[1])
+name, halves = "Hot water from the pumps", {}
+before, after, branch = warm.tee(name, (5.4, 9.6, high), EAST, DOWN, MADE, MADE, gives=(False, True, False))
+warm.route(given[0], name, (4.2, 9.6, 0.44), (4.2, 9.6, high), before)
+warm.route(given[1], name, (5.4, 9.6, 0.44), branch)
+for level, z, x in (("Ground floor", high, 13.95), ("First floor", HOLD, 13.45)):  # on the first floor it goes beside the duct in the shaft
+    halves[level] = warm.tee(f"Hot water main, {level.lower()}", (x, HOT_Y, z), EAST, NORTH, HOT_MAIN, HOT_MAIN, gives=(True, True, False))
+tap, on, ground = warm.tee(name, (13.95, 13.1, high), EAST, SOUTH, MADE, HOT_MAIN)
+warm.route(after, name, (9.0, 9.6, high), (9.0, 13.1, high), tap)
+warm.route(ground, "Hot water main, ground floor", halves["Ground floor"][2])
+low, high_up, upper = warm.tee("Hot water riser, first floor", (RISE, 13.1, HOLD), TOP, WEST, 65, HOT_MAIN)
+warm.route(on, name, (RISE, 13.1, high), "Hot water riser, ground floor", 65, low)
+warm.route(upper, "Hot water main, first floor", (13.45, 13.1, HOLD), halves["First floor"][2])
+nozzle(heating, (0.13, -0.18, 0.05), radius(HOT_MAIN), HOT)
+end = warm.port(heating, (X + 5.13, 9.42, 8.0), SOUTH, HOT_MAIN, False, joint="flange")
+warm.route(high_up, "Hot water riser, first floor", (RISE, 13.1, 8.0), "Hot water to the heating coil", (13.3, 13.1, 8.0), (13.3, 9.1, 8.0), (X + 5.13, 9.1, 8.0), end, size=HOT_MAIN)
 
 # In each room: a box that says how much air comes, with a small heater, its ducts, and a thermostat
-mains = {}
-for level, z in level_of.items():
-    for side, end in (("west", 2.6), ("east", 28.4)):
-        mains[level, side] = ducts(f"Supply main {side}, {level.lower()}", [(*AIR, z), (AIR[0], MID, z), (end, MID, z)], 0.5, 0.35, level)
-        flow("Supply air", risers[level], mains[level, side])
+boxes, units, taps = {}, {}, {}
+SMALL, OUTLET, REHEAT = (0.3, 0.25), (0.3, 0.2), 25
 for number, name, level, x0, x1, (y0, y1), people, wanted, glass, door, kind in ROOMS:
     if not people:
         continue
@@ -492,28 +520,33 @@ for number, name, level, x0, x1, (y0, y1), people, wanted, glass, door, kind in 
     if number == "1.02":
         x += 0.6
     air = round(max(size * 20, people * 50) / 50) * 50
-    side = "west" if x < AIR[0] else "east"
-    branch = ducts(f"Branch to VAV-{number}", [(x, MID + s * 0.25, z), (x, wall_y + s * 0.7, z)], 0.3, 0.25, level)
     away = lambda y, d: y if s > 0 else -y - d  # the box goes on from the corridor into the room
     vav_parts = [(box(-0.35, away(0, 1.0), -0.2, 0.7, 1.0, 0.4), CASE), (box(-0.38, away(0.36, 0.05), -0.22, 0.76, 0.05, 0.44), FRAME), (box(0.35, away(0.15, 0.32), -0.14, 0.2, 0.32, 0.28), GREEN), (box(-0.3, away(0.72, 0.2), -0.21, 0.6, 0.2, 0.42), HOT)]
-    vav = device("IfcAirTerminalBox", f"VAV-{number}", f"Air volume box {'250' if air > 1000 else '200'}", vav_parts, (x, wall_y + s * 0.7, z - base), level, "VARIABLEFLOWPRESSUREINDEPENDANT", "Variable_Air_Volume_Box_With_Reheat", text=f"Air for {name}", sets={"Pset_AirTerminalBoxTypeCommon": {"NominalAirFlowRate": air / 3600}})
-    hot = pipes(f"Hot water to VAV-{number}", [(x + 0.75, 7.85, z - 0.5), (x + 0.75, wall_y + s * 1.52, z - 0.5), (x + 0.3, wall_y + s * 1.52, z - 0.5)], 0.025, level, HOT)
-    end, spread = wall_y + s * 2.9, min((x1 - x0) / 2 - 1.1, 4.6)
-    count = 2 if spread < 3 else 3
-    out = ducts(f"Duct in {number}", [(x, wall_y + s * 1.7, z), (x, end, z)], 0.3, 0.2, level)
-    extra = duct([(x - spread, end, z), (x + spread, end, z)], 0.3, 0.2)
-    items = out.Representation.Representations[0]
-    items.Items = [*items.Items, *extra]
-    for item in extra:
-        new("IfcStyledItem", item, [SUPPLY], None)
-    diffusers = []
-    for i in range(count):
-        at = (x - spread + 2 * spread * i / (count - 1), end, z - base)
-        diffusers.append(put("IfcAirTerminal", f"Diffuser {number}-{i + 1}", [(box(-0.12, -0.12, -0.3, 0.24, 0.24, 0.25), SUPPLY), (box(-0.28, -0.28, -0.36, 0.56, 0.56, 0.06), CASE)], at, None, "DIFFUSER"))
-    run("spatial.assign_container", f, products=diffusers, relating_structure=spaces[number])
-    flow("Supply air", mains[level, side], branch, vav, out, diffusers)
-    flow("Hot water", hot_mains[level], hot, vav)
-    thermostat = device("IfcUnitaryControlElement", f"T-{number}", "Room unit with CO2", [(box(-0.09, 0, -0.06, 0.18, 0.03, 0.12), CASE), (box(-0.06, -0.004, -0.03, 0.12, 0.005, 0.07), DARK)], (door + 1.35, 6.17 if south else 8.32, 1.45), None, "THERMOSTAT", "Thermostat", maker="Example Controls", text=f"Room unit of {name}")
+    boxes[number] = vav = device("IfcAirTerminalBox", f"VAV-{number}", f"Air volume box {'250' if air > 1000 else '200'}", vav_parts, (x, wall_y + s * 0.7, z - base), level, "VARIABLEFLOWPRESSUREINDEPENDANT", "Variable_Air_Volume_Box_With_Reheat", text=f"Air for {name}", sets={"Pset_AirTerminalBoxTypeCommon": {"NominalAirFlowRate": air / 3600}})
+    side, air_in = 0 if x < AIR[0] else 1, supplied.port(vav, (x, wall_y + s * 0.7, z), (0, -s, 0), SMALL, False)
+    hot_in = warm.port(vav, (x + 0.2, wall_y + s * 1.52, z - 0.21), DOWN, REHEAT, False, joint="union")
+    taps.setdefault((level, side), []).append((x, s, number, air, air_in, hot_in))
+
+    # Behind the box: a diffuser below the duct in a large room, and one at each end
+    end, spread, title = wall_y + s * 2.9, min((x1 - x0) / 2 - 1.1, 4.6), f"Duct in {number}"
+
+    def diffuser(i, x, y, wide, neck, mouth):
+        w, d = neck if wide == "x" else neck[::-1]
+        one = put("IfcAirTerminal", f"Diffuser {number}-{i}", [(box(-w / 2, -d / 2, -0.3, w, d, 0.3 - mouth), SUPPLY), (box(-0.28, -0.28, -0.36, 0.56, 0.56, 0.06), CASE)], (x, y, z), None, "DIFFUSER")  # it stands in a room, so nothing adds the height of the storey
+        run("spatial.assign_container", f, products=[one], relating_structure=spaces[number])
+        return supplied.port(one, (x, y, z - mouth), TOP, neck, False, EAST if wide == "x" else NORTH)
+
+    last = supplied.port(vav, (x, wall_y + s * 1.7, z), (0, s, 0), OUTLET, True)
+    if spread >= 3:
+        before, after, under = supplied.tee(title, (x, wall_y + s * 2.25, z), (0, s, 0), DOWN, OUTLET, OUTLET)
+        supplied.route(last, title, before)
+        supplied.link(under, diffuser(3, x, wall_y + s * 2.25, "x", OUTLET, 0.15))
+        last = after
+    *both, into = supplied.tee(title, (x, end, z), EAST, (0, -s, 0), OUTLET, OUTLET, gives=(True, True, False))
+    supplied.route(last, title, into)
+    for i, (one, to) in enumerate(zip(both, (-1, 1))):
+        supplied.route(one, title, (x + to * spread, end, z), diffuser(i + 1, x + to * spread, end, "y", OUTLET, 0.2))
+    units[number] = thermostat = device("IfcUnitaryControlElement", f"T-{number}", "Room unit with CO2", [(box(-0.09, 0, -0.06, 0.18, 0.03, 0.12), CASE), (box(-0.06, -0.004, -0.03, 0.12, 0.005, 0.07), DARK)], (door + 1.35, 6.17 if south else 8.32, 1.45), None, "THERMOSTAT", "Thermostat", maker="Example Controls", text=f"Room unit of {name}")
     run("geometry.edit_object_placement", f, product=thermostat, matrix=np.array([[1, 0, 0, door + 1.35], [0, 1, 0, 6.17 if south else 8.32], [0, 0, 1, 1.45 + base], [0, 0, 0, 1]], float))
     run("spatial.assign_container", f, products=[thermostat], relating_structure=spaces[number])
     zones[number] = zone = run("root.create_entity", f, ifc_class="IfcZone", name=f"Zone {number}")
@@ -521,6 +554,30 @@ for number, name, level, x0, x1, (y0, y1), people, wanted, glass, door, kind in 
     called(zone, "https://w3id.org/rec#HVACZone")
     here = [spaces[number]] + [spaces[n] for n, of in (("0.04", "0.01"), ("1.04", "1.01")) if of == number]  # the corridor gets its air from the largest room
     run("group.assign_group", f, products=here, group=zone)
+
+# Along each corridor: a branch to each box, and the last one is the end of the main. It gets smaller where less air or water is left
+for (level, side), some in taps.items():
+    z, going, words = level_of[level], (WEST, EAST)[side], f"{('west', 'east')[side]}, {level.lower()}"
+    some.sort(key=lambda one: abs(one[0] - AIR[0]))
+    air_at, hot_at, water = splits[level][side], halves[level][side], HEIGHT[level] + 2.45
+    for i, (x, s, number, air, air_in, hot_in) in enumerate(some):
+        left, off, final = sum(one[3] for one in some[i:]), (0, s, 0), i == len(some) - 1
+        size = (next(w for w in (0.3, 0.35, 0.4, 0.45, 0.5) if left / 3600 <= 5.5 * w * MAIN[1] or w == 0.5), MAIN[1])
+        dn = 40 if len(some) - i > 2 else 32
+        duct_names, pipe_names = (f"Supply main {words}", f"Branch to VAV-{number}"), (f"Hot water main, {level.lower()}", f"Hot water to VAV-{number}")
+        there = hot_in.at
+        bends = [(x + 0.75, there[1], water), (there[0], there[1], water)]
+        if final:
+            supplied.route(air_at, duct_names[0], (x, MID, z), duct_names[1], air_in, size=SMALL)
+            warm.route(hot_at, pipe_names[0], (x + 0.75, HOT_Y, water), pipe_names[1], *bends, hot_in, size=REHEAT)
+            break
+        before, air_on, out = supplied.tee(duct_names[0], (x, MID, z), going, off, size, SMALL)
+        supplied.route(air_at, duct_names[0], before, size=size)
+        supplied.route(out, duct_names[1], air_in)
+        before, hot_on, out = warm.tee(pipe_names[0], (x + 0.75, HOT_Y, water), going, off, dn, REHEAT)
+        warm.route(hot_at, pipe_names[0], before, size=dn)
+        warm.route(out, pipe_names[1], *bends, hot_in)
+        air_at, hot_at = air_on, hot_on
 
 # What has power, and what makes it
 crac = device("IfcUnitaryEquipment", "CRAC-1", "Server room cooler 10", [(box(0, 0, 0, 0.9, 0.7, 1.95), CASE), (box(0.08, -0.02, 1.2, 0.74, 0.03, 0.6), DARK), (box(0.08, -0.02, 0.15, 0.74, 0.03, 0.3), DARK)], (12.4, 13.7, 0), "Ground floor", "AIRCONDITIONINGUNIT", "CRAC", text="Cools the server room by itself", sets={"Pset_Warranty": {"WarrantyPeriod": "P2Y", "PointOfContact": "service@air.example"}})
@@ -543,6 +600,120 @@ for i in range(3):
 weather = device("IfcUnitaryControlElement", "WS-1", "Weather mast", [(cylinder((0, 0, 0), 0.035, 2.6), FRAME), (box(-0.35, -0.02, 2.5, 0.7, 0.04, 0.04), FRAME), (cylinder((-0.33, 0, 2.54), 0.08, 0.16), CASE), (cylinder((0.33, 0, 2.54), 0.06, 0.1), DARK)], (28.4, 13.6, 0), ROOF, "WEATHERSTATION", "Weather_Station", maker="Example Controls", text="The weather on the roof")
 flow("Electricity", rows, inverter, board)
 members["Electricity"] += [meter, crac]
+
+# ---- The control room: an automation panel for each part of the building, the computer of the operator, and a cable from all that is measured or controlled ----
+
+OFFICE, TX, TY, UP = "0.09", 15.1, 6.65, 3.3  # the room, where the trays go up in the shaft, where they are in the corridors, and how high they hang
+
+
+def tray(name, points, storey, w=0.3, to=None):
+    """A cable tray along straight legs, with its cables in it."""
+    parts = []
+    for a, b in zip(points, points[1:]):
+        for width, thick, over, look in ((w, 0.03, 0, STEEL), (w * 0.62, 0.05, 0.03, CABLE)):
+            up = a[2] != b[2]
+            low = [min(a[0], b[0]) - width / 2, min(a[1], b[1]) - (thick / 2 - over if up else width / 2), min(a[2], b[2]) + (0 if up else over)]
+            size = [abs(a[0] - b[0]) + width, thick if up else abs(a[1] - b[1]) + width, abs(a[2] - b[2]) if up else thick]
+            parts.append((box(*low, *size), look))
+    one = put("IfcCableCarrierSegment", name, parts, (0, 0, -HEIGHT[storey]), storey, "CABLETRAYSEGMENT")
+    if to:
+        run("spatial.reference_structure", f, products=[one], relating_structure=storeys[to])
+    return one
+
+
+def conduit(name, points, storey):
+    return put("IfcCableCarrierSegment", name, [(p, CABLE) for p in tube(points, 0.03)], (0, 0, -HEIGHT[storey]), storey, "CONDUITSEGMENT")
+
+
+def wire(*chain):
+    """Connects one thing with the next, from a device to the computer. A signal goes both ways, so nothing here feeds anything."""
+    for a, b in zip(chain, chain[1:]):
+        for one in a if isinstance(a, list) else [a]:
+            for other in b if isinstance(b, list) else [b]:
+                out, into = run("system.add_port", f, element=one), run("system.add_port", f, element=other)
+                run("system.connect_port", f, port1=out, port2=into, direction="SOURCE")
+                for port, name in ((out, f"To {other.Name}"), (into, f"From {one.Name}")):
+                    port.Name, port.FlowDirection, port.PredefinedType, port.SystemType = name, "SOURCEANDSINK", "CABLECARRIER", "CONTROL"
+
+
+def where(one):
+    return [float(v) for v in ifcopenshell.util.placement.get_local_placement(one.ObjectPlacement)[:3, 3]]
+
+
+def wired(one, tray_of, bends, low, storey):
+    """The conduit of a device: from the tray to above it, and down to its top. All heights are above the storey."""
+    base, name = HEIGHT[storey], one.Name
+    above = bends[-1]
+    down = conduit(f"Conduit down to {name}", [(*above, base + low), (*above, base + UP)], storey)
+    if len(bends) > 1:
+        wire(one, down, conduit(f"Conduit to {name}", [(*p, base + UP) for p in bends], storey), tray_of)
+    else:
+        wire(one, down, tray_of)
+
+
+def office(one):
+    run("spatial.assign_container", f, products=[one], relating_structure=spaces[OFFICE])
+    return one
+
+
+panels = {}
+for i, (name, what, text) in enumerate((("AP-1", "plant", "Pumps, boiler, power and the server room"), ("AP-2", "roof", "Air handling unit, chiller and weather"), ("AP-3", "rooms", "Air volume boxes and room units"))):
+    front = [(box(0.38, 0.06, 1.35, 0.012, 0.48, 0.42), SCREEN), (box(0.385, 0.1, 1.5, 0.012, 0.28, 0.06), LIGHT), (box(0.38, 0.06, 0.2, 0.012, 0.48, 1.05), DARK)]
+    front += [(box(0.385, 0.1, 0.3 + j * 0.24, 0.014, 0.4, 0.1), CABLE if j % 2 else GREEN) for j in range(4)]
+    panels[what] = office(device("IfcController", name, "Automation panel 64", [(box(0, 0, 0, 0.38, 0.6, 2.0), CASE), *front], (13.14, 3.2 + i * 0.65, 0), "Ground floor", "PROGRAMMABLE", "BACnet_Controller", maker="Example Controls", text=text))
+screens = [part for i in range(2) for part in (
+    (box(0.12 + i * 0.68, 0.4, 0.24, 0.64, 0.04, 0.4), DARK), (box(0.14 + i * 0.68, 0.392, 0.26, 0.6, 0.01, 0.36), SCREEN), (box(0.36 + i * 0.68, 0.4, 0, 0.16, 0.1, 0.26), DARK),
+    (box(0.17 + i * 0.68, 0.386, 0.5, 0.3, 0.008, 0.08), LIGHT), (box(0.17 + i * 0.68, 0.386, 0.3, 0.2, 0.008, 0.16), GREEN), (box(0.42 + i * 0.68, 0.386, 0.3, 0.28, 0.008, 0.16), CABLE))]
+desktop = office(device("IfcCommunicationsAppliance", "BMS-1", "Operator computer", [(box(1.62, 0.1, 0, 0.2, 0.45, 0.45), DARK), (box(1.66, 0.095, 0.36, 0.12, 0.01, 0.03), LIGHT), *screens, (box(0.42, 0.08, 0, 0.5, 0.16, 0.02), DARK)], (14.47, 2.32, 0.76), "Ground floor", "COMPUTER", "Server", maker="Example Controls", text="All values of the building come here"))
+wall = [(box(0, 0, 0.85, 1.9, 0.06, 1.1), DARK), (box(0.04, -0.008, 0.89, 1.82, 0.01, 1.02), SCREEN), (box(0.3, 0, 0, 0.08, 0.06, 0.85), FRAME), (box(1.52, 0, 0, 0.08, 0.06, 0.85), FRAME), (box(0.1, -0.1, 0, 1.7, 0.4, 0.04), FRAME)]
+wall += [(box(0.12 + i * 0.45, -0.014, 1.5, 0.36, 0.008, 0.3), look) for i, look in enumerate((LIGHT, GREEN, GREEN, CABLE))] + [(box(0.12, -0.014, 1.0 + i * 0.13, 1.66 - i * 0.4, 0.008, 0.06), LIGHT) for i in range(3)]
+office(put("IfcAudioVisualAppliance", "Wall display", wall, (14.9, 5.7, 0.02), "Ground floor", "DISPLAY"))
+
+Z0, Z1F = UP, HEIGHT["First floor"] + UP
+corridor = {level: tray(f"Cable tray, {level.lower()}", [(2.2, TY, base + UP), (28.2, TY, base + UP)], level) for level, base in HEIGHT.items() if level != "Roof"}
+into = tray("Cable tray of the control room", [(TX, TY, Z0), (TX, 5.3, Z0), (13.4, 5.3, Z0), (13.4, 3.4, Z0)], "Ground floor")
+shaft = {level: tray(f"Cable tray to the shaft, {level.lower()}", [(TX, TY, HEIGHT[level] + UP), (TX, 9.2, HEIGHT[level] + UP)], level, 0.16) for level in corridor}
+rise = {"Ground floor": tray("Cable riser, ground floor", [(TX, 9.2, Z0), (TX, 9.2, Z1F)], "Ground floor", 0.16, "First floor"), "First floor": tray("Cable riser, first floor", [(TX, 9.2, Z1F), (TX, 9.2, 7.75)], "First floor", 0.16, ROOF)}
+top = tray("Cable tray to the shaft, roof", [(TX, 9.2, 7.75), (TX, 8.6, 7.75)], ROOF, 0.2)
+west, east = tray("Cable tray, roof west", [(TX, 8.6, 7.75), (3.5, 8.6, 7.75)], ROOF, 0.2), tray("Cable tray, roof east", [(TX, 8.6, 7.75), (28.4, 8.6, 7.75)], ROOF, 0.2)
+plant = tray("Cable tray, plant room", [(5.9, TY, Z0), (5.9, 13.4, Z0)], "Ground floor", 0.2)
+side = {"pumps": tray("Cable tray, pumps", [(4.2, 11.0, Z0), (8.1, 11.0, Z0)], "Ground floor", 0.16), "boiler": tray("Cable tray, boiler", [(1.5, 13.4, Z0), (5.9, 13.4, Z0)], "Ground floor", 0.16)}
+wire([west, east], top, rise["First floor"], rise["Ground floor"], shaft["Ground floor"], into), wire(corridor["First floor"], shaft["First floor"], rise["Ground floor"])
+wire(list(side.values()), plant, corridor["Ground floor"], into)
+for i, panel in enumerate(panels.values()):
+    down = conduit(f"Conduit down to {panel.Name}", [(13.33, 3.5 + i * 0.65, 2.0), (13.33, 3.5 + i * 0.65, UP)], "Ground floor")
+    wire(into, down, panel)
+data = put("IfcCableSegment", "Data cable to BMS-1", [(p, CABLE) for p in tube([(13.55, 5.0, 0.05), (13.55, 3.1, 0.05), (16.2, 3.1, 0.05), (16.2, 3.1, 0.8), (16.2, 2.85, 0.8)], 0.02)], (0, 0, 0), "Ground floor", "CABLESEGMENT")
+wire(list(panels.values()), data, desktop)
+
+for one in (*chw, *hwp):
+    wired(one, side["pumps"], [where(one)[:2]], 1.14, "Ground floor")
+wired(boiler, side["boiler"], [(1.5, 13.4)], 1.7, "Ground floor")
+wired(meter, side["boiler"], [(4.7, 13.4), (4.7, 14.17)], 1.7, "Ground floor")
+wired(inverter, plant, [(5.9, 13.4), (6.9, 13.4), (6.9, 14.5)], 1.8, "Ground floor")
+wired(crac, corridor["Ground floor"], [(12.85, TY), (12.85, 14.05)], 1.95, "Ground floor")
+for one, x, z, end in ((intake, 3.53, 8.75, 9.7), (outlet, 3.6, 10.5, 9.7), (filters, 4.9, 8.75, 9.72), (wheel, 6.8, 9.4, 9.62), (heating, 8.4, 9.2, 9.62), (cooling, 9.55, 9.2, 9.62), (supply, 11.4, 8.75, 9.95), (extract, 11.55, 10.6, 9.98), (ahu, 12.6, 9.4, 9.62)):
+    wire(one, conduit(f"Conduit to {one.Name}", [(x, 8.6, 7.8), (x, 9.52, 7.8), (x, 9.52, z), (x, end, z)], ROOF), west)
+wire(chiller, conduit("Conduit to CH-1", [(22.0, 8.6, 7.8), (22.0, 9.3, 7.8), (22.0, 9.3, 8.4), (22.0, 9.42, 8.4)], ROOF), east)
+wire(weather, conduit("Conduit to WS-1", [(28.4, 8.6, 7.8), (28.4, 13.52, 7.8), (28.4, 13.52, 9.4), (28.4, 13.6, 9.4)], ROOF), east)
+for number, box_of in boxes.items():
+    level = "Ground floor" if number[0] == "0" else "First floor"
+    base, (x, y, _) = HEIGHT[level], where(box_of)
+    s = -1 if y < TY else 1
+    wire(box_of, conduit(f"Conduit to {box_of.Name}", [(x + 0.45, TY, base + UP), (x + 0.45, y + s * 0.31, base + UP), (x + 0.45, y + s * 0.31, base + 3.08)], level), corridor[level])
+    one = units[number]
+    x, y, _ = where(one)
+    wired(one, corridor[level], [(x, TY), (x, y - 0.02 if s < 0 else y + 0.04)], 1.51, level)
+
+PARTS = {"plant": [*chw, *hwp, boiler, meter, inverter, crac], "roof": [ahu, intake, filters, wheel, heating, cooling, supply, extract, outlet, chiller, weather], "rooms": [*boxes.values(), *units.values()]}
+for what, some in PARTS.items():
+    group = run("system.add_system", f, ifc_class="IfcDistributionSystem")
+    group.Name, group.PredefinedType = f"Controls of the {what}", "CONTROL"
+    run("system.assign_system", f, products=[panels[what], *some], system=group)
+carriers = [one for one in f.by_type("IfcCableCarrierSegment")] + [data, desktop]
+group = run("system.add_system", f, ifc_class="IfcDistributionSystem")
+group.Name, group.PredefinedType = "Control cables", "CONTROL"
+run("system.assign_system", f, products=carriers, system=group)
 for name, some in members.items():
     run("system.assign_system", f, products=[one for one in some if one.is_a("IfcDistributionElement")], system=systems[name])
 run("system.assign_system", f, products=[ahu], system=systems["Supply air"])

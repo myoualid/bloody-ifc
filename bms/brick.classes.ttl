@@ -8,6 +8,8 @@ brick:AHU rdfs:subClassOf brick:Air_Handling_Unit,
 
 brick:Air_System rdfs:subClassOf brick:Heating_Ventilation_Air_Conditioning_System .
 
+brick:BACnet_Controller rdfs:subClassOf brick:Controller .
+
 brick:Breaker_Panel rdfs:subClassOf brick:Electrical_Equipment .
 
 brick:Building_Electrical_Meter rdfs:subClassOf brick:Building_Meter,
@@ -85,6 +87,8 @@ brick:Return_Air_Temperature_Sensor rdfs:subClassOf brick:Air_Temperature_Sensor
 
 brick:Return_Fan rdfs:subClassOf brick:Fan .
 
+brick:Server rdfs:subClassOf brick:ICT_Hardware .
+
 brick:Solar_Irradiance_Sensor rdfs:subClassOf brick:Sensor .
 
 brick:Supply_Air_Flow_Sensor rdfs:subClassOf brick:Air_Flow_Sensor .
@@ -148,6 +152,8 @@ brick:Collection rdfs:subClassOf brick:Entity,
 
 brick:Computer_Room_Air_Conditioning rdfs:subClassOf brick:HVAC_Equipment .
 
+brick:Controller rdfs:subClassOf brick:ICT_Equipment .
+
 brick:Damper_Command rdfs:subClassOf brick:Command .
 
 brick:Differential_Pressure_Sensor rdfs:subClassOf brick:Pressure_Sensor .
@@ -160,7 +166,7 @@ brick:Filter rdfs:subClassOf brick:HVAC_Equipment .
 
 brick:Flow_Setpoint rdfs:subClassOf brick:Setpoint .
 
-brick:ICT_Equipment rdfs:subClassOf brick:Equipment .
+brick:ICT_Hardware rdfs:subClassOf brick:ICT_Equipment .
 
 brick:Natural_Gas_Boiler rdfs:subClassOf brick:Boiler .
 
@@ -225,6 +231,8 @@ brick:Water_Pump rdfs:subClassOf brick:Pump .
 brick:Water_System rdfs:subClassOf brick:Heating_Ventilation_Air_Conditioning_System .
 
 brick:Water_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor .
+
+brick:ICT_Equipment rdfs:subClassOf brick:Equipment .
 
 brick:Status rdfs:subClassOf brick:Point .
 

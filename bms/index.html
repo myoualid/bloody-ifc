@@ -3,6 +3,7 @@
 This file was generated with the assistance of an AI coding tool.
 
 The desk of the people who run the Harbour Lab, an invented building. It joins an .ifcdata, a Brick graph and time series: README.md says how.
+It looks like the example of IfcViewer: the model has the whole window, and the bars and the panel float on it.
 -->
 <html lang="en">
 <head>
@@ -14,47 +15,48 @@ The desk of the people who run the Harbour Lab, an invented building. It joins a
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header>
-  <a id="brand" href="https://myoualid.github.io/bloody-ifc/" aria-label="Bloody IFC" title="Bloody IFC"><svg viewBox="0 0 5 5" aria-hidden="true"><path fill="#007a5a" d="M0 0h2v2H0zM3 3h2v2H3z"/><path fill="#b5c5c0" d="M0 3h2v2H0z"/><path fill="#d98c00" d="M3 0h2v2H3z"/></svg></a>
-  <h1>Harbour Lab</h1>
-  <div id="clock"><output id="time"></output><span id="date"></span></div>
-  <div class="group" role="group" aria-label="How fast the day goes">
-    <button data-speed="0" title="Stop the clock" aria-label="Stop the clock"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z"/></svg></button>
-    <button data-speed="1" title="One minute goes by in a second">1 min/s</button>
-    <button data-speed="10" title="Ten minutes go by in a second">10 min/s</button>
+<canvas id="canvas" aria-label="The building in 3D. The lists have the same rooms and devices."></canvas>
+<svg id="edges" aria-hidden="true"></svg>
+<div id="tags"></div>
+<main id="system" hidden></main>
+
+<div id="hud">
+  <div class="top">
+    <header id="head" class="bar glass"><div><h1>Harbour Lab</h1><small id="date"></small></div><button data-list="sources" class="icon" title="Where the data comes from" aria-label="Where the data comes from"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg></button></header>
+    <nav id="tiles" class="glass" aria-label="The building now"></nav>
+    <nav id="mode" class="bar glass" aria-label="View"><button data-view="building">Building</button><button data-view="system">System</button><button data-list="find" class="icon" title="Find a room or a device ( / )" aria-label="Find a room or a device"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20 20"/></svg></button></nav>
   </div>
-  <div id="facts"></div>
-  <button id="openSources">Sources</button>
-</header>
 
-<aside id="left">
-  <section aria-labelledby="needs"><h2 id="needs">Needs attention</h2><ul id="alarms" aria-live="polite"></ul></section>
-  <section id="lists">
-    <div class="tabs" role="tablist" aria-label="What the list shows"><button role="tab" id="tabRooms" aria-controls="list" data-list="rooms">Rooms</button><button role="tab" id="tabThings" aria-controls="list" data-list="things">Equipment</button></div>
-    <div id="list" role="tabpanel"></div>
-  </section>
-</aside>
+  <aside id="side" class="glass" aria-labelledby="title" hidden>
+    <header>
+      <button id="back" class="icon" aria-label="Back to the list"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
+      <h2 id="title" tabindex="-1"></h2>
+      <button id="close" class="icon" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+    </header>
+    <div id="details"></div>
+  </aside>
 
-<main id="stage">
-  <canvas id="canvas" aria-label="The building in 3D. The lists have the same rooms and devices."></canvas>
-  <div id="tags"></div>
-  <div id="system" hidden></div>
-  <div id="tools">
-    <div class="group" role="group" aria-label="View"><button data-view="building">Building</button><button data-view="system">System</button></div>
-    <div class="group only3d" role="group" aria-label="What the colour of a room says"><button data-look="warmth">Temperature</button><button data-look="co2">CO₂</button><button data-look="air">Air</button></div>
-    <button id="lift" class="only3d" aria-pressed="true" title="Lift the storeys apart">Open</button>
-    <button id="trace" class="only3d" aria-pressed="false" title="Show only what comes to the selected thing and what goes from it">Connections</button>
-    <button id="home" class="only3d" title="Go back to the whole building">See all</button>
+  <nav id="levels" class="glass only3d" aria-label="What the building shows"></nav>
+
+  <div class="bottom">
+    <div id="corner" class="only3d">
+      <div id="legend" class="glass"></div>
+      <nav class="bar glass" aria-label="Building"><button id="lift" class="icon" aria-pressed="true" title="Lift the storeys apart" aria-label="Lift the storeys apart"><svg viewBox="0 0 24 24"><path d="M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg></button><button id="home" class="icon" title="See all of it" aria-label="See all of it"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></nav>
+    </div>
+    <div class="middle">
+      <p id="state" class="glass" role="status">Loading the building</p>
+      <p id="toast" class="glass" role="status"></p>
+      <section id="follow" class="glass" aria-label="What was done last" hidden></section>
+      <div id="day" class="bar glass" role="group" aria-label="The day">
+        <button id="play" class="icon"><svg viewBox="0 0 24 24"><path/></svg></button>
+        <button id="faster" class="icon" title="Ten times faster" aria-label="Ten times faster"><svg viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></svg></button>
+        <output id="time"></output>
+        <div id="track"><div id="marks"></div><input id="slider" type="range" step="1" aria-label="Look at an earlier time"></div>
+        <button id="now" hidden>Now</button>
+      </div>
+    </div>
   </div>
-  <div id="legend" class="only3d"></div>
-  <p id="state" role="status">Loading the building</p>
-</main>
-
-<aside id="panel" aria-label="Details"></aside>
-
-<footer id="day"></footer>
-
-<dialog id="sources" aria-labelledby="sourcesTitle"></dialog>
-<p id="toast" role="status"></p>
+</div>
+<div id="hint" class="glass" hidden></div>
 </body>
 </html>

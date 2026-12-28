@@ -12,15 +12,20 @@ import { MINUTES, simulate } from './simulation.js';
 export { MINUTES };
 export const DAY = '2026-07-14'; // the invented day of the values
 const LAYER = 'Operations';
+export const FAR = 1.5; // so many °C from what is wanted is too warm or too cold
+const [OPENS, CLOSED] = [420, 1110]; // people are here between these minutes
+export const VISIT = 40; // minutes until a technician has repaired something
 const POINT_LINK = 'ref:hasExternalReference';
 const UNITS = { DEG_C: ['°C', 1], PERCENT: ['%', 0], 'M3-PER-HR': ['m³/h', 0], 'L-PER-SEC': ['l/s', 2], KiloW: ['kW', 1], PPM: ['ppm', 0], PA: ['Pa', 0], 'W-PER-M2': ['W/m²', 0], NUM: ['', 0] };
 
 /** "Chilled water pump" of `brick:Chilled_Water_Pump`. */
-const LONG = { 'brick:AHU': 'Air handling unit', 'brick:CRAC': 'Computer room air conditioner' };
+const LONG = { 'brick:BACnet_Controller': 'Automation panel', 'brick:Server': 'Computer of the control room', 'brick:PV_Panel': 'Solar panels', 'brick:AHU': 'Air handling unit', 'brick:CRAC': 'Computer room air conditioner' };
 export const named = kind => { const words = LONG[kind] ?? kind.replace(/^\w+:/, '').replaceAll('_', ' ').replace(/(?<=[a-z])(?=[A-Z])/g, ' '); return words === words.toUpperCase() ? words : words[0] + words.slice(1).toLowerCase().replace('co2', 'CO₂'); };
 export const clock = minute => `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(Math.floor(minute % 60)).padStart(2, '0')}`;
 const join = (...parts) => { const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0)); let at = 0; for (const part of parts) { all.set(part, at); at += part.length; } return all; };
 const plain = value => value?.wrappedValue ?? value;
+/** The name of a device in the ids of its series and of what people do: "air-filter" of "Air filter". */
+export const idOf = thing => thing.name.toLowerCase().replaceAll(' ', '-');
 
 /** A new GlobalId: 128 bits by chance, in the 64 letters of IFC. */
 function newGuid() {
@@ -49,28 +54,15 @@ export class Facility {
     one.graph.read(brick);
     one.statements = one.graph.size; // without the classes
     one.graph.read(classes);
-    one.base = model.length;
     one.saves = saves;
     one.events = events;
     one.bytes = join(model, ...saves);
-    one.reads = { count: 0, bytes: 0 };
-    one.file = await ifcdata.open({ size: one.bytes.length, read: (at, into) => {
-      into.set(one.bytes.subarray(at, at + into.length));
-      one.reads.count++;
-      one.reads.bytes += into.length;
-    } });
+    one.file = await ifcdata.open({ size: one.bytes.length, read: (at, into) => into.set(one.bytes.subarray(at, at + into.length)) });
     one.#things();
     one.#rooms();
     one.#pipes();
     one.run();
     return one;
-  }
-
-  /** What a question read of the .ifcdata. */
-  cost(question) {
-    const { count, bytes } = this.reads;
-    const answer = question();
-    return { answer, count: this.reads.count - count, bytes: this.reads.bytes - bytes };
   }
 
   // ---- What each device does, from Brick ----
@@ -89,6 +81,8 @@ export class Facility {
       thing.parts = some(graph.all(node, 'brick:hasPart'));
       thing.feeds = some(graph.all(node, 'brick:feeds'));
       thing.fedBy = some(graph.from('brick:feeds', node));
+      thing.controls = some(graph.all(node, 'brick:controls'));
+      thing.panel = some(graph.from('brick:controls', node))[0];
       thing.zones = graph.all(node, 'brick:feeds').filter(other => graph.kind(other) === 'rec:HVACZone');
     }
     for (const thing of this.things.values()) thing.place = graph.one((thing.whole ?? thing).node, 'brick:hasLocation');
@@ -126,12 +120,13 @@ export class Facility {
       const zone = graph.from('brick:hasPart', node)[0];
       const [[, , , [x, y, z]], solid] = [placeOf(space.ObjectPlacement), space.Representation.Representations[0].Items[0]];
       const { XDim: width, YDim: depth } = solid.SweptArea;
+      const inside = space.ContainsElements.flatMap(rel => rel.RelatedElements).map(one => one.GlobalId);
       return {
         node, guid, name: graph.one(node, 'rdfs:label'), number: graph.one(reference, 'ref:ifcName'), storey: space.Decomposes[0].RelatingObject.Name,
         floor: space.HasCoverings[0].RelatedCoverings[0].GlobalId, middle: [x + width / 2, y + depth / 2, z], size: [width, depth],
         unit: [...this.things.values()].find(thing => thing.place === node && this.isA(thing, 'Thermostat')), devices: [...this.things.values()].filter(thing => thing.place === node),
         vav: zone && this.things.get(graph.from('brick:feeds', zone)[0]), zone,
-        ends: space.ContainsElements.flatMap(rel => rel.RelatedElements).filter(one => one.isA('IfcAirTerminal')).map(one => one.GlobalId),
+        inside, ends: inside.filter(guid => file.byGuid(guid).isA('IfcAirTerminal')),
         ...this.#facts(space),
       };
     }).sort((a, b) => a.number.localeCompare(b.number));
@@ -160,15 +155,17 @@ export class Facility {
     return Object.fromEntries(all.map(set => [set.Name, Object.fromEntries((set.HasProperties ?? set.Quantities).map(one => [one.Name, set.HasProperties ? plain(one.NominalValue) : plain(one[3])]))]));
   }
 
-  // ---- Which duct or pipe goes where, from the ports in the model ----
+  // ---- Which duct, pipe or cable goes where, from the ports in the model ----
 
   #pipes() {
     this.to = new Map();
     this.back = new Map();
+    this.wires = new Map(); // a signal goes both ways, and it feeds nothing: so the cables are apart
     const element = port => port.Nests[0].RelatingObject.GlobalId;
     for (const rel of this.file.byType('IfcRelConnectsPorts')) {
       const [a, b] = [element(rel.RelatingPort), element(rel.RelatedPort)];
-      for (const [map, from, to] of [[this.to, a, b], [this.back, b, a]]) map.set(from, [...(map.get(from) ?? []), to]);
+      const cable = rel.RelatingPort.SystemType === 'CONTROL';
+      for (const [map, from, to] of cable ? [[this.wires, a, b], [this.wires, b, a]] : [[this.to, a, b], [this.back, b, a]]) map.set(from, [...(map.get(from) ?? []), to]);
     }
   }
 
@@ -187,30 +184,44 @@ export class Facility {
   /** The same for one thing: all that comes to it, and all that goes from it. */
   ways(guids) { return new Set([...this.#reach(guids, this.back), ...this.#reach(guids, this.to)]); }
 
-  /** What the view has to know to open the building: the storey of each element, what goes through two of them, and what turns. */
+  /** The way of the signal from a device to the computer in the control room: its conduit, the trays, its automation panel. */
+  signal(guid) {
+    const goal = this.desk.guid, panel = this.byGuid.get(guid)?.panel?.guid;
+    const find = (from, to) => {
+      const before = new Map([[from, null]]);
+      for (const one of before.keys()) {
+        if (one === to) { const way = []; for (let at = one; at; at = before.get(at)) way.push(at); return way.reverse(); }
+        for (const next of this.wires.get(one) ?? []) if (!before.has(next) && (next === to || !this.byGuid.has(next))) before.set(next, one); // not through another device
+      }
+      return [];
+    };
+    return [...new Set(panel && panel !== goal ? [...find(guid, panel), ...find(panel, goal)] : guid === goal ? [guid] : find(guid, goal))];
+  }
+
+  get desk() { return [...this.things.values()].find(thing => this.isA(thing, 'Server')); }
+
+  /** What the view has to know to open the building: the storey of each element, what gets low, what hangs on that, and what turns. */
   parts() {
     const { file } = this;
     const storeys = file.byType('IfcBuildingStorey').sort((a, b) => a.Elevation - b.Elevation);
     const levels = storeys.map(one => ({ name: one.Name, z: one.Elevation }));
-    const [level, risers, turns] = [new Map(), new Map(), new Map()];
+    const [level, turns] = [new Map(), new Map()];
     const add = (one, number) => {
       level.set(one.GlobalId, number);
       for (const rel of one.IsDecomposedBy ?? []) for (const part of rel.RelatedObjects) add(part, number);
       for (const rel of one.ContainsElements ?? []) for (const part of rel.RelatedElements) add(part, number);
     };
-    storeys.forEach((storey, number) => {
-      add(storey, number);
-      for (const rel of storey.ReferencesElements) for (const one of rel.RelatedElements) {
-        const heights = one.Representation.Representations[0].Items.flatMap(item => (item.isA('IfcSweptDiskSolid') ? item.Directrix.Points.CoordList.map(point => point[2]) : [item.Position.Location.Coordinates[2], item.Position.Location.Coordinates[2] + item.Depth]));
-        risers.set(one.GlobalId, { to: number, low: Math.min(...heights), high: Math.max(...heights) });
-      }
-    });
+    storeys.forEach(add);
     const low = new Set(['IfcWall', 'IfcDoor', 'IfcWindow', 'IfcUnitaryControlElement'].flatMap(name => file.byType(name)).filter(one => level.get(one.GlobalId) < levels.length - 1).map(one => one.GlobalId));
     for (const thing of this.things.values()) if (this.isA(thing, 'Fan') || this.isA(thing, 'Heat_Wheel')) {
       const [, , axis, origin] = placeOf(file.byGuid(thing.guid).ObjectPlacement);
       turns.set(thing.guid, { thing, axis, origin });
     }
-    return { levels, level, risers, low, turns };
+    // of which kind each duct, pipe and cable is, with the devices that hang between them
+    const kind = new Map();
+    for (const name of ['IfcFlowSegment', 'IfcFlowFitting', 'IfcAirTerminal', 'IfcAirTerminalBox']) for (const one of file.byType(name)) kind.set(one.GlobalId, one.isA('IfcPipeSegment') || one.isA('IfcPipeFitting') ? 'water' : ['IfcCableCarrierSegment', 'IfcCableCarrierFitting', 'IfcCableSegment', 'IfcCableFitting'].some(cable => one.isA(cable)) ? 'cables' : 'air');
+    const hangs = new Set([...low].flatMap(guid => this.wires.get(guid) ?? [])); // the conduit of a room unit ends where that is
+    return { levels, level, low, hangs, kind, turns };
   }
 
   whereIs(thing) { return placeOf(this.file.byGuid(thing.guid).ObjectPlacement)[3]; }
@@ -219,14 +230,46 @@ export class Facility {
 
   /** Runs the day with all that people did. */
   run() {
-    const rooms = this.served.map(({ vav, unit, ...room }) => ({ ...room, vav: vav.name.toLowerCase(), unit: unit.name.toLowerCase() }));
-    this.series = simulate(rooms, this.events);
+    this.asked = this.served.map(({ vav, unit, ...room }) => ({ ...room, vav: vav.name.toLowerCase(), unit: unit.name.toLowerCase() }));
+    this.series = simulate(this.asked, this.events);
     this.#watch();
   }
 
-  act(event) {
-    this.events.push(event);
+  act(...events) {
+    this.events.push(...events);
     this.run();
+  }
+
+  /** The day as it would be with these events, to compare it with the day as it is. */
+  #with(events) { return simulate(this.asked, [...this.events, ...events]); }
+
+  /** How far a room is from what is wanted, in °C. */
+  gap(room, minute, series = this.series) {
+    const read = name => series.get(this.point(room.unit, name).series)[Math.floor(minute)];
+    return read('Zone_Air_Temperature_Sensor') - read('Target_Zone_Air_Temperature_Setpoint');
+  }
+
+  /** From which minute on a room is near enough to what is wanted, and stays there for a while. Null: not on this day. */
+  #back(room, minute, series, near) {
+    for (let at = Math.floor(minute), good = 0; at < CLOSED; at++) {
+      good = this.gap(room, at, series) <= near && this.gap(room, at, series) >= -near ? good + 1 : 0;
+      if (good === 10) return at - 9;
+    }
+    return null;
+  }
+
+  /** What comes of an action: when each of these rooms is back, how many are too warm then, and how many without it. */
+  forecast(events, rooms, minute, near = FAR) {
+    const [next, as] = [this.#with(events), this.series];
+    const back = new Map(rooms.map(room => [room, this.#back(room, minute, next, near)]));
+    const known = [...back.values()].filter(at => at !== null);
+    const all = known.length ? Math.max(...known) : null;
+    const warm = (series, at) => this.served.filter(room => this.gap(room, at, series) > FAR).length;
+    const hours = Array.from({ length: Math.max(1, Math.ceil((CLOSED - minute) / 15)) }, (_, i) => Math.min(CLOSED - 1, Math.floor(minute) + i * 15));
+    const both = hours.map(at => ({ at, with: warm(next, at), without: warm(as, at) }));
+    const most = name => { const one = both.reduce((most, one) => (one[name] > most[name] ? one : most)); return { at: one.at, count: one[name] }; };
+    const worse = both.reduce((most, one) => (one.with - one.without > most.with - most.without ? one : most)); // when the action does the most harm
+    return { back, all, missing: rooms.length - known.length, with: most('with'), without: most('without'), worse };
   }
 
   value(point, minute) { return point && this.series.get(point.series)[Math.floor(minute)]; }
@@ -264,26 +307,30 @@ export class Facility {
     }
     for (const room of this.served) {
       const [is, wanted] = [at(room.unit, 'Zone_Air_Temperature_Sensor'), at(room.unit, 'Target_Zone_Air_Temperature_Setpoint')];
-      watch('warm', room, minute => minute > 420 && minute < 1110 && is(minute) - wanted(minute) > 1.5, 8);
+      watch('warm', room, minute => minute > OPENS && minute < CLOSED && is(minute) - wanted(minute) > FAR, 8);
     }
   }
 
   /** The alarms of this minute: the important ones first, then the new ones, so that they keep their places. A room that is too warm belongs to what causes it, if Brick leads there. */
   alarms(minute) {
     const now = Math.floor(minute);
-    const active = this.watched.filter(({ since, wait }) => since[now] >= 0 && now - since[now] >= wait).map(one => ({ ...one, since: one.since[now], rooms: [] }));
+    const active = this.watched.filter(({ kind, since, wait }) => since[now] >= 0 && (kind === 'warm' || now - since[now] >= wait)).map(one => ({ ...one, since: one.since[now], rooms: [] }));
     const causes = active.filter(one => one.kind !== 'warm');
     const alone = [];
     for (const one of active.filter(each => each.kind === 'warm')) {
       const near = [one.thing.vav, ...this.upstream(one.thing.vav)]; // near ones first
-      const cause = causes.filter(({ kind, thing }) => kind !== 'full' && near.includes(thing)).sort((a, b) => near.indexOf(a.thing) - near.indexOf(b.thing))[0];
+      const cause = causes.filter(({ kind, thing, since }) => kind !== 'full' && since <= one.since && near.includes(thing)) // a cause is there before the room gets warm
+        .sort((a, b) => near.indexOf(a.thing) - near.indexOf(b.thing))[0];
       if (cause) cause.rooms.push(one.thing);
-      else alone.push(one);
+      else if (now - one.since >= one.wait) alone.push(one); // without a cause it can be over in a moment
     }
     const say = (thing, name) => this.say(this.point(thing, name), now);
     return [...causes, ...alone].map(one => {
       const { kind, thing, rooms, since } = one;
-      const base = { key: `${kind} ${thing.node}`, kind, thing, rooms, since, level: 'alarm' };
+      const id = idOf(thing);
+      const visit = this.events.find(event => event.what === 'repair' && event.id === id && event.at > now && event.sent <= now);
+      const repaired = this.events.find(event => event.what === 'repair' && event.id === id && event.at <= now && event.at >= since); // it needs a few minutes to get where it has to be
+      const base = { key: `${kind} ${thing.node}`, kind, thing, rooms, since, visit, level: repaired ? 'notice' : 'alarm', repair: kind !== 'warm' && !visit && !repaired && { what: 'repair', id } };
       if (kind === 'stopped') {
         const [target] = thing.feeds;
         const others = target.fedBy.filter(other => other !== thing && other.kind === thing.kind);
@@ -292,12 +339,56 @@ export class Facility {
         const serves = [...this.downstream(thing)].filter(other => other.zones.length).length;
         return { ...base, level: helper ? 'notice' : 'alarm', title: `${thing.name} stopped`,
           text: helper ? `${helper.name} has taken over.` : `It is switched on but does not run, so the ${target.name.toLowerCase()} gets no water. ${serves} rooms depend on it.`,
-          action: !helper && spare && { label: `Start ${spare.name}`, event: { what: 'switch', id: spare.name.toLowerCase(), value: 1 } }, fix: 'New bearing, and tested' };
+          action: !helper && spare && { label: `Start ${spare.name}`, thing: spare, event: { what: 'switch', id: idOf(spare), value: 1 } }, fix: 'New bearing, and tested' };
       }
-      if (kind === 'stuck') return { ...base, title: `Damper of ${thing.name} is stuck`, text: `It is ${say(thing, 'Damper_Position_Sensor')} open. The controller wants ${say(thing, 'Damper_Position_Command')}.`, fix: 'New actuator for the damper' };
+      if (kind === 'stuck') return { ...base, title: `Damper of ${thing.name} ${repaired ? 'moves again' : 'is stuck'}`, text: `${repaired ? `Repaired at ${clock(repaired.at)}. ` : ''}It is ${say(thing, 'Damper_Position_Sensor')} open. The controller wants ${say(thing, 'Damper_Position_Command')}.`, fix: 'New actuator for the damper' };
       if (kind === 'full') return { ...base, level: 'notice', title: 'Air filter is full', text: `The pressure drop is ${say(thing, 'Filter_Differential_Pressure_Sensor')}. The limit of this filter is ${thing.limit} Pa.`, fix: 'Changed the filter bags' };
-      return { ...base, level: 'notice', title: `${thing.name} is too warm`, text: `It is ${say(thing.unit, 'Zone_Air_Temperature_Sensor')}, and ${say(thing.unit, 'Target_Zone_Air_Temperature_Setpoint')} is wanted. All devices that serve it work.` };
+      const pumps = [...this.upstream(thing.vav)].filter(other => this.isA(other, 'Chilled_Water_Pump'));
+      const dry = !pumps.some(other => this.value(this.point(other, 'On_Off_Status'), now));
+      const spare = dry && pumps.sort((a, b) => a.name.localeCompare(b.name)).at(-1);
+      return { ...base, level: 'notice', action: spare && { label: `Start ${spare.name}`, thing: spare, event: { what: 'switch', id: idOf(spare), value: 1 } }, title: `${thing.name} is too warm`, text: `It is ${say(thing.unit, 'Zone_Air_Temperature_Sensor')}, and ${say(thing.unit, 'Target_Zone_Air_Temperature_Setpoint')} is wanted. ${dry ? 'No chilled water pump runs.' : 'All devices that serve it work.'}` };
     }).sort((a, b) => (a.level === 'notice') - (b.level === 'notice') || b.since - a.since);
+  }
+
+  /** What happened on this day until now, the last first: each trouble with its end, and what people did. */
+  history(minute) {
+    const now = Math.floor(minute), all = [];
+    const ends = { stopped: 'runs again', stuck: 'moves again', full: 'is changed' };
+    for (const { kind, thing, since, wait } of this.watched) {
+      if (kind === 'warm') continue;
+      for (let at = 1; at <= now; at++) {
+        if (since[at] >= 0 && at - since[at] === wait) all.push({ at: since[at], thing, level: kind === 'full' ? 'notice' : 'alarm', what: { stopped: `${thing.name} stopped`, stuck: `Damper of ${thing.name} is stuck`, full: 'Air filter is full' }[kind] });
+        if (since[at] < 0 && since[at - 1] >= 0 && at - 1 - since[at - 1] >= wait && this.events.find(event => event.what === 'repair' && event.id === idOf(thing) && Math.abs(event.at - at) < 20)) all.push({ at, thing, level: 'good', what: `${kind === 'stuck' ? `Damper of ${thing.name}` : thing.name} ${ends[kind]}` });
+      }
+    }
+    const devices = new Map([...this.things.values()].map(thing => [idOf(thing), thing]));
+    for (const { at, sent, what, id, value, who } of this.events) {
+      const thing = devices.get(id);
+      if (what === 'repair') { if (sent < at && sent <= now) all.push({ at: sent, thing, who, what: `Technician sent to ${thing.name}` }); } else if (at <= now) all.push({ at, thing: thing.room ?? thing, who, what: what === 'want' ? `${thing.room.name} set to ${value.toFixed(1)} °C` : `${thing.name} switched ${value ? 'on' : 'off'}` });
+    }
+    return all.sort((a, b) => b.at - a.at);
+  }
+
+  /** Where the power goes at a minute, in kW: the devices that say it, and the rest. */
+  power(minute) {
+    const read = some => some.reduce((sum, thing) => sum + this.value(this.point(thing, 'Electric_Power_Sensor'), minute), 0);
+    const all = [...this.things.values()], the = (...names) => all.filter(thing => names.some(name => this.isA(thing, name)));
+    const [grid, solar] = [read(the('Building_Electrical_Meter')), read(the('Inverter'))];
+    const uses = [['Chiller', the('Chiller')], ['Fans', the('AHU').flatMap(one => one.parts.filter(part => this.isA(part, 'Fan')))], ['Pumps', the('Pump')], ['Server room', the('CRAC')]].map(([name, things]) => ({ name, things, value: read(things) }));
+    const used = grid + solar;
+    return { grid, solar, used, uses: [...uses, { name: 'Light and sockets', things: [], value: Math.max(0, used - uses.reduce((sum, one) => sum + one.value, 0)) }] };
+  }
+
+  /** The energy of the day until a minute, in kWh, and the highest power from the grid. */
+  energy(minute) {
+    let [bought, solar, peak, peakAt] = [0, 0, 0, 0];
+    for (let at = 0; at <= minute; at++) {
+      const one = { grid: this.series.get('em-1/electric_power_sensor')[at], solar: this.series.get('inv-1/electric_power_sensor')[at] };
+      bought += Math.max(0, one.grid) / 60;
+      solar += one.solar / 60;
+      if (one.grid > peak) [peak, peakAt] = [one.grid, at];
+    }
+    return { bought, solar, peak, peakAt };
   }
 
   // ---- What was built, and what people wrote down ----
@@ -318,7 +409,7 @@ export class Facility {
       Capacity: sets.Pset_ChillerTypeCommon && `${sets.Pset_ChillerTypeCommon.ChillerCapacity / 1000} kW`, 'Pressure drop, new': sets.Pset_FilterTypeCommon && `${sets.Pset_FilterTypeCommon.InitialResistance} Pa`,
       'Pressure drop, limit': sets.Pset_FilterTypeCommon && `${sets.Pset_FilterTypeCommon.FinalResistance} Pa`,
     };
-    return { isA: entity.isA(), id: entity.id(), name: entity.Name, text: entity.Description, storey: this.#storeyOf(entity), facts: Object.entries(facts).filter(([, value]) => value) };
+    return { name: entity.Name, storey: this.#storeyOf(entity), facts: Object.entries(facts).filter(([, value]) => value) };
   }
 
   #storeyOf(entity) {
@@ -350,11 +441,4 @@ export class Facility {
   }
 
   get versions() { return this.file.versions; }
-
-  /** How the three sources say the same thing, each in its own words. */
-  links(guid, point) {
-    const entity = this.file.byGuid(guid);
-    const back = (entity.HasAssociations ?? []).filter(rel => rel.isA('IfcRelAssociatesLibrary')).map(rel => rel.RelatingLibrary.Identification)[0];
-    return { entity: `#${entity.id()} ${entity.isA()}`, guid, back, node: back?.split('#')[1], kind: back && this.graph.kind(guid), series: point?.series };
-  }
 }

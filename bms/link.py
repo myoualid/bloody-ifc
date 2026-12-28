@@ -48,7 +48,7 @@ def tell(one):
 
 
 places = [*file.by_type("IfcBuilding"), *file.by_type("IfcBuildingStorey"), *file.by_type("IfcSpace")]
-passive = ("IfcFlowSegment", "IfcFlowFitting", "IfcAirTerminal")  # ducts, pipes, what joins them, and grilles: the model has them, and no program controls them
+passive = ("IfcFlowSegment", "IfcFlowFitting", "IfcAirTerminal", "IfcAudioVisualAppliance")  # ducts, pipes, cables, grilles and the display: the model has them, and no program controls them
 equipment = [one for one in file.by_type("IfcDistributionElement") if not any(one.is_a(name) for name in passive)]
 zones, systems = file.by_type("IfcZone"), file.by_type("IfcDistributionSystem")
 for one in (*places, *equipment, *zones, *systems):
@@ -75,6 +75,12 @@ for one in equipment:
         to = zone_of.get(element.get_container(other)) if other.is_a("IfcAirTerminal") else other
         if to:  # what a part gives to something else comes from the whole
             graph.add((node(whole if whole and element.get_aggregate(to) != whole else one), BRICK.feeds, node(to)))
+for group in systems:  # which automation panel reads and controls a device
+    some = [one for one in element.get_grouped_by(group) if one in equipment]
+    for panel in (one for one in some if one.is_a("IfcController")):
+        for one in some:
+            if one != panel:
+                graph.add((node(panel), BRICK.controls, node(one)))
 graph.add((node(file.by_type("IfcFlowMeter")[0]), BRICK.meters, node(file.by_type("IfcBuilding")[0])))
 
 # ---- What only Brick knows: the points of each device, and where their values are ----

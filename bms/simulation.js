@@ -16,10 +16,12 @@ const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value))
 const smooth = (from, to, value) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
 /** 1 between two hours, with soft ends. */
 const between = (hour, from, to, soft = 0.4) => smooth(from - soft, from + soft, hour) * (1 - smooth(to - soft, to + soft, hour));
+const grains = {}; // each number of the noise is made once
 /** A little noise that is the same each time: -1 to 1. */
 const noise = (seed, minute, slow = 7) => {
   const at = minute / slow;
-  const point = n => { const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  const row = grains[seed] ??= [];
+  const point = n => row[n] ??= (x => (x - Math.floor(x)) * 2 - 1)(Math.sin(n * 127.1 + seed * 311.7) * 43758.5453);
   const [low, part] = [Math.floor(at), at % 1];
   return point(low) + (point(low + 1) - point(low)) * part * part * (3 - 2 * part);
 };
@@ -42,13 +44,15 @@ const SUN = {
 /** `rooms` has what the model says: `{ vav, unit, area, people, use, wanted, air, glass: [{ side, area }] }`, with the air in m³/h. */
 export function simulate(rooms, events = []) {
   const series = new Map();
-  const put = (id, minute, value) => {
-    if (!series.has(id)) series.set(id, new Float32Array(MINUTES));
-    series.get(id)[minute] = value;
-  };
+  const dayOf = id => { if (!series.has(id)) series.set(id, new Float32Array(MINUTES)); return series.get(id); };
+  const put = (id, minute, value) => { dayOf(id)[minute] = value; };
   const done = (what, id, minute) => events.findLast(one => one.what === what && one.id === id && one.at <= minute);
   const most = rooms.reduce((sum, room) => sum + room.air, 0);
-  const state = rooms.map(room => ({ room, seed: seedOf(room.vav), t: room.wanted + 1.3, sum: 0, co2: 430, damper: 0 }));
+  const state = rooms.map(room => ({ room, seed: seedOf(room.vav), t: room.wanted + 1.3, sum: 0, co2: 430, damper: 0, days: {} })); // `days` has the series of a room, to find them only once
+  for (const { room, days } of state) {
+    for (const name of ['zone_air_temperature_sensor', 'target_zone_air_temperature_setpoint', 'zone_co2_level_sensor', 'occupancy_count_sensor']) days[name] = dayOf(`${room.unit}/${name}`);
+    for (const name of ['supply_air_flow_sensor', 'supply_air_flow_setpoint', 'damper_position_command', 'damper_position_sensor', 'reheat_command']) days[name] = dayOf(`${room.vav}/${name}`);
+  }
   let coil = 0; // how cold the cooling coil is: 0 as the air, 1 as wanted
   let water = 15, hot = 38, fires = 0, tReturn = 24, reheated = 0, cooling = 0;
 
@@ -117,7 +121,7 @@ export function simulate(rooms, events = []) {
     let seated = 0, warmth = 0;
     reheated = 0;
     for (const one of state) {
-      const { room, seed } = one;
+      const { room, seed, days } = one;
       const wanted = done('want', room.unit, minute)?.value ?? room.wanted;
       const people = Math.round(room.people * clamp(PEOPLE[room.use](hour, seed) + 0.05 * noise(seed, minute, 25) * between(hour, 8, 17)));
       const over = one.t - wanted;
@@ -137,15 +141,15 @@ export function simulate(rooms, events = []) {
       reheated += warm / 1000;
       seated += people;
       warmth += one.t;
-      put(`${room.unit}/zone_air_temperature_sensor`, minute, one.t + 0.05 * noise(seed + 1, minute, 4));
-      put(`${room.unit}/target_zone_air_temperature_setpoint`, minute, wanted);
-      put(`${room.unit}/zone_co2_level_sensor`, minute, one.co2 + 6 * noise(seed + 2, minute, 5));
-      put(`${room.unit}/occupancy_count_sensor`, minute, people);
-      put(`${room.vav}/supply_air_flow_sensor`, minute, comes * (1 + 0.012 * noise(seed + 3, minute, 3)));
-      put(`${room.vav}/supply_air_flow_setpoint`, minute, asked / 100 * room.air);
-      put(`${room.vav}/damper_position_command`, minute, asked);
-      put(`${room.vav}/damper_position_sensor`, minute, one.damper);
-      put(`${room.vav}/reheat_command`, minute, reheat);
+      days.zone_air_temperature_sensor[minute] = one.t + 0.05 * noise(seed + 1, minute, 4);
+      days.target_zone_air_temperature_setpoint[minute] = wanted;
+      days.zone_co2_level_sensor[minute] = one.co2 + 6 * noise(seed + 2, minute, 5);
+      days.occupancy_count_sensor[minute] = people;
+      days.supply_air_flow_sensor[minute] = comes * (1 + 0.012 * noise(seed + 3, minute, 3));
+      days.supply_air_flow_setpoint[minute] = asked / 100 * room.air;
+      days.damper_position_command[minute] = asked;
+      days.damper_position_sensor[minute] = one.damper;
+      days.reheat_command[minute] = reheat;
     }
     tReturn += (warmth / state.length + 0.4 - tReturn) * 0.1;
     const used = 4.2 + seated * 0.11 + 5.5 * between(hour, 7.2, 18.4, 0.8) + chiller + fans[0] + fans[1] + (pumps[0] + pumps[1]) * 0.92 + 0.41 * open + 2.5;
