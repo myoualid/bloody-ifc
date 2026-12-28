@@ -22,7 +22,10 @@ pub fn root() -> u64 { ifcdata.FAMILIES }
 
 /// Makes a reader, that keeps this many bytes of blocks in memory.
 @export("ifcdata_new")
-pub fn export_new(room: u64) -> u64 { std.hot.box_new<ifcdata.Reader>(ifcdata.Reader.new(room)) }
+pub fn export_new(room: u64) -> u64 { std.hot.box_new_shared<ifcdata.Reader>(ifcdata.Reader.new(room)) }
+
+@export("ifcdata_free")
+pub fn export_free(reader: u64) { let _ = std.hot.box_into_inner<ifcdata.Reader>(reader) }
 
 @export("ifcdata_open")
 pub fn export_open(reader: u64, file: u32, size: u64) -> i32 needs { Host } {
