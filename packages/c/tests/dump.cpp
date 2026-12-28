@@ -195,6 +195,119 @@ static void people(const std::string &path) {
   check(std::string(std::istreambuf_iterator<char>(its), {}) == std::string(std::istreambuf_iterator<char>(copy), {}), "the bytes");
 }
 
+/// Three people have a copy of a file, and each has a layer in it.
+static void layers(const std::string &path) {
+  const auto check = [](bool good, const char *what) { if (!good) throw std::runtime_error(std::string("layers: ") + what); };
+  const std::string shared = path + ".layers.shared", copies[] = {path + ".layers.ann", path + ".layers.ben", path + ".layers.cleo"};
+  std::filesystem::remove(shared);
+  for (const auto &copy : copies) std::filesystem::copy_file(path, copy, std::filesystem::copy_options::overwrite_existing);
+  const auto text = [&](const ifcdata::File &file) {
+    file.unpack(path + ".layers.ifc");
+    std::ifstream its(path + ".layers.ifc", std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(its), {});
+  };
+  const auto fails = [](const auto &wrong) {
+    try { wrong(); } catch (const std::runtime_error &) { return true; }
+    return false;
+  };
+  const ifcdata::File ann(copies[0]), ben(copies[1]), cleo(copies[2]);
+  const auto together = [&] {
+    for (int i = 0; i < 2; i++) for (const auto *file : {&ann, &ben, &cleo}) check(file->sync(shared).conflicts.empty(), "nobody is asked");
+    check(text(ann) == text(ben) && text(ann) == text(cleo), "all have the same");
+  };
+  const auto hers = ann.by_type("IfcProject")[0], his = ben.by_type("IfcProject")[0];
+  const auto id = hers.id();
+  const auto first = text(ann);
+  check(ann.layers().empty() && !ann.layer() && ann.covered().empty() && ann.versions().back().layer.empty(), "none");
+
+  const auto one = ann.add_layer("Architecture", "Ann", {}, {}, "any \"text\"", "Ann");
+  ann.set_layer("Architecture");
+  check(one.size() == 32 && ann.layer()->name == one && ann.layer()->owner == "Ann" && ann.layer()->on && ann.layer()->text == "any \"text\"", "the first");
+  const auto wall = ann.create("{\"type\": \"IfcWall\", \"Name\": \"in a layer\"}");
+  const auto walls = ann.count("IfcWall");
+  together();
+  const auto two = ben.add_layer("Structure", "Ben");
+  ben.set_layer(two);
+  together();
+  const auto three = cleo.add_layer("Fire", "Cleo", {}, "Structure", {}, "Cleo");
+  together();
+  const auto stack = [](const ifcdata::File &file) {
+    std::string all;
+    for (const auto &layer : file.layers()) all += (layer.on ? "+" : "-") + layer.title;
+    return all;
+  };
+  check(stack(ann) == "+Architecture+Structure+Fire" && ann.layers()[2].name == three && !cleo.layer(), "the stack");
+
+  // both say something about the same, and she did not see what he said
+  const std::string who = "Zo\xc3\xa9 \"Z\"\\\n";
+  his.set("Description", "\"of Ben\"");
+  ben.sync(shared, {}, "Ben");
+  hers.set("Description", "\"of\\n\\\"Ann\\\"\"");
+  const auto done = ann.sync(shared, {}, who);
+  check(done.conflicts.empty() && done.covered == std::vector<uint32_t>{id} && hers.get("Description").text() == "of Ben", "the stronger one");
+  together();
+  const auto covered = cleo.covered();
+  check(covered.size() == 1 && covered[0].layer == one && covered[0].by == two && covered[0].id == id && covered[0].type == "IfcProject" && covered[0].attribute == "Description" && covered[0].member == 0, "what is covered");
+  check(covered[0].why == "covered" && covered[0].newer && covered[0].value == "\"of\\n\\\"Ann\\\"\"" && covered[0].shown == "\"of Ben\"" && covered[0].who == who && covered[0].when.time_since_epoch().count() > 0, "who said it");
+  const auto versions = ann.versions();
+  const auto &said = versions[versions.size() - 2];
+  check(said.layer == one && !said.settles && versions.back().settles && ann.at(said.name).by_id(id).get("Description").text() == "of\n\"Ann\"", "what she said");
+
+  // off and on, the order, and some of them
+  const auto all = text(ann);
+  ann.change_layer("Architecture", {}, {}, false);
+  check(stack(ann) == "-Architecture+Structure+Fire" && ann.count("IfcWall") == walls - 1 && !ann.layer()->on, "off");
+  ann.save();
+  ann.change_layer("Architecture", {}, {}, true);
+  check(text(ann) == all && wall.get("Name").text() == "in a layer", "on again");
+  ann.change_layer("Architecture", {}, {}, {}, "Fire");
+  check(stack(ann) == "+Structure+Fire+Architecture" && hers.get("Description").text() == "of\n\"Ann\"" && ann.covered()[0].layer == two, "above");
+  ann.change_layer("Architecture", {}, {}, {}, "");
+  check(text(ann) == all && ann.covered()[0].layer == one, "directly above the base");
+  check(text(ann.look({"Architecture", "Structure", "Fire"})) == all && text(ann.look({})) == first && ann.look({"Architecture"}).covered().empty(), "some of them");
+  const auto says = ben.says("Structure");
+  check(says.size() == 1 && says[0].id == id && says[0].attribute == "Description" && says[0].member == 0 && says[0].who == "Ben" && says[0].version.size() == 64, "what one says");
+
+  // what is there is right
+  cleo.set_layer(three);
+  cleo.confirm(id, "LongName");
+  cleo.save("Cleo");
+  const auto right = cleo.says("Fire");
+  check(right.size() == 1 && right[0].id == id && right[0].attribute == "LongName" && right[0].who == "Cleo", "it is confirmed");
+
+  // a draft stays of who made it
+  together();
+  his.set("Name", "\"in a draft\"");
+  ben.put_aside("Try", {}, true, "Ben");
+  check(ben.drafts()[0].layer == two && ben.drafts()[0].drafts.empty(), "a draft");
+  together();
+  check(ann.take("Try").conflicts.empty() && ann.layer()->name == two && hers.get("Name").text() == "in a draft", "it is taken");
+  ann.save("Ann");
+  const auto after = ann.versions();
+  const auto &last = after.back().settles ? after[after.size() - 2] : after.back();
+  check(last.who == "Ann" && last.layer == two && last.drafts.size() == 1 && last.drafts[0].title == "Try" && last.drafts[0].who == "Ben" && last.drafts[0].actions == std::vector<uint32_t>{0}, "who made it");
+
+  // a version has the stack of then
+  ann.name_version("Tender");
+  const auto then = text(ann);
+  ann.forget("Structure", id, "Description");
+  check(hers.get("Description").text() == "of\n\"Ann\"" && ann.covered().empty(), "it is forgotten");
+  ann.drop_layer("Fire", "Ann");
+  ann.save();
+  check(stack(ann) == "+Architecture+Structure" && stack(ann.at("Tender")) == "+Architecture+Structure+Fire" && text(ann.at("Tender")) == then && ann.at("Tender").covered().size() == 1, "the stack of then");
+  for (const char *wrong : {"Fire", "Nothing"}) check(fails([&] { ann.says(wrong); }) && fails([&] { ann.set_layer(wrong); }) && fails([&] { ann.look({wrong}); }) && fails([&] { ann.change_layer(wrong, "It"); }), "there is none");
+  ann.go_back_to("Tender", true, "Ann");
+  check(hers.get("Description").text() == "of Ben" && stack(ann) == "+Architecture+Structure", "only this layer goes back");
+  ann.go_back_to("Tender");
+  check(text(ann) == then && stack(ann) == "+Architecture+Structure+Fire" && ann.covered().size() == 1, "all goes back");
+  hers.set("LongName", "\"new\"");
+  check(fails([&] { ann.set_layer(""); }), "it is not saved");
+  ann.save();
+  ann.set_layer("");
+  check(!ann.layer(), "the base");
+  together();
+}
+
 /// Each line of the changes is `create {"type": …}` or `set #12 Name "It"`. It saves them, opens the file again, and writes its .ifc.
 static void make(char **paths) {
   ifcdata::pack(paths[0], paths[2]);
@@ -220,6 +333,7 @@ static void make(char **paths) {
   ifcdata::File(paths[2]).unpack(paths[3]);
   history(paths[2]);
   people(paths[2]);
+  layers(paths[2]);
 }
 
 int main(int count, char **words) try {

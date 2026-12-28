@@ -1,12 +1,12 @@
 // This file was generated with the assistance of an AI coding tool.
 namespace ifcdata
 
-/// Files in memory. What is written goes to the last one.
+/// Files in memory. What is written goes to the last one, and a number after it is that one too.
 layer Disk.Memory(move files: Vec<Vec<u8>>): Disk {
     let held: std.sync.Mutex<Vec<Vec<u8>>> = std.sync.Mutex.new(move files)
     fn read(file: u32, from: u64, mut into: [u8]) -> bool {
         let size = into.len()
-        let part = held.with { mut files => std.slice.to_vec(files[file.to_u64()].view_range(from, from + size)) }
+        let part = held.with { mut files => std.slice.to_vec(files[std.num.min(file.to_u64(), files.len() - 1)].view_range(from, from + size)) }
         std.slice.copy_bytes(mut into, part) == size
     }
     fn write(bytes: [u8]) -> bool {
@@ -503,6 +503,45 @@ priv fn Model.check(m: Model, mut r: Reader, file: u32, mut t: std.Tape) needs {
         assert page[0] >> 4 == std.u64.saturating_sub(end, from.to_u64()).to_u32()
     }
     for word in ["Class_0", "", "Class", "file_name", "CLASS_1x"] { assert r.said(file, ASK_COUNT, 0, 0, std.bytes.of_str(word)) == [] }
+
+    // the parts have each row once, and those of a block follow each other
+    let parts = r.said(file, ASK_PARTS, 0, 0, "")
+    assert parts[0] & 15 == LIST && (parts[0] >> 4).to_u64() == parts.len() - 1 && (parts.len() - 1) % 3 == 0
+    let blocks: Vec<u32> = []
+    let ranges: Vec<(u32, u32)> = []
+    for i in 0..parts.len() / 3 {
+        if blocks.is_empty() || blocks[blocks.len() - 1] != parts[3 * i + 1] { blocks.push(parts[3 * i + 1]) }
+        ranges.push((parts[3 * i + 2] >> 4, parts[3 * i + 3] >> 4))
+        assert ranges[i].0 < ranges[i].1
+    }
+    for i in 1..blocks.len() { assert blocks[i - 1] < blocks[i] }
+    ranges.sort_by { a, b => a.0.cmp(b.0) }
+    for i in 1..ranges.len() { assert ranges[i - 1].1 <= ranges[i].0 }
+    for i in 0..m.ids.len() {
+        let there: u32 = 0
+        for one in ranges { if m.rows[i] >= one.0 && m.rows[i] < one.1 { there += 1 } }
+        assert there == 1
+    }
+    // a part of the rows, and all of them
+    let places: Vec<(u32, u64)> = []
+    for i in 0..m.ids.len() { places.push((m.rows[i], i)) }
+    places.sort_by { a, b => a.0.cmp(b.0) }
+    let ends: [(u32, u32); 3] = [(t.pick(after.to_u64() + 2).to_u32(), t.pick(after.to_u64() + 2).to_u32()), (0, 0), (0, NO_ROW)]
+    for values in 0u32..2 {
+        for part in ends {
+            assert r.ask(file, ASK_ROWS, part.0, part.1, values, "") > 0
+            let its = r.answer.clone()
+            assert its[1] & 15 == INTEGER && its[1] >> 4 >= after
+            expected = [LIST | 16, its[1]]
+            for one in places {
+                if one.0 < part.0 || one.0 >= part.1 { continue }
+                for word in m.entities([one.1]).view_of()[1..] { expected.push(word) }
+                for word in r.said(file, if values == 1 { ASK_ATTRIBUTES } else { ASK_ID }, one.0, 0, "") { expected.push(word) }
+                expected[0] += 32
+            }
+            assert its == expected
+        }
+    }
 
     // each entity
     let end: u64 = 0
@@ -1225,7 +1264,7 @@ test "a save says what was done, by whom and when" {
         assert std.bytes.eq(said, raw)
 
         r.open(1, size, m.schema())?
-        let expected: Vec<u32> = [(1 << 4) | LIST, (6 << 4) | LIST]
+        let expected: Vec<u32> = [(1 << 4) | LIST, (9 << 4) | LIST]
         say_whole(mut expected, size)
         let hex: Vec<u8> = []
         for byte in std.crypto.sha256(file.view_of()[from..size - FOOTER]) { hex.push_hex(byte.to_u64(), 2, .Lower) }
@@ -1234,7 +1273,7 @@ test "a save says what was done, by whom and when" {
         say_text(mut expected, STRING, "Ann")
         for word in [(2u32 << 4) | LIST, (3 << 4) | LIST] { expected.push(word) }
         say_text(mut expected, STRING, "Add it")
-        for word in [(2u32 << 4) | LIST, (1 << 4) | INTEGER, (2 << 4) | INTEGER, (3 << 4) | INTEGER, (3 << 4) | LIST, STRING, LIST, (1 << 4) | INTEGER, LIST] { expected.push(word) }
+        for word in [(2u32 << 4) | LIST, (1 << 4) | INTEGER, (2 << 4) | INTEGER, (3 << 4) | INTEGER, (3 << 4) | LIST, STRING, LIST, (1 << 4) | INTEGER, LIST, NULL, LOGICAL, LIST] { expected.push(word) }
         assert r.said(1, ASK_VERSIONS, 0, 0, "") == expected
         assert r.json_of(1, 1, 1) == "[2,4,5]" && r.json_of(1, 2, 0) == "\"it\"" && r.json_of(1, 4, 0) == "\"four\""
     }
@@ -1390,6 +1429,1202 @@ test "the name of the schema comes from any header, and from nothing else" {
         let text: Vec<u8> = []
         text.push_bytes(cases[i].0)
         provide { Disk.Memory([move text]) } { assert std.bytes.eq(schema_name(0, cases[i].0.len()), cases[i].1) }
+    }
+}
+
+/// Two walls, an opening in the first one, a window in that, and a property set of the first one. All of it is in the first of two storeys.
+priv const HOUSE: str = r#"ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION((''),'2;1');
+FILE_NAME('','2026-01-01T00:00:00',(''),(''),'','','');
+FILE_SCHEMA(('IFC4X3_ADD2'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('0000000000000000000001',$,'Project',$,$,$,$,$,$);
+#2=IFCBUILDING('0000000000000000000002',$,'Building',$,$,$,$,$,$,$,$,$);
+#3=IFCBUILDINGSTOREY('0000000000000000000003',$,'Ground',$,$,$,$,$,$,$);
+#4=IFCBUILDINGSTOREY('0000000000000000000004',$,'First',$,$,$,$,$,$,$);
+#5=IFCRELAGGREGATES('0000000000000000000005',$,$,$,#1,(#2));
+#6=IFCRELAGGREGATES('0000000000000000000006',$,$,$,#2,(#3,#4));
+#10=IFCCARTESIANPOINT((1.,0.,0.));
+#11=IFCAXIS2PLACEMENT3D(#10,$,$);
+#12=IFCLOCALPLACEMENT($,#11);
+#13=IFCWALL('0000000000000000000013',$,'One',$,$,#12,$,$,$);
+#14=IFCCARTESIANPOINT((2.,0.,0.));
+#15=IFCAXIS2PLACEMENT3D(#14,$,$);
+#16=IFCLOCALPLACEMENT($,#15);
+#17=IFCWALL('0000000000000000000017',$,'Two',$,$,#16,$,$,$);
+#18=IFCCARTESIANPOINT((0.5,0.,0.));
+#19=IFCAXIS2PLACEMENT3D(#18,$,$);
+#20=IFCLOCALPLACEMENT(#12,#19);
+#21=IFCOPENINGELEMENT('0000000000000000000021',$,'Opening',$,$,#20,$,$,$);
+#22=IFCCARTESIANPOINT((0.,0.,0.));
+#23=IFCAXIS2PLACEMENT3D(#22,$,$);
+#24=IFCLOCALPLACEMENT(#20,#23);
+#25=IFCWINDOW('0000000000000000000025',$,'Window',$,$,#24,$,$,$,$,$,$,$);
+#26=IFCRELVOIDSELEMENT('0000000000000000000026',$,$,$,#13,#21);
+#27=IFCRELFILLSELEMENT('0000000000000000000027',$,$,$,#21,#25);
+#28=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000028',$,$,$,(#13,#17,#25),#3);
+#29=IFCPROPERTYSINGLEVALUE('Fire',$,IFCLABEL('60'),$);
+#30=IFCPROPERTYSINGLEVALUE('Load',$,IFCLABEL('1'),$);
+#31=IFCPROPERTYSET('0000000000000000000031',$,'Set',$,(#29,#30));
+#32=IFCRELDEFINESBYPROPERTIES('0000000000000000000032',$,$,$,(#13),#31);
+ENDSEC;
+END-ISO-10303-21;
+"#
+
+/// Makes and opens the file, and says how many bytes it has.
+priv fn Reader.start(mut r: Reader) -> u64 needs { Disk } fails { Refused } {
+    let size = write(0, HOUSE.len(), .None, 200)?
+    r.open(1, size, .None)?
+    size
+}
+
+/// A value with all that is in it that has no GlobalId. A set of entities has no order.
+priv fn Reader.deep(mut r: Reader, file: u32, words: [u32], mut at: u64) -> str needs { Disk } fails { Refused } {
+    if words[at] & 15 == ROW {
+        let row = words[at] >> 4
+        at += 2
+        if r.is_thing(file, row) || r.connects(file, row) { return "#${r.id(file, row)?}" }
+        let own: Vec<u32> = []
+        let from: u64 = 0
+        r.attribute(file, row, 32, mut own)?
+        return r.deep(file, own, mut from)?
+    }
+    if words[at] & 15 != LIST {
+        let out: Vec<u8> = []
+        r.value(file, words, mut at, JSON, mut out)?
+        return text_of(out)
+    }
+    let count = words[at] >> 4
+    let parts: Vec<str> = []
+    let is_set = count > 0
+    at += 1
+    for _ in 0..count {
+        if words[at] & 15 != ROW { is_set = false }
+        parts.push(r.deep(file, words, mut at)?)
+    }
+    if is_set { parts.sort_by { a, b => a.cmp(b) } }
+    "(${std.text.join(parts, ",")})"
+}
+
+/// What the model has: a line for each thing, and one for each thing in a relation. Which relation that is does not matter.
+priv fn Reader.view(mut r: Reader, file: u32) -> str needs { Disk } fails { Refused } {
+    let lines: Vec<str> = []
+    let f = file.to_u64()
+    for row in 0..r.files[f].directory.rows + r.files[f].changes.made {
+        if !r.has(file, row) { continue }
+        let class = text_of(r.schemas[r.files[f].schema - 1].name(r.schemas[r.files[f].schema - 1].lines[r.line(file, row).to_u64()].name))
+        let words: Vec<u32> = []
+        let at: u64 = 1
+        if r.connects(file, row) {
+            r.attribute(file, row, 32, mut words)?
+            for _ in 0..4 { over(words, mut at) }
+            let ends: [str; 2] = [r.deep(file, words, mut at)?, r.deep(file, words, mut at)?]
+            // a relation of nothing is damage, and no line says it
+            for one in ends { assert one != "()" && one != "null" }
+            let i = if ends[1].starts_with("(") { 1u64 } else { 0 }
+            let members = ends[i].replace("(", "").replace(")", "")
+            for member in members.split(",") { lines.push("$class $member ${ends[1 - i]}") }
+        } else if r.is_thing(file, row) {
+            r.attribute(file, row, 32, mut words)?
+            at = 0
+            lines.push("$class #${r.id(file, row)?} ${r.deep(file, words, mut at)?}")
+        } else {
+            // nothing is left over
+            assert !r.references(file, row, 1, r.schemas[r.files[f].schema - 1].header, 32)?.is_empty()
+        }
+    }
+    lines.sort_by { a, b => a.cmp(b) }
+    std.text.join(lines, "\n")
+}
+
+/// What a question answers that is a text already.
+priv fn Reader.told(mut r: Reader, question: u32, text: str) -> str needs { Disk } {
+    let said = r.said(1, question, 0, 0, std.bytes.of_str(text))
+    if said.is_empty() { "nothing" } else { text_of(text_in(said, 0)) }
+}
+
+/// Does a change, or nothing if it does not work.
+priv fn Reader.does(mut r: Reader, question: u32, text: str) -> bool needs { Disk } { !r.said(1, question, 0, 0, std.bytes.of_str(text)).is_empty() }
+
+/// Saves, and what is changed from here on is of this layer.
+priv fn Reader.into(mut r: Reader, mut size: u64, layer: str) needs { Disk } fails { Refused } {
+    size += r.save(1)?
+    assert !r.said(1, ASK_LAYER, 1, 0, std.bytes.of_str(layer)).is_empty()
+}
+
+/// Takes the entity with this id away.
+priv fn Reader.takes(mut r: Reader, id: u32) -> bool needs { Disk } { r.said(1, ASK_REMOVE, r.said(1, ASK_BY_ID, id, 0, "")[0] >> 4, 0, "") == [NULL] }
+
+/// The model as it is with only these layers on.
+priv fn Reader.with(mut r: Reader, layers: str) -> str needs { Disk } fails { Refused } {
+    assert r.said(1, ASK_LOOK, 2, 0, std.bytes.of_str("{\"layers\": [$layers]}")) == [NULL]
+    let view = r.view(2)?
+    r.close(2)
+    view
+}
+
+/// The names of all versions.
+priv fn Reader.names(mut r: Reader) -> Vec<str> needs { Disk } {
+    let said = r.said(1, ASK_VERSIONS, 0, 0, "")
+    let names: Vec<str> = []
+    let at: u64 = 1
+    for _ in 0..said[0] >> 4 {
+        let one = at + 1
+        over(said, mut one)
+        names.push(text_of(text_in(said, one)))
+        over(said, mut at)
+    }
+    names
+}
+
+/// The name of the last version.
+priv fn Reader.last_name(mut r: Reader) -> str needs { Disk } {
+    let names = r.names()
+    names[names.len() - 1].clone()
+}
+
+/// What is covered or gone: the layer, the id, the attribute, why and by whom, of each.
+priv fn Reader.covered(mut r: Reader) -> str needs { Disk } {
+    let parts: Vec<str> = []
+    let left = r.told(ASK_COVERED, "")
+    let titles: Vec<(str, str)> = []
+    let said = r.said(1, ASK_LAYERS, 0, 0, "")
+    let at: u64 = 1
+    while at < said.len() {
+        at += 1
+        let name = text_of(text_in(said, at))
+        over(said, mut at)
+        titles.push((name, text_of(text_in(said, at))))
+        for _ in 0..4 { over(said, mut at) }
+    }
+    for title in titles { left = left.replace("\"${title.0}\"", title.1) }
+    for one in left.split("{\"layer\":") {
+        if !one.contains("\"id\":") { continue }
+        let words: Vec<str> = []
+        let layer = one.split(",")
+        words.push(layer[0].clone())
+        for name in ["id", "attribute", "member", "why", "by", "newer"] {
+            let from = one.split("\"$name\":")
+            words.push(from[1].split(",")[0].replace("\"", ""))
+        }
+        parts.push(std.text.join(words, " "))
+    }
+    parts.sort_by { a, b => a.cmp(b) }
+    std.text.join(parts, "; ")
+}
+
+@tag("disk")
+test "the stronger layer counts, and what it covers is not lost" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        let base = r.view(1)?
+        assert r.does(ASK_PUT_LAYER, "{\"title\": \"Fire\", \"owner\": \"Cleo\"}") && r.does(ASK_PUT_LAYER, "{\"title\": \"Steel\", \"above\": \"Fire\"}")
+        r.into(mut size, "Fire")?
+        assert r.give(1, 13, 2, "\"of Fire\"") && r.give(1, 17, 2, "\"of Fire\"")
+        r.into(mut size, "Steel")?
+        assert r.give(1, 13, 2, "\"of Steel\"")
+        r.into(mut size, "")?
+        assert r.give(1, 13, 3, "\"of all\"") && r.give(1, 17, 2, "\"of the base\"")
+        size += r.save(1)?
+        assert r.json_of(1, 13, 2) == "\"of Steel\"" && r.json_of(1, 13, 3) == "\"of all\"" && r.json_of(1, 17, 2) == "\"of Fire\""
+        assert r.covered() == "Fire 13 Name null covered Steel false; null 17 Name null covered Fire true"
+        // the same is there for who opens it, and with only the layers that are on
+        let all = r.view(1)?
+        r.open(1, size, .None)?
+        assert r.view(1)? == all && r.with("\"Fire\", \"Steel\"")? == all
+        // off and on, and another order and the first one again
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}") && r.json_of(1, 13, 2) == "\"of Fire\""
+        assert r.view(1)? == r.with("\"Fire\"")?
+        // what is off does not count when somebody says something, and is there as it was when it is on again
+        assert r.give(1, 13, 2, "\"later\"")
+        size += r.save(1)?
+        assert r.json_of(1, 13, 2) == "\"of Fire\"" && r.covered() == "null 13 Name null covered Fire true; null 17 Name null covered Fire true"
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}") && r.view(1)? == all
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"above\": \"Steel\"}") && r.json_of(1, 13, 2) == "\"of Fire\""
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"above\": \"\"}") && r.view(1)? == all
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"name\": \"$name\", \"on\": false}") }
+        assert r.view(1)? == r.with("")? && r.json_of(1, 13, 2) == "\"later\"" && r.json_of(1, 17, 2) == "\"of the base\"" && r.covered() == ""
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"name\": \"$name\", \"on\": true}") }
+        assert r.view(1)? == all
+        // who forgets something leaves it to the others, and a layer that is dropped too
+        assert r.does(ASK_FORGET, "{\"layer\": \"Steel\", \"id\": 13, \"attribute\": \"Name\"}") && r.json_of(1, 13, 2) == "\"of Fire\""
+        assert !r.does(ASK_FORGET, "{\"layer\": \"Steel\", \"id\": 13, \"attribute\": \"Name\"}")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"dropped\": true}") && r.json_of(1, 13, 2) == "\"later\"" && !r.does(ASK_SAYS, "Fire")
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        assert r.json_of(1, 13, 2) == "\"later\"" && r.view(1)? == base.replace("One\",null", "later\",\"of all\"").replace("Two", "of the base")
+    }
+}
+
+@tag("disk")
+test "two layers can say something about one thing, and the unit is not an entity" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+        // two properties of one set
+        r.into(mut size, "Fire")?
+        assert r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}")
+        r.into(mut size, "Steel")?
+        assert r.give(1, 30, 2, "{\"type\": \"IfcLabel\", \"value\": \"2\"}")
+        size += r.save(1)?
+        assert r.view(1)?.contains("\"90\"") && r.view(1)?.contains("\"2\"") && r.covered() == ""
+        // one puts another number into the point of a wall, and the other one makes a new placement
+        r.into(mut size, "Fire")?
+        assert r.give(1, 10, 0, "[5.0, 0.0, 0.0]")
+        r.into(mut size, "Steel")?
+        assert r.does(ASK_CREATE, "{\"type\": \"IfcCartesianPoint\", \"id\": 50, \"Coordinates\": [7.0, 0.0, 0.0]}")
+        assert r.does(ASK_CREATE, "{\"type\": \"IfcAxis2Placement3D\", \"id\": 51, \"Location\": {\"id\": 50}}") && r.give(1, 12, 1, "{\"id\": 51}")
+        assert r.takes(11) && r.takes(10)
+        size += r.save(1)?
+        let all = r.view(1)?
+        assert all.contains("7") && r.covered() == "Fire 13 ObjectPlacement null covered Steel false"
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}")
+        let fire = r.view(1)?
+        assert r.json_of(1, 10, 0) == "[5,0,0]" && r.json_of(1, 50, 0) == "" && fire == r.with("\"Fire\"")?
+        // the opening stands on the wall with either of them
+        assert r.json_of(1, 20, 0) == r.json_of(1, 13, 5)
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}") && r.view(1)? == all && r.json_of(1, 20, 0) == r.json_of(1, 13, 5)
+        // two storeys for one wall: it is in the one that the stronger layer says
+        r.into(mut size, "Steel")?
+        assert r.give(1, 28, 4, "[{\"id\": 17}, {\"id\": 25}]")
+        assert r.does(ASK_CREATE, "{\"type\": \"IfcRelContainedInSpatialStructure\", \"id\": 60, \"GlobalId\": \"0000000000000000000060\", \"RelatedElements\": [{\"id\": 13}], \"RelatingStructure\": {\"id\": 4}}")
+        r.into(mut size, "Fire")?
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}")
+        assert r.give(1, 28, 4, "[{\"id\": 13}, {\"id\": 25}]")
+        assert r.does(ASK_CREATE, "{\"type\": \"IfcRelContainedInSpatialStructure\", \"id\": 61, \"GlobalId\": \"0000000000000000000061\", \"RelatedElements\": [{\"id\": 17}], \"RelatingStructure\": {\"id\": 4}}")
+        size += r.save(1)?
+        assert r.view(1)?.contains("IfcRelContainedInSpatialStructure #17 #4") && r.view(1)?.contains("IfcRelContainedInSpatialStructure #13 #3")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}")
+        let both = r.view(1)?
+        assert both.contains("IfcRelContainedInSpatialStructure #17 #4") && both.contains("IfcRelContainedInSpatialStructure #13 #4") && both.contains("IfcRelContainedInSpatialStructure #25 #3")
+        r.into(mut size, "Fire")?
+        assert r.does(ASK_CONFIRM, "{\"id\": 13, \"attribute\": \"ContainedInStructure\"}")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}") && r.view(1)?.contains("IfcRelContainedInSpatialStructure #13 #4")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}") && r.view(1)? == both
+    }
+}
+
+@tag("disk")
+test "what a layer made is there with it, and what others put into it goes and comes with it" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+        let base = r.view(1)?
+        r.into(mut size, "Fire")?
+        for json in [
+            "{\"type\": \"IfcCartesianPoint\", \"id\": 40, \"Coordinates\": [9.0, 0.0, 0.0]}", "{\"type\": \"IfcAxis2Placement3D\", \"id\": 41, \"Location\": {\"id\": 40}}",
+            "{\"type\": \"IfcLocalPlacement\", \"id\": 42, \"RelativePlacement\": {\"id\": 41}}",
+            "{\"type\": \"IfcWall\", \"id\": 43, \"GlobalId\": \"0000000000000000000043\", \"Name\": \"Three\", \"ObjectPlacement\": {\"id\": 42}}",
+        ] { assert r.does(ASK_CREATE, json) }
+        assert r.give(1, 28, 4, "[{\"id\": 13}, {\"id\": 17}, {\"id\": 25}, {\"id\": 43}]")
+        r.into(mut size, "Steel")?
+        for json in [
+            "{\"type\": \"IfcOpeningElement\", \"id\": 44, \"GlobalId\": \"0000000000000000000044\", \"Name\": \"Hole\"}",
+            "{\"type\": \"IfcRelVoidsElement\", \"id\": 45, \"GlobalId\": \"0000000000000000000045\", \"RelatingBuildingElement\": {\"id\": 43}, \"RelatedOpeningElement\": {\"id\": 44}}",
+            "{\"type\": \"IfcWindow\", \"id\": 46, \"GlobalId\": \"0000000000000000000046\", \"Name\": \"Light\"}",
+            "{\"type\": \"IfcRelFillsElement\", \"id\": 47, \"GlobalId\": \"0000000000000000000047\", \"RelatingOpeningElement\": {\"id\": 44}, \"RelatedBuildingElement\": {\"id\": 46}}",
+        ] { assert r.does(ASK_CREATE, json) }
+        size += r.save(1)?
+        let all = r.view(1)?
+        assert r.covered() == ""
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}")
+        // it is all as it was, and the layer that is on is told what is not there
+        assert r.view(1)? == base && r.covered() == "Steel 44 null null gone Fire false; Steel 46 null null gone Fire false"
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": true}") && r.view(1)? == all
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        assert r.view(1)? == all && r.covered() == ""
+        // the base brings the wall back while its layer is off. Who opens the file after that still has all that the layer says
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}")
+        r.into(mut size, "")?
+        assert !r.said(1, ASK_RESTORE, 43, 0, "").is_empty()
+        size += r.save(1)?
+        assert r.view(1)?.contains("IfcWall #43") && !r.view(1)?.contains("IfcRelContainedInSpatialStructure #43")
+        r.open(1, size, .None)?
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": true}") && r.view(1)? == all
+        // the base takes a wall away that a layer says something about
+        r.into(mut size, "Steel")?
+        assert r.give(1, 13, 2, "\"of Steel\"")
+        r.into(mut size, "")?
+        for id in [27u32, 26, 32, 13] { assert r.takes(id) }
+        size += r.save(1)?
+        assert r.json_of(1, 13, 2) == "" && r.covered().contains("Steel 13 Name null gone")
+        // and brings it back
+        assert !r.said(1, ASK_RESTORE, 13, 0, "").is_empty()
+        size += r.save(1)?
+        assert r.json_of(1, 13, 2) == "\"of Steel\"" && r.covered() == ""
+    }
+}
+
+/// Of what is covered only what layers say. After somebody goes back, nothing of the base is newer than that.
+priv fn of_layers(covered: str) -> str {
+    let parts: Vec<str> = []
+    for one in covered.split("; ") { if !one.starts_with("null ") { parts.push(one.replace(" true", "").replace(" false", "")) } }
+    std.text.join(parts, "; ")
+}
+
+@tag("disk")
+test "a version has the model and the layers of then, and all goes back to it" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        // what was before there were layers is a version too
+        assert r.give(1, 17, 3, "\"early\"")
+        size += r.save(1)?
+        let views: Vec<(str, str, str)> = []
+        let steps: [(str, u32, u32, str); 8] = [
+            ("Fire", 13, 2, "\"a\""), ("Steel", 13, 2, "\"b\""), ("", 13, 2, "\"c\""), ("", 17, 3, "null"), ("Steel", 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}"),
+            ("Fire", 28, 4, "[{\"id\": 17}]"), ("Steel", 10, 0, "[4.0, 0.0, 0.0]"), ("", 10, 0, "[3.0, 0.0, 0.0]"),
+        ]
+        views.push((r.last_name(), r.view(1)?, ""))
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+        for i in 0..steps.len() {
+            let (layer, id, attribute, json) = steps[i]
+            r.into(mut size, layer)?
+            assert r.give(1, id, attribute, json)
+            size += r.save(1)?
+            if i == 5 { assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}") && r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}") }
+            views.push((r.last_name(), r.view(1)?, of_layers(r.covered())))
+        }
+        r.open(1, size, .None)?
+        for one in views {
+            assert r.said(1, ASK_OPEN, 2, 0, std.bytes.of_str(one.0)) == [NULL]
+            assert r.view(2)? == one.1
+            r.close(2)
+        }
+        for i in [3u64, 6, 0, 8, 1, 5] {
+            assert r.does(ASK_GO_BACK, views[i].0)
+            let _ = dbg(i) // it only shows if the test fails
+            assert r.view(1)? == views[i].1 && of_layers(r.covered()) == views[i].2
+            if i > 0 { assert r.with("\"Fire\", \"Steel\"")? == views[i].1 }
+            size += r.save(1)?
+            r.open(1, size, .None)?
+            assert r.view(1)? == views[i].1
+        }
+        // only what the current layer says goes back
+        assert r.does(ASK_GO_BACK, views[8].0) && !r.said(1, ASK_LAYER, 1, 0, "Fire").is_empty()
+        assert r.said(1, ASK_GO_BACK, 1, 0, std.bytes.of_str(views[1].0)) == [NULL]
+        assert r.json_of(1, 13, 2) == "\"b\"" && r.view(1)?.contains("IfcRelContainedInSpatialStructure #13 #3") && r.json_of(1, 10, 0) == "[4,0,0]"
+    }
+}
+
+@tag("disk")
+test "a draft that is taken is still of who made it, and one of a layer goes back into that" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        assert r.does(ASK_SIGN, "{\"who\": \"Ann\", \"when\": 1790000000000}") && r.give(1, 13, 2, "\"of Ann\"")
+        assert r.does(ASK_PUT_ASIDE, "{\"title\": \"Try\", \"shared\": true}")
+        size += r.save(1)?
+        // somebody else changes something and takes it
+        assert r.does(ASK_SIGN, "{\"who\": \"Ben\", \"when\": 1790000001000}") && r.give(1, 17, 2, "\"of Ben\"") && r.does(ASK_TAKE, "{\"name\": \"Try\"}")
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        let last = r.said(1, ASK_VERSIONS, 0, 0, "")
+        // its name comes before this, and the version is of Ben
+        let tail: Vec<u32> = []
+        say_text(mut tail, STRING, "Try")
+        say_text(mut tail, STRING, "Ann")
+        say_whole(mut tail, 1790000000000)
+        for word in [(1u32 << 4) | LIST, (1 << 4) | INTEGER] { tail.push(word) }
+        assert std.slice.eq(last.view_of()[last.len() - tail.len()..], tail)
+        // in a layer
+        assert r.does(ASK_PUT_LAYER, "{\"title\": \"Fire\"}")
+        r.into(mut size, "Fire")?
+        assert r.give(1, 13, 2, "\"of Fire\"") && r.does(ASK_PUT_ASIDE, "{\"title\": \"Hot\"}") && r.json_of(1, 13, 2) == "\"of Ann\""
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        // it is taken from the base, and is of its layer all the same
+        assert r.does(ASK_TAKE, "{\"name\": \"Hot\"}")
+        size += r.save(1)?
+        assert r.json_of(1, 13, 2) == "\"of Fire\"" && r.told(ASK_SAYS, "Fire").contains("\"attribute\":\"Name\"")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}") && r.json_of(1, 13, 2) == "\"of Ann\""
+    }
+}
+
+/// These entities, in JSON.
+priv fn some_of(some: [u32]) -> str {
+    let parts: Vec<str> = []
+    for id in some { parts.push("{\"id\": $id}") }
+    "[${std.text.join(parts, ", ")}]"
+}
+
+/// Does something in the current layer.
+priv fn Reader.some_step(mut r: Reader, file: u32, mut t: std.Tape, mut gone: Vec<u32>) -> bool needs { Disk } {
+    let what = t.pick(8)
+    let things: [u32; 5] = [13, 17, 21, 25, 4]
+    let one = things[t.pick(5)]
+    let is_there = !r.said(file, ASK_BY_ID, one, 0, "").is_empty()
+    if what < 2 { return is_there && r.give(file, one, 2 + t.pick(2).to_u32(), "\"${t.pick(4)}\"") }
+    if what == 2 {
+        let id = 29 + t.pick(2).to_u32()
+        return !r.said(file, ASK_BY_ID, id, 0, "").is_empty() && r.give(file, id, 2, "{\"type\": \"IfcLabel\", \"value\": \"${t.pick(4)}\"}")
+    }
+    if what == 3 {
+        let points: [u32; 3] = [10, 14, 18]
+        let id = points[t.pick(3)]
+        return !r.said(file, ASK_BY_ID, id, 0, "").is_empty() && r.give(file, id, 0, "[${t.pick(4)}, 0, 0]")
+    }
+    if what == 4 {
+        // they are in another storey, or in none
+        if r.said(file, ASK_BY_ID, 28, 0, "").is_empty() { return false }
+        let some: Vec<u32> = []
+        for id in [13u32, 17, 25] { if t.pick(3) > 0 && !r.said(file, ASK_BY_ID, id, 0, "").is_empty() { some.push(id) } }
+        return !some.is_empty() && r.give(file, 28, 4, some_of(some))
+    }
+    if what == 5 { return !r.said(file, ASK_BY_ID, 28, 0, "").is_empty() && !r.said(file, ASK_BY_ID, 4, 0, "").is_empty() && r.give(file, 28, 5, "{\"id\": ${3 + t.pick(2)}}") }
+    if what == 6 {
+        if one == 4 || !is_there { return false }
+        gone.push(one)
+        return r.said(file, ASK_REMOVE, r.said(file, ASK_BY_ID, one, 0, "")[0] >> 4, 0, "") == [NULL]
+    }
+    if gone.is_empty() { return false }
+    let back = gone[t.pick(gone.len())]
+    r.said(file, ASK_BY_ID, back, 0, "").is_empty() && !r.said(file, ASK_RESTORE, back, 0, "").is_empty()
+}
+
+@tag("disk")
+test "whatever layers say, one is on again as it was, and each version is there as it was" {
+    let steps: u64 = 0
+    for seed in 0..60 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let t = std.tape.fresh(seed)
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(if t.pick(2) == 0 { 0 } else { 100000 })
+            let size = r.start()?
+            let names: [str; 3] = ["A", "B", "C"]
+            let on: [bool; 3] = [true, true, true]
+            for name in names { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+            let gone: Vec<u32> = []
+            let views: Vec<(str, str)> = []
+            for _ in 0..12 {
+                let i = t.pick(4)
+                if i < 3 && !on[i] { continue }
+                let layer = if i < 3 { names[i].clone() } else { "" }
+                r.into(mut size, layer)?
+                let was = r.view(1)?
+                // what somebody takes back never was
+                assert r.said(1, ASK_TRANSACTION, 0, 0, "") == [NULL]
+                let some: Vec<u32> = gone.clone()
+                for _ in 0..t.pick(3) { let _ = r.some_step(1, mut t, mut some) }
+                assert r.said(1, ASK_TRANSACTION, 2, 0, "") == [NULL] && r.view(1)? == was
+                for _ in 0..1 + t.pick(3) { if r.some_step(1, mut t, mut gone) { steps += 1 } }
+                if t.pick(3) == 0 {
+                    // it did not get into the file
+                    let count: u64 = 0
+                    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), bytes_of(1, size)]) } { count = r.save(1)? }
+                    if count > 0 { r.unsave(1)? }
+                }
+                size += r.save(1)?
+                let all = r.view(1)?
+                let mine: Vec<str> = []
+                for k in 0..3 { if on[k] { mine.push("\"${names[k]}\"") } }
+                assert r.with(std.text.join(mine, ", "))? == all
+                if t.pick(3) == 0 {
+                    size += r.save(1)?
+                    r.open(1, size, .None)?
+                    assert r.view(1)? == all
+                }
+                // off and on again, and to another place and back
+                let k = t.pick(3)
+                assert r.does(ASK_PUT_LAYER, "{\"name\": \"${names[k]}\", \"on\": ${!on[k]}}")
+                assert r.does(ASK_PUT_LAYER, "{\"name\": \"${names[k]}\", \"on\": ${on[k]}}") && r.view(1)? == all
+                assert r.does(ASK_PUT_LAYER, "{\"name\": \"C\", \"above\": \"\"}") && r.does(ASK_PUT_LAYER, "{\"name\": \"C\", \"above\": \"B\"}") && r.view(1)? == all
+                if t.pick(4) == 0 {
+                    on[k] = !on[k]
+                    assert r.does(ASK_PUT_LAYER, "{\"name\": \"${names[k]}\", \"on\": ${on[k]}}")
+                }
+                size += r.save(1)?
+                views.push((r.last_name(), r.view(1)?))
+            }
+            if views.is_empty() { continue }
+            for one in views {
+                assert r.said(1, ASK_OPEN, 2, 0, std.bytes.of_str(one.0)) == [NULL]
+                assert r.view(2)? == one.1
+                r.close(2)
+            }
+            for _ in 0..3 {
+                let one = t.pick(views.len())
+                assert r.does(ASK_GO_BACK, views[one].0) && r.view(1)? == views[one].1
+                size += r.save(1)?
+            }
+        }
+    }
+    assert steps > 500
+}
+
+/// Puts what is new in a file behind the shared one, which is file 4 and only in memory. It gives what somebody has to be asked: the id,
+/// why, and the attribute of each. With `keep` that is answered.
+priv fn Reader.syncs(mut r: Reader, mine: u32, keep: str) -> str needs { Disk } fails { Refused } {
+    let _ = r.save(mine)?
+    r.open_front(9, 4, r.files[4].size)?
+    r.files[9].fixed = false
+    let asked: Vec<u32> = []
+    let done = r.merge(mine, 9, std.bytes.of_str(if keep.is_empty() { "" } else { "{\"rest\": \"$keep\"}" }), mut asked)?
+    if done is .Some(it) {
+        r.open_front(4, 9, r.files[9].size - it.own.len())?
+        r.adopt(mine, 9, it)
+    }
+    r.close(9)
+    let parts: Vec<str> = []
+    let at: u64 = 1
+    while at < asked.len() {
+        let count = asked[at] >> 4
+        at += 1
+        let words: Vec<u8> = []
+        for i in 0..count { if i < 3 {
+            if i > 0 { words.push(' ') }
+            r.value(mine, asked, mut at, JSON, mut words)?
+        } else { over(asked, mut at) } }
+        parts.push(text_of(words).replace("\"", ""))
+    }
+    std.text.join(parts, "; ")
+}
+
+/// Two people with a copy, files 1 and 3, and the shared file. All have these layers.
+priv fn Reader.people(mut r: Reader, layers: [str]) needs { Disk } fails { Refused } {
+    let size = r.start()?
+    for name in layers { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+    size += r.save(1)?
+    for file in [1u32, 3, 4] { r.open(file, size, .None)? }
+}
+
+/// Saves, and what this person changes from here on is of this layer.
+priv fn Reader.works_in(mut r: Reader, file: u32, layer: str) needs { Disk } fails { Refused } {
+    let _ = r.save(file)?
+    assert !r.said(file, ASK_LAYER, 1, 0, std.bytes.of_str(layer)).is_empty()
+}
+
+/// Both sync twice, and `first` is first. Then all three files have the same bytes, and who opens one has what who saved it has.
+priv fn Reader.both_sync(mut r: Reader, first: u32) needs { Disk } fails { Refused } {
+    for file in [first, 4 - first, first, 4 - first] { assert r.syncs(file, "")? == "" }
+    let all: Vec<Vec<u8>> = []
+    for file in [1u32, 3, 4] {
+        let bytes: Vec<u8> = Vec.filled(r.files[file.to_u64()].size, 0)
+        assert r.read(file, 0, mut bytes.view_of_mut())
+        all.push(move bytes)
+    }
+    assert all[0] == all[1] && all[0] == all[2]
+    let (view, covered) = (r.view(1)?, r.covered())
+    assert r.view(3)? == view && r.view(4)? == view
+    r.open_front(1, 4, r.files[4].size)?
+    r.files[1].fixed = false
+    assert r.view(1)? == view && r.covered() == covered
+}
+
+@tag("disk")
+test "who syncs first does not matter if each has a layer" {
+    let steps: u64 = 0
+    for seed in 0..40 {
+        let _ = dbg(seed) // it only shows if the test fails
+        let ends: Vec<(str, str)> = []
+        for first in [1u32, 3] {
+            let t = std.tape.fresh(seed)
+            provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+                let r = Reader.new(2000)
+                r.people(["A", "B", "C"])?
+                // one of them has the base too
+                let base: u32 = if t.pick(2) == 0 { 1 } else { 3 }
+                let gone: [Vec<u32>; 2] = [[], []]
+                for _ in 0..2 {
+                    for file in [1u32, 3] { for _ in 0..1 + t.pick(3) {
+                        r.works_in(file, if file == base && t.pick(3) == 0 { "" } else if file == 1 { "A" } else { "B" })?
+                        for _ in 0..1 + t.pick(2) { if r.some_step(file, mut t, mut gone[(file / 2).to_u64()]) { steps += 1 } }
+                    } }
+                    // only one of them changes the stack
+                    if t.pick(3) == 0 {
+                        let _ = r.save(base)?
+                        assert !r.said(base, ASK_PUT_LAYER, 0, 0, std.bytes.of_str("{\"name\": \"C\", \"above\": \"${if t.pick(2) == 0 { "" } else { "A" }}\"}")).is_empty()
+                    }
+                    // what each has seen is the same in both stories
+                    if t.pick(2) == 0 { for file in [1u32, 3, 1] { assert r.syncs(file, "")? == "" } }
+                }
+                r.both_sync(first)?
+                ends.push((r.view(1)?, r.covered()))
+            }
+        }
+        assert ends[0].0 == ends[1].0 && ends[0].1 == ends[1].1
+    }
+    assert steps > 250
+}
+
+@tag("disk")
+test "a sync asks only about the same in the same layer" {
+    // two properties of one set are two things, also without layers
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        r.people([])?
+        assert r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}") && r.give(3, 30, 2, "{\"type\": \"IfcLabel\", \"value\": \"2\"}")
+        r.both_sync(3)?
+        assert r.view(1)?.contains("\"90\"") && r.view(1)?.contains("\"2\"")
+    }
+    // one property is asked about, and another one of the same set stays whatever the answer is
+    for keep in ["mine", "theirs"] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people([])?
+            assert r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}") && r.give(1, 30, 2, "{\"type\": \"IfcLabel\", \"value\": \"2\"}")
+            assert r.give(3, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"120\"}")
+            assert r.syncs(1, "")? == "" && r.syncs(3, "")? == "31 same HasProperties" && r.syncs(3, keep)? == ""
+            assert r.view(3)?.contains("\"2\"") && r.view(3)?.contains(if keep == "mine" { "\"120\"" } else { "\"90\"" }) && !r.view(3)?.contains(if keep == "mine" { "\"90\"" } else { "\"120\"" })
+        }
+    }
+    // between two layers nobody is asked: the stronger one counts, and it had not seen the other one
+    for first in [1u32, 3] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire", "Steel"])?
+            r.works_in(1, "Fire")?
+            r.works_in(3, "Steel")?
+            assert r.give(1, 13, 2, "\"of Fire\"") && r.give(3, 13, 2, "\"of Steel\"")
+            r.both_sync(first)?
+            assert r.json_of(1, 13, 2) == "\"of Steel\"" && r.covered() == "Fire 13 Name null covered Steel true"
+        }
+    }
+    // in one layer they are, and what is not kept is not said
+    for keep in ["mine", "theirs"] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            for file in [1u32, 3] { r.works_in(file, "Fire")? }
+            assert r.give(1, 13, 2, "\"first\"") && r.give(3, 13, 2, "\"second\"") && r.give(3, 17, 2, "\"other\"")
+            assert r.syncs(1, "")? == "" && r.syncs(3, "")? == "13 same Name" && r.json_of(3, 13, 2) == "\"second\""
+            assert r.syncs(3, keep)? == ""
+            r.both_sync(1)?
+            assert r.json_of(1, 13, 2) == (if keep == "mine" { "\"second\"" } else { "\"first\"" }) && r.json_of(1, 17, 2) == "\"other\""
+        }
+    }
+    // somebody took away what the other one said something about
+    for keep in ["mine", "theirs"] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            for file in [1u32, 3] { r.works_in(file, "Fire")? }
+            assert r.takes(17) && r.give(3, 17, 2, "\"here\"")
+            assert r.syncs(1, "")? == "" && r.syncs(3, "")? == "17 gone null" && r.syncs(3, keep)? == ""
+            r.both_sync(1)?
+            assert r.json_of(1, 17, 2) == (if keep == "mine" { "\"here\"" } else { "" }) && r.view(1)?.contains("IfcRelContainedInSpatialStructure #17 #3") == (keep == "mine")
+        }
+    }
+}
+
+/// How often a text is in another one.
+priv fn count_of(text: str, part: str) -> u64 { text.split(part).len() - 1 }
+
+@tag("disk")
+test "a set has one property with a name after a sync" {
+    let status = "{\"type\": \"IfcPropertySingleValue\", \"id\": ID, \"Name\": \"Status\", \"NominalValue\": {\"type\": \"IfcLabel\", \"value\": \"TEXT\"}}"
+    for layer in ["", "Fire"] { for keep in ["mine", "theirs"] {
+        // both put one with this name into the set, and one of them another one in the same step
+        for text in ["new", "old"] {
+            provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+                let r = Reader.new(2000)
+                if layer == "" { r.people([])? } else { r.people(["Fire"])? }
+                for file in [1u32, 3] {
+                    if layer != "" { r.works_in(file, layer)? }
+                    assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(status.replace("ID", "40").replace("TEXT", if file == 1 { "old" } else { text }))).is_empty()
+                }
+                assert !r.said(3, ASK_CREATE, 0, 0, std.bytes.of_str(status.replace("ID", "41").replace("Status", "Phase").replace("TEXT", "2"))).is_empty()
+                assert r.give(1, 31, 4, "[{\"id\": 29}, {\"id\": 30}, {\"id\": 40}]") && r.give(3, 31, 4, "[{\"id\": 29}, {\"id\": 30}, {\"id\": 40}, {\"id\": 41}]")
+                assert r.syncs(1, "")? == "" && r.syncs(3, "")? == (if text == "old" { "" } else { "31 same HasProperties" })
+                if text == "new" { assert r.syncs(3, keep)? == "" }
+                r.both_sync(1)?
+                let view = r.view(1)?
+                assert count_of(view, "\"Status\"") == 1 && count_of(view, "\"Phase\"") == 1
+                assert view.contains(if text == "new" && keep == "mine" { "\"new\"" } else { "\"old\"" })
+            }
+        }
+        // one gives it another value, and the other one takes it away
+        for first in [1u32, 3] {
+            provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+                let r = Reader.new(2000)
+                if layer == "" { r.people([])? } else { r.people(["Fire"])? }
+                if layer != "" { for file in [1u32, 3] { r.works_in(file, layer)? } }
+                assert r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}") && r.said(3, ASK_REMOVE, r.said(3, ASK_BY_ID, 29, 0, "")[0] >> 4, 0, "") == [NULL]
+                assert r.syncs(first, "")? == "" && r.syncs(4 - first, "")? == "31 same HasProperties" && r.syncs(4 - first, keep)? == ""
+                r.both_sync(1)?
+                assert r.view(1)?.contains("\"90\"") == ((first == 3) == (keep == "mine")) && r.view(1)?.contains("\"Load\"")
+            }
+        }
+        // both make a set with this name on the same wall. What is in it comes together
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            if layer == "" { r.people([])? } else { r.people(["Fire"])? }
+            for file in [1u32, 3] {
+                if layer != "" { r.works_in(file, layer)? }
+                let own = if file == 1 { "Phase" } else { "Cost" }
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(status.replace("ID", "40").replace("TEXT", if file == 1 { "old" } else { "new" }))).is_empty()
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(status.replace("ID", "41").replace("Status", own).replace("TEXT", "2"))).is_empty()
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str("{\"type\": \"IfcPropertySet\", \"id\": 42, \"GlobalId\": \"000000000000000000042$file\", \"Name\": \"Own\", \"HasProperties\": [{\"id\": 40}, {\"id\": 41}]}")).is_empty()
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str("{\"type\": \"IfcRelDefinesByProperties\", \"id\": 43, \"GlobalId\": \"000000000000000000043$file\", \"RelatedObjects\": [{\"id\": 17}], \"RelatingPropertyDefinition\": {\"id\": 42}}")).is_empty()
+            }
+            assert r.syncs(1, "")? == "" && r.syncs(3, "")? == "42 same HasProperties" && r.syncs(3, keep)? == ""
+            r.both_sync(1)?
+            let view = r.view(1)?
+            assert count_of(view, "IfcPropertySet #") == 2 && count_of(view, "IfcRelDefinesByProperties #17") == 1
+            assert count_of(view, "\"Status\"") == 1 && view.contains("\"Phase\"") && view.contains("\"Cost\"") && view.contains(if keep == "mine" { "\"new\"" } else { "\"old\"" })
+        }
+    } }
+}
+
+@tag("disk")
+test "a sync asks where a thing is that both made" {
+    for layer in ["", "Fire"] { for keep in ["mine", "theirs"] { for where in [3u32, 4] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            if layer == "" { r.people([])? } else { r.people(["Fire"])? }
+            for file in [1u32, 3] {
+                if layer != "" { r.works_in(file, layer)? }
+                assert !r.said(file, ASK_CREATE, 0, 0, "{\"type\": \"IfcWall\", \"id\": 90, \"GlobalId\": \"0000000000000000000090\"}").is_empty()
+                // a relation of its own each time. If both have the same storey, nobody has to be asked
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str("{\"type\": \"IfcRelContainedInSpatialStructure\", \"id\": 91, \"GlobalId\": \"000000000000000000091$file\", \"RelatedElements\": [{\"id\": 90}], \"RelatingStructure\": {\"id\": ${if file == 1 { 4u32 } else { where }}}}")).is_empty()
+            }
+            assert r.syncs(1, "")? == "" && r.syncs(3, "")? == (if where == 4 { "" } else { "90 same IfcRelContainedInSpatialStructure" })
+            if where == 3 { assert r.syncs(3, keep)? == "" }
+            r.both_sync(1)?
+            let view = r.view(1)?
+            assert count_of(view, "IfcWall #90") == 1 && count_of(view, "IfcRelContainedInSpatialStructure #90") == 1
+            assert view.contains(if where == 3 && keep == "mine" { "IfcRelContainedInSpatialStructure #90 #3" } else { "IfcRelContainedInSpatialStructure #90 #4" })
+        }
+    } } }
+}
+
+@tag("disk")
+test "who only says that something is right is asked too, whoever syncs first" {
+    for first in [1u32, 3] { for layer in ["Fire", ""] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            for file in [1u32, 3] { r.works_in(file, layer)? }
+            assert !r.said(1, ASK_CONFIRM, 0, 0, "{\"id\": 17, \"attribute\": \"Name\"}").is_empty() && r.give(3, 17, 2, "\"Other\"")
+            assert r.syncs(first, "")? == "" && r.syncs(4 - first, "")? == "17 same Name"
+        }
+    } }
+}
+
+@tag("disk")
+test "a change of the stack does not lose what somebody else said" {
+    for first in [1u32, 3] {
+        // one drops a layer, or switches it off, and the other one works in it
+        for change in ["\"dropped\": true", "\"on\": false"] {
+            provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+                let r = Reader.new(2000)
+                r.people(["Fire", "Steel"])?
+                r.works_in(3, "Fire")?
+                assert r.give(3, 13, 2, "\"of Fire\"") && r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", $change}")
+                r.both_sync(first)?
+                assert r.json_of(1, 13, 2) == "\"One\"" && r.told(ASK_SAYS, "Fire").contains("\"attribute\":\"Name\"")
+                assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": true}") && r.json_of(1, 13, 2) == "\"of Fire\""
+            }
+        }
+        // one forgets what the layer said, and the other one says something else about it
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            r.works_in(1, "Fire")?
+            assert r.give(1, 13, 2, "\"of Fire\"") && r.give(1, 17, 2, "\"of Fire\"")
+            r.both_sync(1)?
+            r.works_in(3, "Fire")?
+            assert r.does(ASK_FORGET, "{\"layer\": \"Fire\", \"id\": 13, \"attribute\": \"Name\"}") && r.give(3, 17, 2, "\"later\"")
+            r.both_sync(first)?
+            assert r.json_of(1, 13, 2) == "\"One\"" && r.json_of(1, 17, 2) == "\"later\""
+        }
+    }
+    // who made the first layer had not seen this, so it is newer than what covers it
+    for first in [1u32, 3] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people([])?
+            assert r.give(1, 13, 2, "\"early\"")
+            assert !r.said(3, ASK_PUT_LAYER, 0, 0, "{\"title\": \"Fire\"}").is_empty()
+            r.works_in(3, "Fire")?
+            assert r.give(3, 13, 2, "\"of Fire\"")
+            r.both_sync(first)?
+            assert r.json_of(1, 13, 2) == "\"of Fire\"" && r.covered() == "null 13 Name null covered Fire true"
+        }
+    }
+}
+
+@tag("disk")
+test "what two people made with one GlobalId is one thing" {
+    let views: Vec<str> = []
+    for first in [1u32, 3] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire", "Steel"])?
+            for file in [1u32, 3] {
+                r.works_in(file, if file == 1 { "Fire" } else { "Steel" })?
+                let json = "{\"type\": \"IfcWall\", \"id\": 90, \"GlobalId\": \"0000000000000000000090\", \"Name\": \"${if file == 1 { "of Fire" } else { "of Steel" }}\"}"
+                assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(json)).is_empty()
+            }
+            r.both_sync(first)?
+            views.push(r.view(1)?)
+            assert r.view(1)?.split("IfcWall #90").len() == 2 && r.json_of(1, 90, 2) == "\"of Steel\""
+            // each of them says that it is there
+            assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": false}") && r.json_of(1, 90, 2) == "\"of Fire\""
+            assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}") && r.json_of(1, 90, 2) == ""
+            assert r.does(ASK_PUT_LAYER, "{\"name\": \"Steel\", \"on\": true}") && r.json_of(1, 90, 2) == "\"of Steel\""
+        }
+    }
+    assert views[0] == views[1]
+}
+
+@tag("disk")
+test "a relation that went with who was in it comes back with who is in it" {
+    // one takes all away that is in a storey, and the other one puts something there
+    let views: Vec<str> = []
+    for first in [1u32, 3] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            let all = r.view(1)?
+            for id in [13u32, 17, 25] { assert r.takes(id) }
+            assert !r.said(3, ASK_CREATE, 0, 0, "{\"type\": \"IfcWall\", \"id\": 43, \"GlobalId\": \"0000000000000000000043\"}").is_empty()
+            assert r.give(3, 28, 4, "[{\"id\": 13}, {\"id\": 17}, {\"id\": 25}, {\"id\": 43}]")
+            r.works_in(3, "Fire")?
+            assert r.give(3, 17, 2, "\"of Fire\"")
+            r.both_sync(first)?
+            views.push(r.view(1)?)
+            assert r.view(1)?.contains("IfcRelContainedInSpatialStructure #43 #3") && !r.view(1)?.contains("IfcRelContainedInSpatialStructure #17")
+            for id in [13u32, 17, 25] { assert !r.said(1, ASK_RESTORE, id, 0, "").is_empty() }
+            let _ = r.save(1)?
+            assert r.view(1)?.contains("IfcRelContainedInSpatialStructure #17 #3") && r.view(1)?.contains("IfcRelContainedInSpatialStructure #43 #3")
+            assert r.json_of(1, 17, 2) == "\"of Fire\"" && all.contains("IfcRelContainedInSpatialStructure #17 #3")
+        }
+    }
+    assert views[0] == views[1]
+    // one moves a wall, and the other one takes it away and brings it back: each version has it with a place, or not at all
+    for first in [1u32, 3] {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            r.people(["Fire"])?
+            assert !r.said(1, ASK_CREATE, 0, 0, "{\"type\": \"IfcCartesianPoint\", \"id\": 40, \"Coordinates\": [7.0, 0.0, 0.0]}").is_empty()
+            assert r.give(1, 11, 0, "{\"id\": 40}") && r.takes(10)
+            r.works_in(3, "Fire")?
+            assert r.said(3, ASK_REMOVE, r.said(3, ASK_BY_ID, 13, 0, "")[0] >> 4, 0, "") == [NULL]
+            let _ = r.save(3)?
+            assert !r.said(3, ASK_RESTORE, 13, 0, "").is_empty()
+            r.both_sync(first)?
+            assert r.json_of(1, 11, 0).starts_with("40,") && r.said(1, ASK_BY_ID, 10, 0, "").is_empty()
+            for name in r.names() {
+                assert r.said(1, ASK_OPEN, 2, 0, std.bytes.of_str(name)) == [NULL]
+                if !r.said(2, ASK_BY_ID, 13, 0, "").is_empty() { assert r.json_of(2, 11, 0).starts_with("10,") || r.json_of(2, 11, 0).starts_with("40,") }
+                r.close(2)
+            }
+        }
+    }
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+        // Fire says another storey for all, and then not any more for one of them
+        r.into(mut size, "Fire")?
+        assert r.give(1, 28, 5, "{\"id\": 4}")
+        size += r.save(1)?
+        assert r.does(ASK_FORGET, "{\"layer\": \"Fire\", \"id\": 17, \"attribute\": \"ContainedInStructure\"}")
+        r.into(mut size, "")?
+        assert r.view(1)?.contains("IfcRelContainedInSpatialStructure #17 #3") && r.view(1)?.contains("IfcRelContainedInSpatialStructure #13 #4")
+        assert r.takes(17)
+        r.into(mut size, "Steel")?
+        assert !r.said(1, ASK_RESTORE, 17, 0, "").is_empty() && r.view(1)?.contains("IfcRelContainedInSpatialStructure #17 #3")
+        // a set that was taken off a wall and away in one save comes back, and is not on that wall
+        r.into(mut size, "Fire")?
+        assert r.takes(32) && r.takes(31)
+        r.into(mut size, "Steel")?
+        assert !r.said(1, ASK_RESTORE, 31, 0, "").is_empty()
+        size += r.save(1)?
+        assert r.view(1)?.contains("IfcPropertySet #31") && !r.view(1)?.contains("IfcRelDefinesByProperties")
+        let (view, covered) = (r.view(1)?, r.covered())
+        r.open(1, size, .None)?
+        assert r.view(1)? == view && r.covered() == covered
+    }
+}
+
+@tag("disk")
+test "what somebody brings back is whole at once, and a draft keeps what was only confirmed" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        assert r.does(ASK_PUT_LAYER, "{\"title\": \"Fire\"}")
+        size += r.save(1)?
+        let all = r.view(1)?
+        // the save that settles takes away what only the window used
+        assert r.takes(25)
+        size += r.save(1)?
+        assert r.said(1, ASK_BY_ID, 24, 0, "").is_empty() && !r.said(1, ASK_RESTORE, 25, 0, "").is_empty()
+        assert r.view(1)? == all
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        assert r.view(1)? == all && r.covered() == ""
+        // a layer has its own value for a part of something, which goes and comes back. That is not what it says then
+        r.into(mut size, "Fire")?
+        assert r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"90\"}") && r.takes(31)
+        r.into(mut size, "")?
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}") && r.give(1, 29, 2, "{\"type\": \"IfcLabel\", \"value\": \"60\"}")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": true}")
+        r.into(mut size, "Fire")?
+        assert !r.said(1, ASK_RESTORE, 31, 0, "").is_empty()
+        r.into(mut size, "")?
+        assert r.view(1)?.contains("\"90\"") && !r.view(1)?.contains("\"60\"")
+        r.into(mut size, "Fire")?
+        assert r.does(ASK_CONFIRM, "{\"id\": 17, \"attribute\": \"Name\"}") && r.does(ASK_PUT_ASIDE, "{\"title\": \"Try\"}")
+        size += r.save(1)?
+        r.open(1, size, .None)?
+        assert !r.told(ASK_SAYS, "Fire").contains("\"id\":17") && r.does(ASK_TAKE, "{\"name\": \"Try\"}")
+        size += r.save(1)?
+        assert r.told(ASK_SAYS, "Fire").contains("\"id\":17")
+        // a draft of a layer that is off waits, also if that is the current one
+        r.into(mut size, "Fire")?
+        assert r.give(1, 17, 2, "\"later\"") && r.does(ASK_PUT_ASIDE, "{\"title\": \"Late\"}")
+        size += r.save(1)?
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}") && !r.does(ASK_TAKE, "{\"name\": \"Late\"}")
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": true}") && r.does(ASK_TAKE, "{\"name\": \"Late\"}")
+    }
+}
+
+/// Puts the first wall in another place, with new ids from `id` on. `at` has the ids of its axes and of its point.
+priv fn Reader.places(mut r: Reader, file: u32, how: u64, id: u32, mut at: (u32, u32)) needs { Disk } {
+    let point = "{\"type\": \"IfcCartesianPoint\", \"id\": $id, \"Coordinates\": [$id.0, 0.0, 0.0]}"
+    if how == 0 { assert r.give(file, at.1, 0, "[$id.0, 0.0, 0.0]") }
+    else if how == 1 {
+        assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(point)).is_empty() && r.give(file, at.0, 0, "{\"id\": $id}")
+        assert r.said(file, ASK_REMOVE, r.said(file, ASK_BY_ID, at.1, 0, "")[0] >> 4, 0, "") == [NULL]
+        at.1 = id
+    } else if how == 2 {
+        assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str(point)).is_empty()
+        assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str("{\"type\": \"IfcAxis2Placement3D\", \"id\": ${id + 1}, \"Location\": {\"id\": $id}}")).is_empty() && r.give(file, 12, 1, "{\"id\": ${id + 1}}")
+        for one in [at.0, at.1] { assert r.said(file, ASK_REMOVE, r.said(file, ASK_BY_ID, one, 0, "")[0] >> 4, 0, "") == [NULL] }
+        at = (id + 1, id)
+    } else {
+        for i in 1u32..3 {
+            assert !r.said(file, ASK_CREATE, 0, 0, std.bytes.of_str("{\"type\": \"IfcDirection\", \"id\": ${id + i}, \"DirectionRatios\": [${id + i}.0, 0.0, 0.0]}")).is_empty()
+            assert r.give(file, at.0, i, "{\"id\": ${id + i}}")
+        }
+    }
+}
+
+/// Where the first wall is.
+priv fn Reader.wall_place(mut r: Reader, file: u32) -> str needs { Disk } fails { Refused } {
+    let words: Vec<u32> = []
+    let at: u64 = 0
+    r.attribute(file, r.said(file, ASK_BY_ID, 12, 0, "")[0] >> 4, 32, mut words)?
+    r.deep(file, words, mut at)?
+}
+
+@tag("disk")
+test "who keeps an own value has exactly that, with its parts, and each version is whole" {
+    let asked: u64 = 0
+    for i in 0u64..480 {
+        let (theirs, first, second, layered, mine) = (i % 4, i / 4 % 4, i / 16 % 5, i / 80 % 3, i / 240 == 0)
+        let _ = dbg(i) // it only shows if the test fails
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            if layered == 0 { r.people([])? } else { r.people(["Fire"])? }
+            for file in [1u32, 3] { if layered == 2 { r.works_in(file, "Fire")? } }
+            let at: (u32, u32) = (11, 10)
+            r.places(1, theirs, 50, mut at)
+            assert r.syncs(1, "")? == ""
+            at = (11, 10)
+            r.places(3, first, 60, mut at)
+            if second < 4 {
+                if i % 3 > 0 { let _ = r.save(3)? }
+                r.places(3, second, 70, mut at)
+            }
+            let place = r.wall_place(if mine { 3 } else { 1 })?
+            if r.syncs(3, "")? != "" {
+                assert r.syncs(3, if mine { "mine" } else { "theirs" })? == ""
+                // without layers, "theirs" is only for what was asked, and the rest stays
+                if mine || layered > 0 { assert r.wall_place(3)? == place && r.wall_place(4)? == place }
+                asked += 1
+            }
+            // the wall has a point in each of them
+            let _ = r.syncs(1, "")?
+            for name in r.names() {
+                assert r.said(1, ASK_OPEN, 2, 0, std.bytes.of_str(name)) == [NULL]
+                assert !r.wall_place(2)?.starts_with("(null,(null,")
+                r.close(2)
+            }
+        }
+    }
+    assert asked > 200
+}
+
+/// Why the next save refuses.
+priv fn Reader.refusal(mut r: Reader) -> str needs { Disk } {
+    let text = ""
+    try { let _ = r.save(1)? } catch { Refused { why } => { text = why } }
+    text
+}
+
+/// Why a question refuses.
+priv fn Reader.why(mut r: Reader, question: u32, text: str) -> str needs { Disk } {
+    if r.ask(1, question, 1, 0, 0, std.bytes.of_str(text)) < 0 { text_of(text_in(r.answer, 0)) } else { "" }
+}
+
+@tag("disk")
+test "what is not there refuses, and says what to do" {
+    provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+        let r = Reader.new(2000)
+        let size = r.start()?
+        for name in ["Fire", "Steel"] { assert r.does(ASK_PUT_LAYER, "{\"title\": \"$name\"}") }
+        let wall = "\"type\": \"IfcWall\", \"GlobalId\": \"0000000000000000000090\""
+        r.into(mut size, "Fire")?
+        assert !r.said(1, ASK_CREATE, 0, 0, std.bytes.of_str("{\"id\": 90, $wall}")).is_empty()
+        r.into(mut size, "")?
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"on\": false}") && !r.said(1, ASK_CREATE, 0, 0, std.bytes.of_str("{\"id\": 91, $wall}")).is_empty()
+        assert r.refusal() == "The GlobalId '0000000000000000000090' of #91 is in the layer 'Fire', which is off: switch it on, or give this one another GlobalId"
+        let no_member = "{\"layer\": \"Steel\", \"id\": 31, \"attribute\": \"HasProperties\", \"member\": 12}"
+        let cases: [(u32, str, str); 6] = [
+            (ASK_LAYER, "Fire", "The layer 'Fire' is off: switch it on, or set another layer"),
+            (ASK_PUT_LAYER, "{\"name\": \"\", \"title\": \"X\"}", "The base is no layer"), (ASK_PUT_LAYER, "{\"name\": \"\", \"dropped\": true}", "The base is no layer"),
+            (ASK_FORGET, "{\"layer\": \"\", \"id\": 17}", "The base is no layer, and only a layer can forget something"),
+            (ASK_FORGET, no_member.clone(), "#12 is not in HasProperties of #31"), (ASK_CONFIRM, no_member, "#12 is not in HasProperties of #31"),
+        ]
+        assert r.give(1, 91, 0, "\"0000000000000000000091\"") && r.refusal() == ""
+        for one in cases { assert r.why(one.0, one.1) == one.2 }
+        // what a dropped layer had is only in the versions
+        assert r.does(ASK_PUT_LAYER, "{\"name\": \"Fire\", \"dropped\": true}")
+        assert r.give(1, 91, 0, "\"0000000000000000000090\"") && r.refusal() == ""
+    }
+}
+
+@tag("disk")
+test "an end with nonsense in it is damage, and all that is before it opens" {
+    for kind in [SAVED, SNAPSHOT] {
+        let copy: Vec<u8> = []
+        let raw: Vec<u8> = []
+        let (from, place): (u64, u64) = (0, 33)
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            let size = r.start()?
+            assert r.does(ASK_PUT_LAYER, "{\"title\": \"Fire\"}")
+            r.into(mut size, "Fire")?
+            assert !r.said(1, ASK_CREATE, 0, 0, "{\"type\": \"IfcWall\", \"id\": 40, \"GlobalId\": \"0000000000000000000040\", \"Name\": \"New\"}").is_empty()
+            assert r.give(1, 17, 2, "\"Other\"") && r.give(1, 28, 4, "[{\"id\": 13}, {\"id\": 25}, {\"id\": 40}]")
+            size += r.save(1)?
+            r.snapshot_after = 0
+            for round in 0u32..if kind == SNAPSHOT { 20 } else { 0 } {
+                assert r.give(1, 13, 2, "\"Other $round\"")
+                size += r.save(1)?
+            }
+            r.history(1)?
+            let last = r.files[1].past.ends.len() - 1
+            while r.files[1].past.ends[last].kind != kind { last -= 1 }
+            let end = r.files[1].past.ends[last]
+            let _ = r.end_of(1, end)?
+            raw = r.raw.clone()
+            from = end.from
+            if kind == SNAPSHOT {
+                place = 65
+                for _ in 0..2 { let _ = take(raw, mut place) }
+                let _ = Directory.unpack(raw, mut place)
+            }
+            copy = bytes_of(1, end.size)
+        }
+        let kinds: [u32; 3] = [0, 0, 0]
+        let scratch = std.compress.deflate.CompressScratch.new()
+        let back = word_at(copy, copy.len() - 16).to_u64()
+        // what is there without this end, and how many versions
+        let (before, count): (str, u64) = ("", 0)
+        for seed in 0..600 {
+            let _ = dbg(seed) // it only shows if the test fails
+            let t = std.tape.fresh(seed)
+            let bytes = std.slice.to_vec(copy.view_of()[0..from])
+            if seed > 0 {
+                let bad = raw.clone()
+                for _ in 0..1 + t.pick(3) {
+                    let at = place + t.pick(bad.len() - place)
+                    if t.pick(8) == 0 && at > place { bad.truncate(at) } else { bad[at] = if t.pick(2) == 0 { 255 } else { t.pick(256).to_u8() } }
+                }
+                pack_end(bad, from, back, mut scratch, mut bytes)
+            }
+            provide { Disk.Memory([[], bytes.clone()]) } {
+                let r = Reader.new(2000)
+                let why = ""
+                r.open(1, bytes.len(), .None) catch { Refused { why: reason } => { why = reason } }
+                // it can be what a newer program writes
+                if !why.is_empty() {
+                    assert why != DAMAGED
+                    kinds[2] += 1
+                    continue
+                }
+                let whole = r.files[1].past.whole
+                r.history(1)?
+                let versions = r.files[1].past.versions.len()
+                if seed == 0 {
+                    before = r.view(1)?
+                    count = versions
+                }
+                if versions > count || !whole {
+                    kinds[1] += 1
+                    continue
+                }
+                kinds[0] += 1
+                assert versions == count && r.view(1)? == before && r.told(ASK_COVERED, "") != "nothing"
+            }
+        }
+        assert kinds[0] > 100 && kinds[1] > 30 && kinds[2] > 5
+    }
+}
+
+test "a note that makes no sense is damage, and nothing else" {
+    let kinds: [u32; 2] = [0, 0]
+    for seed in 0..300 {
+        let t = std.tape.fresh(seed)
+        let name = no_layer()
+        name[3] = 1
+        let units: Vec<Unit> = [there(7), Unit { row: 300, at: RELATED + 5, member: NO_ROW }, Unit { row: 9, at: 4, member: 20 }]
+        let one = Placing { name, flags: LAYER_TITLE | LAYER_ON | LAYER_PLACE | LAYER_TEXT, title: [65], owner: [], on: true, below: no_layer(), text: [66, 67] }
+        let taken = Taken { name: zeros(), title: [68], who: [69], when: 1790000000000 }
+        let notes = Notes { layer: name, settles: true, stack: [one], taken: [taken], units: .Some(units.clone()), unsaid: units.clone(), unseen: [(1, 2)], since: [1, 0, 300] }
+        let bytes: Vec<u8> = []
+        notes.pack([1], mut bytes)
+        let actions: Vec<Action> = [Action { from: 0, what: [], about: [], edits: 0, taken: 0 }]
+        assert Notes.read(bytes, 0, mut actions)?.since == notes.since && actions[0].taken == 1
+        for _ in 0..1 + t.pick(3) {
+            let place = t.pick(bytes.len())
+            if t.pick(3) == 0 { bytes.truncate(place + 1) } else { bytes[place] = if t.pick(2) == 0 { 255 } else { t.pick(256).to_u8() } }
+        }
+        let is_read = true
+        let _ = Notes.read(bytes, 0, mut actions) catch { Refused { why } => {
+            assert why == DAMAGED
+            is_read = false
+            Notes.new()
+        } }
+        kinds[if is_read { 1 } else { 0 }] += 1
+    }
+    assert kinds[0] > 30 && kinds[1] > 30
+}
+
+@tag("disk")
+test "a save that says something about what is not there is damage" {
+    let bad: [Unit; 6] = [there(5000), Unit { row: 3, at: 31, member: NO_ROW }, Unit { row: 3, at: 2, member: 5000 }, Unit { row: 3, at: RELATED - 1, member: NO_ROW }, Unit { row: 3, at: RELATED + (9000 << 5), member: NO_ROW }, Unit { row: 3, at: THERE, member: 4 }]
+    for i in 0..8 {
+        provide { Disk.Memory([std.slice.to_vec(std.bytes.of_str(HOUSE)), []]) } {
+            let r = Reader.new(2000)
+            let size = r.start()?
+            assert r.does(ASK_PUT_LAYER, "{\"title\": \"Fire\"}")
+            size += r.save(1)?
+            let raw: Vec<u8> = []
+            put_start(mut raw, SAVED, r.files[1].past.head, 0, [], [])
+            put(mut raw, 0)
+            let layer = r.files[1].past.stack.layers[0].name
+            if i == 7 { layer[0] = layer[0] ^ 1 }
+            Notes { layer, units: .Some(if i < 6 { [bad[i]] } else { [there(3)] }), ..Notes.new() }.pack([], mut raw)
+            let is_read = true
+            let _ = r.append(1, raw, []) catch { Refused { why } => {
+                assert why == DAMAGED
+                is_read = false
+                .None
+            } }
+            assert is_read == (i != 7)
+            assert (r.told(ASK_SAYS, "Fire") == "nothing") == (i < 6)
+        }
     }
 }
 

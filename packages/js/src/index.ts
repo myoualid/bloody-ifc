@@ -44,6 +44,12 @@ export interface Version {
   actions: Action[];
   /** The names that people gave it with `nameVersion()`. */
   titles: string[];
+  /** The name of the layer that it is of, or null for the base. */
+  layer: string | null;
+  /** Whether it says nothing of its own, and only makes the model what the layers say. */
+  settles: boolean;
+  /** The drafts that were taken into it. */
+  drafts: TakenDraft[];
 }
 
 /** What was done at once: what it is called, the ids of the entities that it is about, and how many edits it has. */
@@ -63,6 +69,65 @@ export interface Draft {
   actions: Action[];
   /** What a program put there: a layer of USD, for example. */
   text: string;
+  /** The name of the layer that it is of, or null for the base. */
+  layer: string | null;
+  /** The drafts that were taken into it. */
+  drafts: TakenDraft[];
+}
+
+/** A draft that is part of a version or of another draft, and who made it. `actions` are the positions of what it did in the `actions` there. */
+export interface TakenDraft { name: string; title: string; who: string; when: Date | null; actions: number[] }
+
+/** What one person or one program is responsible for, above the base model and the layers that are weaker. */
+export interface Layer {
+  /** What no other layer has. It stays the same. */
+  name: string;
+  title: string;
+  owner: string;
+  /** Whether the model has what it says. */
+  on: boolean;
+  /** What a program put there. */
+  text: string;
+}
+
+/** What a layer that is on says, and the model does not have. */
+export interface Covered {
+  /** The name of the layer that says it, or null for the base. */
+  layer: string | null;
+  /** The entity that it is about. */
+  id: number;
+  type: string;
+  /** What of it, or null for that it is there. `ContainedInStructure` is the storey that it is in: such an inverse attribute has one value here. */
+  attribute: string | null;
+  /** The id of the entity in the list that the attribute has, or null for the attribute as such. */
+  member: number | null;
+  /** A stronger layer says something else, or what it is about, or what it needs, is not there. */
+  why: 'covered' | 'gone';
+  /** The name of the layer that does that, or null for the base. */
+  by: string | null;
+  /** Whether who did that had not seen it yet. */
+  newer: boolean;
+  /**
+   * What the layer says, and what the model has. Null if it is no simple value. An entity is `{ id: 12, type: 'IfcWall' }`. For a member
+   * without a GlobalId, such as a property, these are its attributes that are not the same in both:
+   * `{ NominalValue: { type: 'IfcLabel', value: 'REI 90' } }`, or null if it is not there.
+   */
+  value: unknown;
+  shown: unknown;
+  who: string;
+  when: Date | null;
+}
+
+/** Something that a layer says: that an entity is there, what an attribute of it has, or that a list of it has a member. As in {@link Covered}. */
+export interface Said {
+  id: number;
+  type: string;
+  attribute: string | null;
+  member: number | null;
+  /** The name of the version that said it. */
+  version: string;
+  who: string;
+  when: Date | null;
 }
 
 /** What an edit of a version or a draft did. An entity in a value is `{ id: 12, type: 'IfcWall' }`. */
@@ -106,6 +171,8 @@ export interface Synced {
   /** How many saves came, and how many go. */
   received: number;
   sent: number;
+  /** The ids of what these saves said, and a stronger layer says something else about: `DataFile.covered` has it. */
+  covered: number[];
   /** What goes behind the shared file. */
   append: Uint8Array<ArrayBuffer>;
   /** What only the copy has: the drafts that are not shared. The copy is the shared file, then `append`, and then this. */
@@ -113,7 +180,7 @@ export interface Synced {
 }
 
 // The questions, as `src/store/ask.blood` has them.
-const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16, PART = 17, CREATE = 18, SET = 19, REMOVE = 20, ADD = 21, TRANSACTION = 22, SIGN = 23, UNSAVE = 24, RESTORE = 25, VERSIONS = 26, DRAFTS = 27, PUT_ASIDE = 28, TAKE = 29, DROP = 30, NAME = 31, OPEN = 32, GO_BACK = 33, EDITS = 34, SYNC = 35;
+const ABOUT = 0, TYPES = 1, CLASS = 2, COUNT = 3, BY_TYPE = 4, PAGE = 5, BY_ID = 6, BY_GUID = 7, IDS = 8, ID = 9, ATTRIBUTE = 10, ATTRIBUTES = 11, INVERSE = 12, REFERENCES = 13, TRAVERSE = 14, TEXT = 15, HEADER = 16, PART = 17, CREATE = 18, SET = 19, REMOVE = 20, ADD = 21, TRANSACTION = 22, SIGN = 23, UNSAVE = 24, RESTORE = 25, VERSIONS = 26, DRAFTS = 27, PUT_ASIDE = 28, TAKE = 29, DROP = 30, NAME = 31, OPEN = 32, GO_BACK = 33, EDITS = 34, SYNC = 35, LAYERS = 36, PUT_LAYER = 37, LAYER = 38, COVERED = 39, SAYS = 40, LOOK = 41, FORGET = 42, CONFIRM = 43;
 /** The row of a value with a type, and a depth without an end. */
 const NONE = 0xffffffff;
 
@@ -365,12 +432,17 @@ function entityClassOf({ name, attributes, inverses }: Omit<Kind, 'Entity'>): ty
 }
 
 // What some answers have.
-type Said = [string, number[], number];
+type Did = [string, number[], number];
+type Took = [string, string, string, number | null, number[]];
 type Asked = [number, Conflict['why'], string | null, string, string | null, string | null, number | null];
 const dateOf = (when: number | null) => when === null ? null : new Date(when);
-const actionOf = ([what, about, edits]: Said): Action => ({ what, about, edits });
+const actionOf = ([what, about, edits]: Did): Action => ({ what, about, edits });
+const takenOf = ([name, title, who, when, actions]: Took): TakenDraft => ({ name, title, who, when: dateOf(when), actions });
+/** A list in JSON. */
+const parsed = (text: Value) => JSON.parse(text as string, (key, value) => key === 'when' ? dateOf(value) : value);
 const conflictOf = ([id, why, attribute, mine, theirs, who, when]: Asked): Conflict => ({ id, why, attribute, mine, theirs, who, when: dateOf(when) });
-const nameOf = (one: Version | Draft | string) => typeof one === 'string' ? one : one.name;
+const nameOf = (one: Version | Draft | Layer | string) => typeof one === 'string' ? one : one.name;
+const idOf = (one: Entity | number) => typeof one === 'number' ? one : one.id();
 const pairs = (all: number[]) => new Map(all.flatMap((one, i) => i % 2 ? [] : [[one, all[i + 1]!] as const]));
 
 /**
@@ -401,9 +473,8 @@ export class DataFile {
   /** @internal Asks a question about this file. */
   ask(question: number, a = 0, b = 0, c = 0, text?: string | Uint8Array): Value { return this.read(this.session.ask(this.open(), question, a, b, c, text)); }
 
-  /** The value of an answer. */
-  private read(words: Uint32Array): Value {
-    let at = 0;
+  /** The value of an answer, or the part of it that starts at this word. */
+  private read(words: Uint32Array, at = 0): Value {
     const next = (): Value => {
       const start = at;
       const cell = words[at++]!;
@@ -616,8 +687,8 @@ export class DataFile {
 
   /** The saves that the file has, from the first to the last. */
   get versions(): Version[] {
-    return (this.ask(VERSIONS) as [number, string, number | null, string, Said[], string[]][]).map(([size, name, when, who, actions, titles]) => ({
-      size, name, who, when: dateOf(when), actions: actions.map(actionOf), titles,
+    return (this.ask(VERSIONS) as [number, string, number | null, string, Did[], string[], (string | null)?, boolean?, Took[]?][]).map(([size, name, when, who, actions, titles, layer = null, settles = false, drafts = []]) => ({
+      size, name, who, when: dateOf(when), actions: actions.map(actionOf), titles, layer, settles, drafts: drafts.map(takenOf),
     }));
   }
 
@@ -633,22 +704,30 @@ export class DataFile {
    */
   at(version: Version | Draft | string): DataFile { return new DataFile(this.session, this.session.openVersion(this.open(), OPEN, nameOf(version))); }
 
-  /** Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history. */
-  goBackTo(version: Version | string): void { this.ask(GO_BACK, 0, 0, 0, nameOf(version)); }
+  /**
+   * Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history.
+   *
+   * In a file with layers these and what each of them says are as in the version too. With `layer` it is only what the current layer says,
+   * and the others stay. What is new is a save of its own first, and `who` says who that and this is of. The next `save()` has it.
+   */
+  goBackTo(version: Version | string, { layer = false, who }: { layer?: boolean; who?: string } = {}): void {
+    this.sign(who);
+    this.ask(GO_BACK, layer ? 1 : 0, 0, 0, nameOf(version));
+  }
 
   /** What a version or a draft did: its actions, each with its edits. */
   edits(version: Version | Draft | string): { what: string; about: number[]; edits: Edit[] }[] { return JSON.parse(this.ask(EDITS, 0, 0, 0, nameOf(version)) as string); }
 
   /** The drafts: changes that are in the file, but not part of the model yet. */
   get drafts(): Draft[] {
-    return (this.ask(DRAFTS) as [string, string, number | null, string, boolean, string, Said[], string][]).map(([name, title, when, who, shared, version, actions, text]) => ({
-      name, title, who, when: dateOf(when), shared, version, actions: actions.map(actionOf), text,
+    return (this.ask(DRAFTS) as [string, string, number | null, string, boolean, string, Did[], string, (string | null)?, Took[]?][]).map(([name, title, when, who, shared, version, actions, text, layer = null, drafts = []]) => ({
+      name, title, who, when: dateOf(when), shared, version, actions: actions.map(actionOf), text, layer, drafts: drafts.map(takenOf),
     }));
   }
 
   /**
    * Puts all that is new since the last save into a draft, and the model is as that save left it. Nobody else gets the draft until
-   * it is `shared`. It gives its name. The next `save()` has it.
+   * it is `shared`. It is of the current layer. It gives its name. The next `save()` has it.
    */
   putAside(title: string, { text, shared, who }: { text?: string; shared?: boolean; who?: string } = {}): string {
     this.sign(who);
@@ -664,6 +743,7 @@ export class DataFile {
   /**
    * Does the changes of a draft, on top of what the model has now. They are new since the last save then, and the save that has them
    * drops the draft. If somebody changed the same since, it gives the conflicts and does nothing: call it again with the answers.
+   * The layer of the draft is the current one then.
    */
   take(draft: Draft | string, answers: Answers = {}): { conflicts: Conflict[]; moved: Map<number, number> } {
     const [asked, moved] = this.ask(TAKE, 0, 0, 0, JSON.stringify({ name: nameOf(draft), ...answers })) as [Asked[], number[]];
@@ -673,11 +753,86 @@ export class DataFile {
   /** Takes a draft out of the file. */
   drop(draft: Draft | string): void { this.ask(DROP, 0, 0, 0, nameOf(draft)); }
 
+  /** The layers above the base, from the weakest to the strongest. If two of them say something about the same thing, the stronger one counts. */
+  get layers(): Layer[] { return (this.ask(LAYERS) as [string, string, string, boolean, string][]).map(([name, title, owner, on, text]) => ({ name, title, owner, on, text })); }
+
+  /**
+   * Makes a layer directly `above` another one, or above all others. An empty `above` is directly above the base. It is on, unless you
+   * say something else. What is new is a save of its own first. It gives the name of the layer. The next `save()` has it.
+   */
+  addLayer(title: string, { owner, on, above, text, who }: { owner?: string; on?: boolean; above?: Layer | string; text?: string; who?: string } = {}): string {
+    return this.putLayer({ title, owner, on, above, text }, who) as string;
+  }
+
+  /**
+   * Gives a layer another title, owner or text, switches it on or off, or puts it directly `above` another one. The model is what the
+   * layers say then. What is new is a save of its own first. The next `save()` has it.
+   */
+  changeLayer(layer: Layer | string, { title, owner, on, above, text, who }: { title?: string; owner?: string; on?: boolean; above?: Layer | string; text?: string; who?: string }): void {
+    this.putLayer({ name: nameOf(layer), title, owner, on, above, text }, who);
+  }
+
+  /** Takes a layer out: the model has nothing of it any more. The versions from before still have it. */
+  dropLayer(layer: Layer | string, { who }: { who?: string } = {}): void { this.putLayer({ name: nameOf(layer), dropped: true }, who); }
+
+  private putLayer({ above, ...its }: Partial<Layer> & { above?: Layer | string; dropped?: boolean }, who?: string): Value {
+    this.sign(who);
+    return this.ask(PUT_LAYER, 0, 0, 0, JSON.stringify({ ...its, above: above && nameOf(above) }));
+  }
+
+  /**
+   * The current layer, or null for the base: what is changed from here on is of it. Give it a {@link Layer}, or the name or the title of
+   * one that is on. If two have that title, it has to be the name. Save before that. A file that opens starts with the base.
+   *
+   * If somebody switches it off or takes it out, it stays the current one with `on` false, and new changes cannot be saved. Then switch it
+   * on again, or make another one the current one, and they are of that.
+   */
+  get layer(): Layer | null {
+    const name = this.ask(LAYER) as string | null;
+    return name === null ? null : this.layers.find(one => one.name === name) ?? { name, title: '', owner: '', on: false, text: '' };
+  }
+  set layer(layer: Layer | string | null) { this.ask(LAYER, 1, 0, 0, layer === null ? '' : nameOf(layer)); }
+
+  /**
+   * What layers that are on say, and the model does not have, because a stronger one says something else, or because what it needs is not
+   * there. Nothing of it is lost. What is new shows in the model until the next `save()`, and is in here after it.
+   */
+  get covered(): Covered[] { return parsed(this.ask(COVERED)); }
+
+  /** All that a layer says. What is new is in it after the next `save()`. */
+  says(layer: Layer | string): Said[] { return parsed(this.ask(SAYS, 0, 0, 0, nameOf(layer))); }
+
+  /** Opens the model with only these layers on, as a file of its own, to look at. With none it is the base. It cannot be saved. */
+  look(layers: Layer | string | readonly (Layer | string)[]): DataFile {
+    return new DataFile(this.session, this.session.openVersion(this.open(), LOOK, JSON.stringify({ layers: [layers].flat().map(nameOf) })));
+  }
+
+  /**
+   * Takes back what a layer says about an attribute of an entity, or without an attribute all that it says about the entity. What a
+   * weaker layer says counts then. With a `member` it is only about that one in the list of the attribute: a property of a property set,
+   * for example. If the entity is not in the model, give its id. If the layer made the entity, it is all or nothing. What `says()` and
+   * `covered` have for these three can come in here as it is. What is new is a save of its own first. The next `save()` has it.
+   */
+  forget(layer: Layer | string, entity: Entity | number, attribute?: string | null, { member, who }: { member?: Entity | number | null; who?: string } = {}): void {
+    this.sign(who);
+    this.ask(FORGET, 0, 0, 0, JSON.stringify({ layer: nameOf(layer), id: idOf(entity), attribute, member: member && idOf(member) }));
+  }
+
+  /**
+   * The current layer says what the model has there now, so a weaker one does not change it any more: an attribute of an entity, a `member` of
+   * the list in it, or without an attribute that the entity is there. To set the value that is there already does not say that. It is a
+   * change like any other: `save()` it.
+   */
+  confirm(entity: Entity | number, attribute?: string | null, { member }: { member?: Entity | number | null } = {}): void {
+    this.ask(CONFIRM, 0, 0, 0, JSON.stringify({ id: idOf(entity), attribute, member: member && idOf(member) }));
+  }
+
   /**
    * Brings this file, a copy, and a shared file together. What others saved comes first, then what is new here goes on top of it. This
    * file has all of it then, and what `append` has goes behind the shared file: only ever add to that, and write it at once.
    *
-   * If others changed the same as somebody here, it gives the `conflicts` and does nothing. Ask, and call it again with the answers.
+   * If others changed the same in the same layer as somebody here, it gives the `conflicts` and does nothing. Ask, and call it again
+   * with the answers. Between two layers it asks nothing: the stronger one counts.
    *
    * If somebody else wrote to the shared file in between, what you append does nothing there. The next sync sees that and gives it
    * again, on top of theirs. So sync again after you wrote, until it has nothing to `append`.
@@ -686,11 +841,11 @@ export class DataFile {
     const source = await sourceOf(shared);
     this.sign(who, when);
     const words = this.session.sync(this.open(), SYNC, source, JSON.stringify({ keep, rest }));
-    // the bytes are the last two, and no text
-    const parts: Uint8Array<ArrayBuffer>[] = [];
+    // where each value of the answer starts
+    const starts: number[] = [];
     let at = 1;
-    for (let left = 8; left; left--) {
-      const start = at;
+    for (let left = words[0]! >>> 4; left; left--) {
+      starts.push(at);
       for (let values = 1; values; values--) {
         const cell = words[at++]!, number = cell >>> 4, kind = cell & 15;
         if (kind === 2) at++;
@@ -699,12 +854,13 @@ export class DataFile {
         else if (kind === 10) values += number;
         else if (kind === 11) values++;
       }
-      if (left <= 2) parts.push(new Uint8Array(words.buffer, 4 * start + 4, words[start]! >>> 4).slice());
-      if (left === 3) words[0] = 6 << 4 | 10;
     }
-    const [asked, moved, rows, changed, received, sent] = this.read(words) as [Asked[], number[], number[], number[], number, number];
+    const [asked, moved, rows, changed, received, sent] = starts.slice(0, 6).map(at => this.read(words, at)) as [Asked[], number[], number[], number[], number, number];
+    // these two are bytes, and no text
+    const [append, own] = starts.slice(6, 8).map(at => new Uint8Array(words.buffer, 4 * at + 4, words[at]! >>> 4).slice()) as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>];
+    const covered = starts.length > 8 ? this.read(words, starts[8]!) as number[] : [];
     if (rows.length || moved.length) this.moveRows(pairs(rows));
-    return { conflicts: asked.map(conflictOf), changed, moved: pairs(moved), received, sent, append: parts[0]!, own: parts[1]! };
+    return { conflicts: asked.map(conflictOf), changed, moved: pairs(moved), received, sent, covered, append, own };
   }
 
   /** Gives the entities that are in use the rows that they have after a sync. Also one that stays in its row can have a new id. */

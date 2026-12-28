@@ -21,6 +21,9 @@ Questions, and each answer is one line of JSON:
   versions                   each save that the file has: when it was, who it is of, and what was done. The first bytes of the
                              file, as many as its size says, are that version
   drafts                     the changes that are in the file, but not part of the model yet
+  layers                     what is above the base, from the weakest to the strongest
+  covered                    what layers say and the model does not have, because a stronger one says something else
+  says <layer>               what a layer says, by its name or its title
   edits <version>            all that a version or a draft did, by its name or by the one that somebody gave it: "Tender 1"
 
 Changes, with values in the same JSON:
@@ -37,6 +40,13 @@ Changes, with values in the same JSON:
                              With the "name" of a draft, that is changed
   take {"name": "Try"}       does what a draft says. It can ask as a sync does, and has the same answers
   drop <draft>               takes a draft out of the file
+  layer {"title": "Fire"}    makes a layer, or changes the one that "name" says: "title", "owner", "on", "above", "text". With
+                             "dropped": true that is taken out
+  into <layer> [<change>]    what comes from here on is of this layer, and so is this change. "" is the base
+  forget {"layer": "Fire", "id": 12, "attribute": "Name"}
+                             the layer says nothing about that any more, or without an attribute nothing about the entity
+  confirm {"id": 12, "attribute": "Name"}
+                             the layer of now says that what the model has is right, and nothing below it changes that
   sync <shared.ifcdata> [<answers>]
                              saves, and brings the file and the shared one that it is a copy of together
 
@@ -187,6 +197,8 @@ priv fn synced(mut s: Session, file: u32, words: [str]) -> bool needs { std.sys.
         named(mut s.reader, file, said, mut at, [",\"moved\":"], mut out)?
         ifcdata.over(said, mut at)
         named(mut s.reader, file, said, mut at, [",\"changed\":", ",\"received\":", ",\"sent\":"], mut out)?
+        for _ in 0..2 { ifcdata.over(said, mut at) }
+        named(mut s.reader, file, said, mut at, [",\"covered\":"], mut out)?
     }
     out.push_str("}\n")
     std.sys.Stdio.write_out(out)?
@@ -216,6 +228,8 @@ priv fn listed(mut r: ifcdata.Reader, file: u32, said: [u32], mut at: u64, names
 }
 
 priv const ACTION: [str; 3] = ["{\"what\":", ",\"about\":", ",\"edits\":"]
+priv const TAKEN: [str; 5] = ["{\"name\":", ",\"title\":", ",\"who\":", ",\"when\":", ",\"actions\":"]
+priv const LAYER: [str; 5] = ["{\"name\":", ",\"title\":", ",\"owner\":", ",\"on\":", ",\"text\":"]
 priv const CONFLICT: [str; 7] = ["{\"id\":", ",\"why\":", ",\"attribute\":", ",\"mine\":", ",\"theirs\":", ",\"who\":", ",\"when\":"]
 
 /// Adds the entity of a word: #12 or a GlobalId.
@@ -229,8 +243,9 @@ priv fn find(mut r: ifcdata.Reader, file: u32, word: [u8], mut said: Vec<u32>) n
 /// Writes the answer to a question, or what a change gives.
 priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.Disk, std.sys.Stdio, std.sys.Clock } fails { ifcdata.Refused, std.sys.IoError } {
     let question = words[0]
-    let known = if question == "about" || question == "versions" || question == "drafts" { words.len() == 1 }
-        else if question == "edits" || question == "back" || question == "name" || question == "aside" || question == "take" || question == "drop" { words.len() == 2 }
+    let known = if question == "about" || question == "versions" || question == "drafts" || question == "layers" || question == "covered" { words.len() == 1 }
+        else if question == "edits" || question == "back" || question == "name" || question == "aside" || question == "take" || question == "drop" || question == "says" || question == "layer" || question == "forget" || question == "confirm" { words.len() == 2 }
+        else if question == "into" { words.len() >= 2 && (words.len() == 2 || words[2] != "into") }
         else if question == "class" || question == "count" || question == "get" || question == "create" || question == "remove" || question == "restore" { words.len() == 2 }
         else if question == "set" { words.len() == 4 }
         else { (question == "inverse" || question == "traverse") && (words.len() == 2 || words.len() == 3) }
@@ -240,7 +255,7 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
         fail ifcdata.Refused { why: "there is no question or change$all. See ifcdata --help" }
     }
     let of = if words.len() > 1 { std.bytes.of_str(words[1]) } else { [] }
-    if (question == "edits" || question == "back" || question == "drop") && !of.is_empty() && of[0] == '"' {
+    if (question == "edits" || question == "back" || question == "drop" || question == "says" || question == "into") && !of.is_empty() && of[0] == '"' {
         let name = std.json.Cursor.new(of).as_str() catch { std.json.Bad { .. } => fail ifcdata.Refused { why: "${words[1]} is no name" } }
         of = std.bytes.of_str(name)
     }
@@ -316,12 +331,29 @@ priv fn answer(mut r: ifcdata.Reader, file: u32, words: [str]) needs { ifcdata.D
             else { named(mut r, file, said, mut at, ["{\"name\":", ",\"title\":", ",\"when\":", ",\"who\":", ",\"shared\":", ",\"version\":"], mut out)? }
             out.push_str(",\"actions\":")
             listed(mut r, file, said, mut at, ACTION, mut out)?
-            named(mut r, file, said, mut at, [if question == "versions" { ",\"titles\":" } else { ",\"text\":" }], mut out)?
+            if question == "versions" { named(mut r, file, said, mut at, [",\"titles\":", ",\"layer\":", ",\"settles\":"], mut out)? }
+            else { named(mut r, file, said, mut at, [",\"text\":", ",\"layer\":"], mut out)? }
+            out.push_str(",\"drafts\":")
+            listed(mut r, file, said, mut at, TAKEN, mut out)?
             out.push_byte('}')
         }
         out.push_byte(']')
-    } else if question == "edits" {
-        r.say(file, ifcdata.ASK_EDITS, 0, 0, 0, of, mut said)?
+    } else if question == "layers" {
+        r.say(file, ifcdata.ASK_LAYERS, 0, 0, 0, [], mut said)?
+        at = 0
+        listed(mut r, file, said, mut at, LAYER, mut out)?
+    } else if question == "layer" || question == "forget" || question == "confirm" {
+        sign(mut r, file, words[1])?
+        r.say(file, if question == "layer" { ifcdata.ASK_PUT_LAYER } else if question == "forget" { ifcdata.ASK_FORGET } else { ifcdata.ASK_CONFIRM }, 0, 0, 0, of, mut said)?
+        at = 0
+        r.value(file, said, mut at, ifcdata.JSON, mut out)?
+    } else if question == "into" {
+        r.say(file, ifcdata.ASK_LAYER, 1, 0, 0, of, mut said)?
+        if words.len() > 2 { return answer(mut r, file, words[2..])? }
+        at = 0
+        r.value(file, said, mut at, ifcdata.JSON, mut out)?
+    } else if question == "edits" || question == "covered" || question == "says" {
+        r.say(file, if question == "edits" { ifcdata.ASK_EDITS } else if question == "covered" { ifcdata.ASK_COVERED } else { ifcdata.ASK_SAYS }, 0, 0, 0, of, mut said)?
         // that is JSON already
         out.push_bytes(ifcdata.text_in(said, 0))
     } else if question == "back" || question == "drop" {

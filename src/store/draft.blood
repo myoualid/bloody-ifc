@@ -78,16 +78,22 @@ pub fn Reader.put_aside(mut r: Reader, file: u32, text: [u8]) -> [u8; 32] needs 
         let _ = r.end_of(file, draft.end)?
         let said = Said.read(r.raw)?
         said.pack(mut body)
+        said.notes.pack(said.drafts(), mut body)
         old = .Some(move draft)
     } else {
         r.history(file)?
-        if !r.pending(file, true, mut body) {
+        let taken: Vec<u32> = []
+        if !r.pending(file, true, mut body, mut taken) {
             let says = if asked.text is .Some(it) { !it.is_empty() } else { false }
-            if !says { fail Refused { why: "Nothing changed since the last save, so there is nothing for a draft" } }
-            // a program can have something to keep that is no change of the model: one action without edits
+            if !says && r.files[f].changes.confirmed.is_empty() { fail Refused { why: "Nothing changed since the last save, so there is nothing for a draft" } }
+            // a program can have something to keep that is no change of the model, or only confirmed something: one action without edits
             body.clear()
             for number in [1u64, 0, 0, 0] { put(mut body, number) }
+            taken = [0]
         }
+        let notes = Notes { layer: r.files[f].layer, taken: r.files[f].changes.credited(mut taken), ..Notes.new() }
+        if !r.files[f].changes.confirmed.is_empty() { notes.units = .Some(Vec.from_fn(r.files[f].changes.confirmed.len(), { i => r.files[f].changes.confirmed[i].0 })) }
+        notes.pack(taken, mut body)
         for one in r.files[f].past.drafts { if !r.files[f].taken.is_empty() && std.bytes.eq(one.end.name, r.files[f].taken[0]) { old = .Some(one.clone()) } }
     }
     let title: Vec<u8> = []
@@ -117,6 +123,7 @@ pub fn Reader.put_aside(mut r: Reader, file: u32, text: [u8]) -> [u8; 32] needs 
     let _ = r.append(file, raw, [])?
     if asked.name.is_empty() {
         r.files[f].changes.rewind(0)
+        r.files[f].changes.done()
         let taken = std.mem.take(mut r.files[f].taken)
         for one in taken {
             let there = try r.draft(file, one)
@@ -149,6 +156,11 @@ pub fn Reader.take_draft(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>
     r.at_rest(file)?
     let f = file.to_u64()
     let draft = r.draft(file, Asked.read(text)?.name)?
+    // what is new after this is of the layer of the draft
+    if !std.bytes.eq(draft.layer, r.files[f].layer) { r.is_saved(file)? }
+    let number = r.files[f].past.stack.number(draft.layer)
+    if number == NO_ROW { fail Refused { why: "The layer of this draft is not in the file" } }
+    if r.files[f].past.stack.rank(number) == NO_ROW { fail Refused { why: "The layer '${text_of(r.files[f].past.stack.title(number))}' of this draft is off: switch it on first" } }
     let from = r.files.len().to_u32()
     defer { r.forget(from) }
     let said = r.open_draft(from, file, draft)?
@@ -160,7 +172,8 @@ pub fn Reader.take_draft(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>
     let to = std.u64.saturating_sub(last, draft.unseen.1)
     let from_there = std.u64.saturating_sub(to, draft.unseen.0)
     for i in from_there..r.files[f].past.versions.len() {
-        if i >= to && i < last { continue }
+        // what others say in another layer is no question
+        if i >= to && i < last || r.files[f].past.versions[i].settles || !std.bytes.eq(r.files[f].past.versions[i].layer, draft.layer) { continue }
         let end = r.files[f].past.versions[i].end
         let _ = r.end_of(file, end)?
         let its = Said.read(r.raw)?
@@ -179,7 +192,8 @@ pub fn Reader.take_draft(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>
         p.away.push(one.row)
     }
     let new: Vec<u8> = []
-    if r.pending(file, false, mut new) {
+    let drafts: Vec<u32> = []
+    if r.pending(file, false, mut new, mut drafts) {
         let its = Said.of(new, 0)?
         its.who = r.files[f].changes.who.clone()
         p.theirs.push(r.spread(file, its))
@@ -192,7 +206,20 @@ pub fn Reader.take_draft(mut r: Reader, file: u32, text: [u8], mut out: Vec<u32>
     out.push((2 << 4) | LIST)
     r.say_clashes(p, mut out)?
     say_moved(p.moved, mut out)
-    if p.clashes.is_empty() { r.files[f].taken.push(draft.end.name) }
+    if !p.clashes.is_empty() { return }
+    r.files[f].taken.push(draft.end.name)
+    r.files[f].layer = draft.layer
+    // it stays known whose it was
+    let count = r.files[f].changes.credits.len().to_u32()
+    // the ones that were taken in it are older
+    let within = draft.taken.len().to_u32()
+    for one in draft.taken { r.files[f].changes.credits.push(one.clone()) }
+    r.files[f].changes.credits.push(Taken { name: draft.end.name, title: draft.title.clone(), who: draft.who.clone(), when: draft.when })
+    for i in had..r.files[f].changes.actions.len() { r.files[f].changes.actions[i].taken += if r.files[f].changes.actions[i].taken == 0 { count + within + 1 } else { count } }
+    if said.notes.units is .Some(units) { for u in units {
+        let its = Unit { row: p.row(u.row), at: u.at, member: if u.member == NO_ROW { NO_ROW } else { p.row(u.member) } }
+        if its.row < LATER && (u.member == NO_ROW || its.member < LATER) { r.files[f].changes.confirmed.push((its, r.files[f].changes.now())) }
+    } }
 }
 
 /// Closes a file that only this used.
@@ -255,9 +282,11 @@ pub fn Reader.name_version(mut r: Reader, file: u32, text: [u8]) needs { Disk } 
     r.files[f].changes.when = 0
 }
 
-/// Makes everything as it was in a version. That is one more action, so what was there in between stays in the history.
-pub fn Reader.go_back(mut r: Reader, file: u32, text: [u8]) needs { Disk } fails { Refused } {
+/// Makes everything as it was in a version. That is one more action, so what was there in between stays in the history. With layers
+/// it is saved at once, and with `only` it is what the current layer says and nothing else.
+pub fn Reader.go_back(mut r: Reader, file: u32, text: [u8], only: bool) needs { Disk } fails { Refused } {
     r.at_rest(file)?
+    if r.has_layers(file)? { return r.go_back_layers(file, text, only)? }
     let f = file.to_u64()
     let end = r.version(file, text)?
     let from = r.files.len().to_u32()

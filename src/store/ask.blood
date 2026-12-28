@@ -69,14 +69,16 @@ pub const ASK_UNSAVE: u32 = 24
 pub const ASK_RESTORE: u32 = 25
 /// The saves, from the first to the last. Each is how many bytes the file has with it, its name, when it was or null, who it is of,
 /// its actions: what each is called, the ids of the entities that it is about, and how many edits it has, and the names that
-/// people gave it. The front of the file with so many bytes is that version of it.
+/// people gave it. Then the name of its layer or null, if it only makes the model what the layers say, and the drafts that are in
+/// it: the name of each, its title, who it was of, when it was or null, and the numbers of its actions, from 0 on. The front of the
+/// file with so many bytes is that version of it.
 pub const ASK_VERSIONS: u32 = 26
 
 // A draft is changes that are in the file, but not part of the model yet. Only who made it has it, until it is shared. What says a
 // version or a draft in `text` is its name, or the title that somebody gave it. Nothing at all is the file as it was first.
 
 /// The drafts. Each is its name, title, when it was or null, who it is of, if it is shared, the version that it was made on, its
-/// actions as in ASK_VERSIONS, and its text.
+/// actions as in ASK_VERSIONS, its text, the name of its layer or null, and the drafts that are in it as in ASK_VERSIONS.
 pub const ASK_DRAFTS: u32 = 27
 /// Puts all that is new since the last save into a draft, and the model is as that save left it: {"title": "Move the door"}. It can
 /// have a text of any program, and be shared: {"text": "", "shared": true}. With the name of a draft that is there, that gets these.
@@ -91,7 +93,9 @@ pub const ASK_DROP: u32 = 30
 pub const ASK_NAME: u32 = 31
 /// Opens the version or the draft `text` as the file `a`, which can be read there. Who asks has to give the same bytes for both.
 pub const ASK_OPEN: u32 = 32
-/// Makes all as it was in the version `text`. That is an action too, so it can be taken back, and nothing is lost.
+/// Makes all as it was in the version `text`. That is an action too, so it can be taken back, and nothing is lost. If the file has
+/// layers, that is saved at once, and what is new before it: the model, the layers, and what each of them says are as in the version
+/// then. With `a` 1 it is only what the current layer says.
 pub const ASK_GO_BACK: u32 = 33
 /// The edits of the version or the draft `text`, in JSON: for each action {"what": "", "about": [12], "edits": []}, and for each
 /// edit {"does": "set", "id": 12, "type": "IfcWall", "attribute": "Name", "had": "It", "value": "That"}. It does "make", "set",
@@ -102,11 +106,43 @@ pub const ASK_EDITS: u32 = 34
 /// the things, and one for all others: {"keep": {"12": "mine", "15": "theirs"}, "rest": "mine"}.
 /// It gives: a list of what to ask; the ids that new entities had and have now; the rows that entities had and have now, or
 /// NO_ROW; the ids of what others changed, made or took away, and of what was let go here; how many saves came; how many go; the
-/// bytes that go behind the shared file; and the bytes that go behind that in the file here, which nobody else gets. The file here
-/// is these bytes then, and the one that was `a` is closed.
+/// bytes that go behind the shared file; the bytes that go behind that in the file here, which nobody else gets; and the ids of what
+/// is covered now. The file here is these bytes then, and the one that was `a` is closed.
 /// What to ask is: the id of the thing; "gone" if others took it away, "changed" if they changed it and it was taken away here, or
 /// "same" if both changed the same; the attribute, or null; what was done here; what the others did; who that was; and when.
 pub const ASK_SYNC: u32 = 35
+
+// Above the base a file can have layers. Each save is of one of them, or of the base, and if two of them say something about the same,
+// the stronger one counts: see layer.blood. What says a layer in `text` is its name, or its title. Nothing at all is the base.
+
+/// The layers, from the weakest to the strongest: the name of each, its title, who it is of, if it is on, and its text.
+pub const ASK_LAYERS: u32 = 36
+/// Makes a layer, or with a `name` changes that one: {"title": "Fire", "owner": "Cleo", "on": true, "above": "", "text": ""}. It goes
+/// directly above `above`, or above all others. {"name": "", "dropped": true} takes it out. What is new is saved first, and the
+/// model is what the layers say then. Gives the name.
+pub const ASK_PUT_LAYER: u32 = 37
+/// The name of the current layer, or null for the base. With `a` 1 what is changed from here on is of the layer `text`.
+pub const ASK_LAYER: u32 = 38
+/// What layers say and the model does not have, in JSON: a list of {"layer", "id", "type", "attribute", "member", "why", "by", "newer",
+/// "value", "shown", "who", "when"}. It is "covered" by a stronger layer, or "gone" because what it is about is not there.
+pub const ASK_COVERED: u32 = 39
+/// What the layer `text` says, in JSON: a list of {"id", "type", "attribute", "member", "version", "who", "when"}.
+pub const ASK_SAYS: u32 = 40
+/// Opens the last save as it is with only these layers on, as the file `a`: {"layers": ["Fire"]}. See ASK_OPEN.
+pub const ASK_LOOK: u32 = 41
+/// A layer says nothing about something any more: {"layer": "Fire", "id": 12, "attribute": "Name", "member": 13}. Without an
+/// attribute that is all of the thing. What is new is saved first.
+pub const ASK_FORGET: u32 = 42
+/// The current layer says that what the model has now is right: {"id": 12, "attribute": "Name", "member": 13}. Without an attribute that
+/// is that the thing is there. The next save has it.
+pub const ASK_CONFIRM: u32 = 43
+
+/// What is in the rows from `a` until `b`, for who reads all of a file: how many rows there are, and then each entity that is there
+/// and its id, or with `c` 1 a list of the values of all its attributes. Several programs can each read a part of the rows.
+pub const ASK_ROWS: u32 = 44
+/// The parts in which ASK_ROWS gives all of a file with the least work: a list with three numbers for each, a block, the first row
+/// and the one after the last. The parts of a block follow each other. Who reads them in this order unpacks each block once.
+pub const ASK_PARTS: u32 = 45
 
 pub const NO_ROW: u32 = 0xffff_ffff
 
@@ -203,6 +239,8 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
         let some = r.ids(file, a)?
         out.push((some.len().to_u32() << 4) | LIST)
         for id in some { say_integer(mut out, id) }
+    } else if question == ASK_ROWS { r.say_rows(file, a, b, c == 1, mut out)?
+    } else if question == ASK_PARTS { r.say_parts(file, mut out)
     } else if question == ASK_HEADER {
         // the attributes that are lists
         let lists: [u32; 2] = [1, 12]
@@ -254,12 +292,32 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
         r.open_version(a, file, text)?
         out.push(NULL)
     } else if question == ASK_GO_BACK {
-        r.go_back(file, text)?
+        r.go_back(file, text, a == 1)?
         out.push(NULL)
     } else if question == ASK_EDITS {
         let said: Vec<u8> = []
         r.say_edits(file, text, mut said)?
         say_text(mut out, STRING, said)
+    } else if question == ASK_LAYERS { r.say_layers(file, mut out)?
+    } else if question == ASK_PUT_LAYER {
+        let name = r.put_layer(file, text)?
+        say_layer(mut out, name)
+    } else if question == ASK_LAYER {
+        if a == 1 { r.set_layer(file, text)? }
+        say_layer(mut out, r.files[f].layer)
+    } else if question == ASK_COVERED || question == ASK_SAYS {
+        let said: Vec<u8> = []
+        if question == ASK_COVERED { r.say_covered(file, mut said)? } else { r.say_said(file, text, mut said)? }
+        say_text(mut out, STRING, said)
+    } else if question == ASK_LOOK {
+        r.look(a, file, text)?
+        out.push(NULL)
+    } else if question == ASK_FORGET {
+        r.forget_said(file, text)?
+        out.push(NULL)
+    } else if question == ASK_CONFIRM {
+        r.confirm(file, text)?
+        out.push(NULL)
     } else if question == ASK_SYNC {
         if a == file { fail Refused { why: "A file is not synced with itself here" } }
         let clashes: Vec<u32> = []
@@ -325,7 +383,7 @@ pub fn Reader.say(mut r: Reader, file: u32, question: u32, a: u32, b: u32, c: u3
 }
 
 /// Whether a file is open and has an entity with this row.
-priv fn Reader.has(r: Reader, file: u32, row: u32) -> bool {
+fn Reader.has(r: Reader, file: u32, row: u32) -> bool {
     let o = r.files[file.to_u64()]
     if o.schema == 0 || row >= o.directory.rows && o.changes.of(row) == 0 || o.changes.is_gone(row) { return false }
     row >= o.directory.rows || row < o.directory.row_from(r.schemas[o.schema - 1].header)

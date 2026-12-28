@@ -72,16 +72,15 @@ pub fn Session.open(mut s: Session, path: [u8]) -> u32 needs { std.sys.Fs } fail
     number
 }
 
-/// Opens a version or a draft of an open file, and gives its number.
-pub fn Session.open_version(mut s: Session, of: u32, name: [u8]) -> u32 needs { std.sys.Fs } fails { ifcdata.Refused } {
+/// Opens a version or a draft of an open file, or with ASK_LOOK some of its layers, and gives the number of that.
+pub fn Session.open_version(mut s: Session, of: u32, question: u32, text: [u8]) -> u32 needs { std.sys.Fs } fails { ifcdata.Refused } {
     s.is_open(of)?
     let path = std.slice.to_vec(std.bytes.of_str(s.paths[of.to_u64()].0))
     let (file, _) = open(path)?
     let number = s.take(path, file, 0)
-    provide { OnDisk(s.files.clone(), NONE) } { s.reader.open_version(number, of, name) catch { ifcdata.Refused { why } => {
-        s.close(number)
-        fail ifcdata.Refused { why }
-    } } }
+    let done = provide { OnDisk(s.files.clone(), NONE) } { try { if question == ifcdata.ASK_LOOK { s.reader.look(number, of, text)? } else { s.reader.open_version(number, of, text)? } } }
+    if done is .Err(_) { s.close(number) }
+    done?
     number
 }
 
@@ -96,11 +95,11 @@ pub fn Session.close(mut s: Session, number: u32) needs { std.sys.Fs } {
     s.files[number.to_u64()] = NONE
 }
 
-/// Asks one of the questions of `ifcdata.Reader.ask`. ASK_OPEN gives the number of the version.
+/// Asks one of the questions of `ifcdata.Reader.ask`. ASK_OPEN and ASK_LOOK give the number of what they open.
 pub fn Session.ask(mut s: Session, file: u32, question: u32, a: u32, b: u32, c: u32, text: [u8]) -> i32 needs { std.sys.Fs } {
     if question == ifcdata.ASK_SYNC { return s.reader.refuse("A sync writes to files, so it has a function of its own").to_i32() }
-    if question == ifcdata.ASK_OPEN {
-        let number = s.open_version(file, text) catch { ifcdata.Refused { why } => { return s.reader.refuse(why).to_i32() } }
+    if question == ifcdata.ASK_OPEN || question == ifcdata.ASK_LOOK {
+        let number = s.open_version(file, question, text) catch { ifcdata.Refused { why } => { return s.reader.refuse(why).to_i32() } }
         s.reader.answer.clear()
         ifcdata.say_integer(mut s.reader.answer, number)
         return s.reader.answer.len().to_i32()
@@ -157,7 +156,7 @@ pub fn Session.save(mut s: Session, number: u32) -> u64 needs { std.sys.Fs, std.
     if size_of(name) != s.paths[i].1 || s.reader.files[i].unfinished { return s.settle(number)? }
     let had = s.paths[i].1
     let end: Vec<u8> = []
-    s.reader.finish(number, mut end)?
+    provide { OnDisk(s.files.clone(), NONE) } { s.reader.finish(number, mut end)? }
     if end.is_empty() { return 0 }
     if !append(name, end) {
         s.reader.unsave(number)?

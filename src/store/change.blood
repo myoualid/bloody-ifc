@@ -74,12 +74,17 @@ pub struct Changes {
     when: u64
     /// Where the next save comes from: see SAVED.
     first: Vec<u8>
+    /// What somebody gave a value since the last save, also if it had that: a row and an attribute. And what somebody confirmed. Each
+    /// has when that was: see `Changes.now`. And the drafts that somebody took.
+    given: Vec<(u32, u32, u64)>
+    confirmed: Vec<(Unit, u64)>
+    credits: Vec<Taken>
 }
 
 pub fn Changes.new(stored: u32) -> Changes {
     Changes {
         stored, all: [], rows: Index.new(), ids: Index.new(), fresh: [], made: 0, gone: 0, last_id: 0, links: [], pairs: Index.new(), lasts: [], whats: Index.new(),
-        copies: [], copied: Index.new(), actions: [], past: [], count: 0, acting: false, open: false, who: [], when: 0, first: [],
+        copies: [], copied: Index.new(), actions: [], past: [], count: 0, acting: false, open: false, who: [], when: 0, first: [], given: [], confirmed: [], credits: [],
     }
 }
 
@@ -209,7 +214,36 @@ fn Changes.act(mut c: Changes, open: bool) {
     c.count += 1
     c.acting = true
     c.open = open
-    c.actions.push(Action { from: c.past.len(), what: [], about: [], edits: 0 })
+    c.actions.push(Action { from: c.past.len(), what: [], about: [], edits: 0, taken: 0 })
+}
+
+/// When it is, by the actions: in one, or between two of them.
+fn Changes.now(c: Changes) -> u64 { if c.acting { 2 * c.actions.len() - 1 } else { 2 * c.actions.len() } }
+
+/// All that is new is saved, or taken back.
+fn Changes.done(mut c: Changes) {
+    c.past = []
+    c.actions = []
+    c.given = []
+    c.confirmed = []
+    c.credits = []
+    c.acting = false
+}
+
+/// The drafts that these actions are of, which get other numbers for them.
+fn Changes.credited(c: Changes, mut taken: Vec<u32>) -> Vec<Taken> {
+    let credits: Vec<Taken> = []
+    for i in 0..c.credits.len() {
+        let used = false
+        for k in 0..taken.len() {
+            if taken[k].to_u64() != i + 1 { continue }
+            // what has a new number is one of the first ones already
+            taken[k] = credits.len().to_u32() + 1
+            used = true
+        }
+        if used { credits.push(c.credits[i].clone()) }
+    }
+    credits
 }
 
 /// Keeps what an entity is before the action that is there now changes it for the first time.
@@ -353,7 +387,10 @@ priv fn Reader.put(mut r: Reader, file: u32, row: u32, attribute: u32, value: [u
     let was = r.held(file, row, attribute)?
     let shown: Vec<u32> = []
     r.seen(file, line, attribute, was, mut shown)
-    if std.slice.eq(shown, value) { return }
+    if std.slice.eq(shown, value) {
+        r.files[f].is_given(row, attribute)
+        return
+    }
     let now = std.slice.to_vec(value)
     if !std.slice.eq(shown, was) && is_rows(was) && (is_rows(value) || value[0] == NULL) {
         // what is gone stays in the list, because it can come back, and nobody who sees the list knows of it
@@ -381,7 +418,11 @@ priv fn Reader.put(mut r: Reader, file: u32, row: u32, attribute: u32, value: [u
         }
     }
     r.place(file, row, attribute, now)?
+    r.files[f].is_given(row, attribute)
 }
+
+/// Notes what somebody gave a value, if the file has layers, or if nobody knows yet.
+priv fn Open.is_given(mut o: Open, row: u32, attribute: u32) { if !o.past.whole || !o.past.stack.layers.is_empty() { o.changes.given.push((row, attribute, o.changes.now())) } }
 
 /// Makes an entity with these values of all attributes, and gives its row.
 fn Reader.make(mut r: Reader, file: u32, line: u32, id: u32, move words: Vec<u32>) -> u32 needs { Disk } fails { Refused } {
@@ -585,6 +626,7 @@ pub fn Reader.restore(mut r: Reader, file: u32, id: u32) -> u32 needs { Disk } f
     let n = r.change(file, found.to_u32())?
     r.files[f].changes.keep(n)
     r.files[f].changes.turn(n, LIVE)
+    if r.has_layers(file)? { r.join_again(file, found.to_u32())? }
     found.to_u32()
 }
 
@@ -771,6 +813,8 @@ fn Changes.rewind(mut c: Changes, action: u64) {
         c.all[n].action = 0
     }
     c.actions.truncate(action)
+    c.given.retain({ one => one.2 <= 2 * action })
+    c.confirmed.retain({ one => one.1 <= 2 * action })
     c.open = false
     c.acting = false
 }

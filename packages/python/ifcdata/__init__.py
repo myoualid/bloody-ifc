@@ -15,6 +15,11 @@ Several people can work on one file. Each has a copy, and sync() brings it and t
 
         mine.sync("//server/house.ifcdata", who="Ann")
 
+Each of them can have a layer above the base model, which says who is responsible for what, and can be switched on and off:
+
+        mine.add_layer("Fire", owner="Cleo")
+        mine.layer = "Fire"
+
 The names are those of IfcOpenShell, so the functions of ifcopenshell.util and ifcopenshell.api work on these files, but this
 does not need it. The code is in the library next to this file: ../../c/ifcdata.h says what it does.
 """
@@ -39,7 +44,7 @@ from itertools import count
 from types import SimpleNamespace
 from typing import Any, NamedTuple, Optional, Union
 
-__all__ = ["Action", "Conflict", "Draft", "Entity", "File", "Synced", "Taken", "Version", "open", "pack"]
+__all__ = ["Action", "Conflict", "Covered", "Draft", "Entity", "File", "Layer", "Said", "Synced", "Taken", "TakenDraft", "Version", "open", "pack"]
 
 ROOM = 8388608
 
@@ -67,6 +72,7 @@ _pack.restype, _pack.argtypes = ctypes.c_int64, [ctypes.c_uint64, _text, _size, 
 ABOUT, TYPES, CLASS, COUNT, BY_TYPE, PAGE, BY_ID, BY_GUID, IDS, ID, ATTRIBUTE, ATTRIBUTES, INVERSE, REFERENCES, TRAVERSE, TEXT, HEADER = range(17)
 PART, CREATE, SET, REMOVE, ADD, TRANSACTION, SIGN, UNSAVE, RESTORE, VERSIONS = range(17, 27)
 DRAFTS, PUT_ASIDE, TAKE, DROP, NAME, OPEN, GO_BACK, EDITS = range(27, 35)
+LAYERS, PUT_LAYER, LAYER, COVERED, SAYS, LOOK, FORGET, CONFIRM = range(36, 44)
 NO_ROW = 0xFFFFFFFF
 # the row of an entity that a sync let go
 GONE = 0xFFFFFFFE
@@ -276,6 +282,17 @@ class Action(NamedTuple):
     edits: int
 
 
+class TakenDraft(NamedTuple):
+    """A draft that somebody took, and that is in a version or in another draft since. So who made it stays known."""
+
+    name: str
+    title: str
+    who: str
+    when: Optional[datetime]
+    #: Which of the actions there are of it: their positions
+    actions: tuple[int, ...]
+
+
 class Version(NamedTuple):
     """A save that is in a file. The first `size` bytes of the file are this version of it: open() opens a copy of them too."""
 
@@ -287,6 +304,12 @@ class Version(NamedTuple):
     actions: list[Action]
     #: The names that people gave it with name_version()
     titles: tuple[str, ...]
+    #: The name of the layer that it is of, or None for the base
+    layer: Optional[str] = None
+    #: Whether it is nobody's opinion, and only makes the model what the layers say
+    settles: bool = False
+    #: The drafts that were taken into it
+    drafts: tuple[TakenDraft, ...] = ()
 
 
 class Draft(NamedTuple):
@@ -304,6 +327,64 @@ class Draft(NamedTuple):
     actions: list[Action]
     #: What a program put there: a layer of USD, for example
     text: str
+    #: The name of the layer that it is of, or None for the base
+    layer: Optional[str] = None
+    #: The drafts that were taken into it
+    drafts: tuple[TakenDraft, ...] = ()
+
+
+class Layer(NamedTuple):
+    """What one person or one program is responsible for. It is above the base and above the layers that are weaker."""
+
+    #: What no other layer has. It always stays the same
+    name: str
+    title: str
+    owner: str
+    #: Whether the model has what it says
+    on: bool
+    #: What a program put there
+    text: str
+
+
+class Covered(NamedTuple):
+    """What a layer that is on says, and the model does not."""
+
+    #: The name of the layer that says it, or None for the base
+    layer: Optional[str]
+    #: The id of the entity that it is about
+    id: int
+    type: str
+    #: What of it, or None for that it is there. What it can only be in one of has the name of the inverse attribute, such as
+    #: ContainedInStructure, and the other end of that as the value
+    attribute: Optional[str]
+    #: The id of the entity in the list that the attribute has, or None for the attribute as such
+    member: Optional[int]
+    #: "covered" if a stronger layer says something else, "gone" if what it is about or what it points at is not there
+    why: str
+    #: The name of the layer that does that, or None if it is the base or no layer
+    by: Optional[str]
+    #: Whether who said what covers it did not see it yet
+    newer: bool
+    #: What the layer says, and what the model has. An entity is {"id": 12} as in edits(). For a property it is only what differs,
+    #: {"NominalValue": {"type": "IfcLabel", "value": "REI 90"}}, or None if it is not there. A place and all else has None for both
+    value: Any
+    shown: Any
+    who: str
+    when: Optional[datetime]
+
+
+class Said(NamedTuple):
+    """Something that a layer says."""
+
+    #: The id of the entity that it is about, what of it, and which one of the list there, as in Covered
+    id: int
+    type: str
+    attribute: Optional[str]
+    member: Optional[int]
+    #: The name of the version that said it
+    version: str
+    who: str
+    when: Optional[datetime]
 
 
 class Conflict(NamedTuple):
@@ -343,6 +424,8 @@ class Synced(NamedTuple):
     #: How many saves came, and how many went
     received: int
     sent: int
+    #: The ids of what these saves say and a stronger layer covers: File.covered has more about it
+    covered: tuple[int, ...] = ()
 
 
 def _date(when: Optional[float]) -> Optional[datetime]:
@@ -351,6 +434,15 @@ def _date(when: Optional[float]) -> Optional[datetime]:
 
 def _asked(some: Iterable[Any]) -> list[Conflict]:
     return [Conflict(*one[:-1], _date(one[-1])) for one in some]
+
+
+def _taken(some: Iterable[Any]) -> tuple[TakenDraft, ...]:
+    return tuple(TakenDraft(name, title, who, _date(when), actions) for name, title, who, when, actions in some)
+
+
+def _dated(some: str) -> Iterator[dict[str, Any]]:
+    """A list in JSON."""
+    return ({**one, "when": _date(one["when"])} for one in json.loads(some))
 
 
 def _pairs(all: tuple[int, ...]) -> dict[int, int]:
@@ -362,8 +454,12 @@ def _said(**what: Any) -> bytes:
     return json.dumps({name: one for name, one in what.items() if one is not None}).encode()
 
 
-def _named(one: Union[Version, Draft, str]) -> str:
+def _named(one: Union[Version, Draft, Layer, str]) -> str:
     return one if isinstance(one, str) else one.name
+
+
+def _id_of(one: Union[Entity, int, None]) -> Optional[int]:
+    return one if one is None or isinstance(one, int) else one.id()
 
 
 class File:
@@ -617,7 +713,7 @@ class File:
     def save(self, who: Optional[str] = None, when: Optional[datetime] = None) -> int:
         """Writes what is new since the last save behind the file, and gives how many bytes that are, or 0 if there is nothing
         new. What is in the file stays as it is. `who` says who it is of, and also counts for the next saves. `when` is now if it
-        is not there."""
+        is not there. It is of the current layer, and it is refused if that is off."""
         if self._number <= 0:
             raise RuntimeError("This file is closed")
         self._sign(who, when)
@@ -631,7 +727,11 @@ class File:
     @property
     def versions(self) -> list[Version]:
         """The saves that the file has, from the first to the last."""
-        return [Version(int(size), name, who, _date(when), [Action(*one) for one in actions], titles) for size, name, when, who, actions, titles in self._ask(VERSIONS)]
+        # a library without layers does not give what is in `more`
+        return [
+            Version(int(size), name, who, _date(when), [Action(*one) for one in actions], titles, *more[:-1], *map(_taken, more[-1:]))
+            for size, name, when, who, actions, titles, *more in self._ask(VERSIONS)
+        ]
 
     def name_version(self, title: str, version: Optional[Version] = None, who: Optional[str] = None) -> None:
         """Gives the last version a name, or another one: "Tender". What is new is a save of its own first. The next save() has it."""
@@ -644,9 +744,13 @@ class File:
         with _lock:
             return File("", self._ask(OPEN, text=_named(version).encode()))
 
-    def go_back_to(self, version: Union[Version, str]) -> None:
-        """Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history."""
-        self._ask(GO_BACK, text=_named(version).encode())
+    def go_back_to(self, version: Union[Version, str], layer: bool = False, who: Optional[str] = None) -> None:
+        """Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history.
+
+        In a file with layers these are as they were then too, or with `layer` only the current one. What is new is a save of its own
+        first, and this is one for each layer that changes, so no transaction takes it back. The next save() has them."""
+        self._sign(who)
+        self._ask(GO_BACK, int(layer), text=_named(version).encode())
 
     def edits(self, version: Union[Version, Draft, str]) -> list[dict[str, Any]]:
         """What a version or a draft did: its actions, each with its edits. {"what": "", "about": [12], "edits": [{"does": "set",
@@ -658,13 +762,13 @@ class File:
     def drafts(self) -> list[Draft]:
         """The drafts: changes that are in the file, but not part of the model yet."""
         return [
-            Draft(name, title, who, _date(when), shared, version, [Action(*one) for one in actions], text)
-            for name, title, when, who, shared, version, actions, text in self._ask(DRAFTS)
+            Draft(name, title, who, _date(when), shared, version, [Action(*one) for one in actions], text, *more[:-1], *map(_taken, more[-1:]))
+            for name, title, when, who, shared, version, actions, text, *more in self._ask(DRAFTS)
         ]
 
     def put_aside(self, title: str, text: Optional[str] = None, shared: Optional[bool] = None, who: Optional[str] = None) -> str:
         """Puts all that is new since the last save into a draft, and the model is as that save left it. Nobody else gets the draft
-        until it is `shared`. It gives its name. The next save() has it."""
+        until it is `shared`. It is of the current layer. It gives its name. The next save() has it."""
         self._sign(who)
         return self._ask(PUT_ASIDE, text=_said(title=title, text=text, shared=shared))
 
@@ -678,13 +782,106 @@ class File:
     def take(self, draft: Union[Draft, str], keep: Optional[dict[int, str]] = None, rest: Optional[str] = None) -> Taken:
         """Does the changes of a draft, on top of what the model has now. They are new since the last save then, and the save that has
         them drops the draft. If somebody changed the same since, it gives the conflicts and does nothing: call it again with the
-        answers, as those of sync()."""
+        answers, as those of sync(). The layer of the draft is the current one then, and the version still says who made the draft."""
         asked, moved = self._ask(TAKE, text=_said(name=_named(draft), keep=keep, rest=rest))
         return Taken(_asked(asked), _pairs(moved))
 
     def drop(self, draft: Union[Draft, str]) -> None:
         """Takes a draft out of the file."""
         self._ask(DROP, text=_named(draft).encode())
+
+    @property
+    def layers(self) -> list[Layer]:
+        """The layers above the base, from the weakest to the strongest. The model is what the base says, with what each layer that is
+        on says above it. If two of them say something about the same thing, the stronger one counts.
+
+        Where one is asked for, it can be a Layer, its name, or its title if no other layer has the same."""
+        return [Layer(*one) for one in self._ask(LAYERS)]
+
+    def add_layer(
+        self,
+        title: str,
+        owner: Optional[str] = None,
+        on: Optional[bool] = None,
+        above: Union[Layer, str, None] = None,
+        text: Optional[str] = None,
+        who: Optional[str] = None,
+    ) -> str:
+        """Makes a layer directly `above` another one, or above all others. An empty `above` is directly above the base. It is on if `on`
+        is not False. What is new is a save of its own first. It gives the name of the layer. The next save() has it."""
+        self._sign(who)
+        return self._ask(PUT_LAYER, text=_said(title=title, owner=owner, on=on, above=above and _named(above), text=text))
+
+    def change_layer(
+        self,
+        layer: Union[Layer, str],
+        title: Optional[str] = None,
+        owner: Optional[str] = None,
+        on: Optional[bool] = None,
+        above: Union[Layer, str, None] = None,
+        text: Optional[str] = None,
+        who: Optional[str] = None,
+    ) -> None:
+        """Gives a layer another title, owner or text, switches it on or off, or puts it directly `above` another one. The model is what
+        the layers say then. What is new is a save of its own first. The next save() has it."""
+        self._sign(who)
+        self._ask(PUT_LAYER, text=_said(name=_named(layer), title=title, owner=owner, on=on, above=above and _named(above), text=text))
+
+    def drop_layer(self, layer: Union[Layer, str], who: Optional[str] = None) -> None:
+        """Takes a layer out, and the model has nothing of it any more. The versions from before still have it."""
+        self._sign(who)
+        self._ask(PUT_LAYER, text=_said(name=_named(layer), dropped=True))
+
+    @property
+    def layer(self) -> Optional[Layer]:
+        """The current layer, or None for the base: what is changed from here on is of it. It can be set to a Layer, or to the name or the
+        title of one, that is on. Save before that. A file that opens starts with the base.
+
+        If somebody switches the current layer off or takes it out, it stays the current one, but save() and sync() refuse what is new.
+        Then switch it on again, or set another one, and what is not saved is of that. One that is taken out has only its name, and
+        is off."""
+        name = self._ask(LAYER)
+        return next((one for one in self.layers if one.name == name), Layer(name, "", "", False, "")) if name else None
+
+    @layer.setter
+    def layer(self, layer: Union[Layer, str, None]) -> None:
+        self._ask(LAYER, 1, text=_named(layer or "").encode())
+
+    @property
+    def covered(self) -> list[Covered]:
+        """What layers that are on say and the model does not, because a stronger one says something else, or because what it is about is
+        not there. It is not lost: without the stronger one it is in the model."""
+        return [Covered(**one) for one in _dated(self._ask(COVERED))]
+
+    def says(self, layer: Union[Layer, str]) -> list[Said]:
+        """All that a layer says."""
+        return [Said(**one) for one in _dated(self._ask(SAYS, text=_named(layer).encode()))]
+
+    def look(self, layers: Union[Layer, str, Iterable[Union[Layer, str]]]) -> File:
+        """Opens the model with only these layers on as a file of its own, to look at. With none of them it is the base. It cannot be
+        saved."""
+        some = [layers] if isinstance(layers, (Layer, str)) else layers
+        with _lock:
+            return File("", self._ask(LOOK, text=_said(layers=[_named(one) for one in some])))
+
+    def forget(
+        self,
+        layer: Union[Layer, str],
+        entity: Union[Entity, int],
+        attribute: Optional[str] = None,
+        member: Union[Entity, int, None] = None,
+        who: Optional[str] = None,
+    ) -> None:
+        """Takes back what a layer says about an attribute of an entity, or without an attribute all that it says about the entity. With a
+        `member` of the list in the attribute it is only that: forget("Fire", pset, "HasProperties", property). What is weaker counts
+        then. For an entity that is not in the model, give its id. What is new is a save of its own first. The next save() has it."""
+        self._sign(who)
+        self._ask(FORGET, text=_said(layer=_named(layer), id=_id_of(entity), attribute=attribute, member=_id_of(member)))
+
+    def confirm(self, entity: Union[Entity, int], attribute: Optional[str] = None, member: Union[Entity, int, None] = None) -> None:
+        """The current layer says what the model has there now, also if somebody else said it: "REI 60 is right", for example. So it stays
+        if a weaker layer changes it later. Without an attribute it says that the entity is there. It is new until the next save()."""
+        self._ask(CONFIRM, text=_said(id=_id_of(entity), attribute=attribute, member=_id_of(member)))
 
     def sync(
         self,
@@ -698,20 +895,22 @@ class File:
         goes on top of it. The shared file only gets more: what is in it stays as it is. If there is none, it is made. Without a path
         it is this file itself, which several programs have open.
 
-        If others changed the same as somebody here, it gives the conflicts and does nothing. Ask, and call it again with the
-        answers: `keep` says "mine" or "theirs" by the ids of the things, and `rest` for all others.
+        If others changed the same as somebody here, in the same layer, it gives the conflicts and does nothing. Ask, and call it again
+        with the answers: `keep` says "mine" or "theirs" by the ids of the things, and `rest` for all others. Between two layers it does
+        not ask, because the stronger one counts.
 
         An entity that you have stays the same one. But if it is new here it can get another id, and then a set or a dict that has it
         as a key does not find it any more."""
         self._sign(who, when)
         name, answers = os.fspath(shared).encode(), _said(keep=keep, rest=rest)
-        asked, moved, rows, changed, received, sent, *_ = self._call(_library.ifcdata_sync, name, len(name), answers, len(answers))
+        # then there are two for who writes the files, and what is covered, if the library knows layers
+        asked, moved, rows, changed, received, sent, _, _, *covered = self._call(_library.ifcdata_sync, name, len(name), answers, len(answers))
         if to := _pairs(rows):
             # this is rare, so it looks for them now, and an entity costs nothing more when it is made
             for one in gc.get_objects():
                 if type(one) is Entity and one.file is self and (row := to.get(one._row)) is not None:
                     object.__setattr__(one, "_row", GONE if row == NO_ROW else row)
-        return Synced(_asked(asked), changed, _pairs(moved), received, sent)
+        return Synced(_asked(asked), changed, _pairs(moved), received, sent, *covered)
 
     def part(self, entities: Iterable[Entity]) -> str:
         """An .ifc with these entities and all that IfcOpenShell needs to make their shapes, for ifcopenshell.file.from_string().

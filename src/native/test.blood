@@ -37,8 +37,16 @@ priv fn text_of(path: str) -> str needs { std.sys.Fs } {
     } catch { _ => "" }
 }
 
-/// Two people with a copy. One saved, and the other one has saves of its own and a draft that nobody else gets.
-priv fn begin(ours: bool) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused, std.sys.IoError } {
+/// Saves, and what is changed from here on is of this layer.
+priv fn go_into(mut s: Session, file: u32, layer: str) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+    let _ = s.save(file)?
+    let count = s.ask(file, ifcdata.ASK_LAYER, 1, 0, 0, std.bytes.of_str(layer))
+    assert count > 0
+}
+
+/// Two people with a copy. One saved, and the other one has saves of its own and a draft that nobody else gets. With `layered` one of
+/// these is in a layer, and the next one is of the base and is about the same, so it has to be settled wherever it is done.
+priv fn begin(ours: bool, layered: bool) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused, std.sys.IoError } {
     std.sys.Fs.write("/a.ifc", std.slice.to_vec(std.bytes.of_str(IFC)))?
     let _ = pack(std.bytes.of_str("/a.ifc"), std.bytes.of_str(OWN))?
     let _ = pack(std.bytes.of_str("/a.ifc"), std.bytes.of_str("/other.ifcdata"))?
@@ -49,8 +57,18 @@ priv fn begin(ours: bool) needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Re
     s.close(other)
     let own = s.open(std.bytes.of_str(OWN))?
     if ours {
+        if layered {
+            let count = s.ask(own, ifcdata.ASK_PUT_LAYER, 0, 0, 0, std.bytes.of_str("{\"title\": \"Fire\"}"))
+            assert count > 0
+            go_into(mut s, own, "Fire")?
+        }
         set(mut s, own, 2, 2, "\"ours\"")
         let _ = s.save(own)?
+        if layered {
+            go_into(mut s, own, "")?
+            set(mut s, own, 2, 2, "\"covered\"")
+            let _ = s.save(own)?
+        }
     }
     set(mut s, own, 3, 2, "\"maybe\"")
     let count = s.ask(own, ifcdata.ASK_PUT_ASIDE, 0, 0, 0, std.bytes.of_str("{\"title\": \"Try\"}"))
@@ -73,11 +91,12 @@ priv fn go() needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
     s.close(own)
 }
 
-/// After a stop, both files open and have a version that somebody saved, and the next sync brings all together.
-priv fn is_well(ours: bool) -> bool needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
+/// After a stop, both files open and have a version that somebody saved, and the next sync brings all together. If it stopped before the
+/// layers were settled, that does it.
+priv fn is_well(ours: bool, layered: bool) -> bool needs { std.sys.Fs, std.sys.Clock } fails { ifcdata.Refused } {
     let own = text_of(OWN)
     let shared = text_of(SHARED)
-    if own.is_empty() || !shared.contains("'theirs'") || ours && !own.contains("'ours'") { return false }
+    if own.is_empty() || !shared.contains("'theirs'") || ours && !layered && !own.contains("'ours'") { return false }
     let s = Session.new(0)
     let file = s.open(std.bytes.of_str(OWN))?
     s.sync(file, std.bytes.of_str(SHARED), [])?
@@ -85,20 +104,20 @@ priv fn is_well(ours: bool) -> bool needs { std.sys.Fs, std.sys.Clock } fails { 
     let has_draft = drafts > 0 && s.reader.answer[0] >> 4 == 1
     s.close(file)
     let now = text_of(OWN)
-    has_draft && now == text_of(SHARED) && now.contains("'theirs'") && (!ours || now.contains("'ours'")) && !now.contains("'maybe'")
+    has_draft && now == text_of(SHARED) && now.contains("'theirs'") && (!ours || now.contains("'ours'")) && !now.contains("'maybe'") && !now.contains("'covered'")
 }
 
-layer Stops(ours: bool): std.sim.CutSweepTarget needs { std.sys.Fs, std.sys.Clock } {
-    fn setup() fails { std.sys.IoError } { begin(ours) catch { ifcdata.Refused { why } => assert why == "", std.sys.IoError { .. } => assert false } }
+layer Stops(ours: bool, layered: bool): std.sim.CutSweepTarget needs { std.sys.Fs, std.sys.Clock } {
+    fn setup() fails { std.sys.IoError } { begin(ours, layered) catch { ifcdata.Refused { why } => assert why == "", std.sys.IoError { .. } => assert false } }
     fn run() fails { std.sys.IoError } { go() catch { ifcdata.Refused { .. } => {} } }
-    fn verify() -> bool fails { std.sys.IoError } { is_well(ours) catch { ifcdata.Refused { .. } => false } }
+    fn verify() -> bool fails { std.sys.IoError } { is_well(ours, layered) catch { ifcdata.Refused { .. } => false } }
 }
 
 @tag("disk")
 test "a sync can stop anywhere, and nothing that was saved is lost" {
-    for ours in [true, false] {
+    for (ours, layered) in [(true, false), (false, false), (true, true)] {
         provide { std.sim.SimDisk(), std.sys.SimFs, std.sim.SimClockStore(), std.sim.SimClock } {
-            provide { Stops(ours) } {
+            provide { Stops(ours, layered) } {
                 let sweep = std.sim.sim_fs_cut_sweep()?
                 let _ = dbg(sweep.first_bad()) // it only shows if the test fails
                 assert sweep.baseline()

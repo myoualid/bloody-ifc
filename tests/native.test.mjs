@@ -149,8 +149,8 @@ describe('each form of each attribute of each class', { concurrency: 4 }, () => 
     });
     const [hers, his] = people;
     const { id } = await hers.ask('create {"type":"IfcWall","Name":"It"}');
-    assert.deepEqual(await hers.sync({ who: 'Ann' }), { conflicts: [], moved: [], changed: [], received: 0, sent: 1 });
-    assert.deepEqual(await his.sync({ who: 'Bob' }), { conflicts: [], moved: [], changed: [id], received: 1, sent: 0 });
+    assert.deepEqual(await hers.sync({ who: 'Ann' }), { conflicts: [], moved: [], changed: [], received: 0, sent: 1, covered: [] });
+    assert.deepEqual(await his.sync({ who: 'Bob' }), { conflicts: [], moved: [], changed: [id], received: 1, sent: 0, covered: [] });
     // both change the same
     await hers.ask(`set #${id} Name "of Ann"`);
     await his.ask(`set #${id} Name "of Bob"`);
@@ -187,6 +187,55 @@ describe('each form of each attribute of each class', { concurrency: 4 }, () => 
     for (const wrong of ['sync', 'take {"name":"Try"}', 'back nothing', 'name {"name":"nothing","title":"x"}']) assert.equal(typeof (await hers.ask(wrong)).error, 'string');
     await Promise.all(people.map(one => one.end()));
     for (const file of [ann, bob]) sameBytes(file, shared);
+  });
+
+  it('the program has layers above the base', async () => {
+    const [{ path }] = models;
+    const file = path('.layers.ifcdata');
+    copyFileSync(path('.ifcdata'), file);
+    const child = spawn(program, [file]);
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    const ask = async question => {
+      child.stdin.write(`${question}\n`);
+      return JSON.parse((await lines.next()).value);
+    };
+    const { id } = await ask('create {"type":"IfcWall","Name":"It"}');
+    assert.deepEqual(await ask('layers'), []);
+    const fire = await ask('layer {"title":"Fire","owner":"Cleo","who":"Ann"}');
+    const steel = await ask(`layer {"title":"Steel work","above":"Fire","text":"{}"}`);
+    assert.deepEqual(await ask('layers'), [
+      { name: fire, title: 'Fire', owner: 'Cleo', on: true, text: '' },
+      { name: steel, title: 'Steel work', owner: '', on: true, text: '{}' },
+    ]);
+    assert.equal(await ask('into "Steel work"'), steel);
+    await ask(`set #${id} Name "of steel"`);
+    await ask('save {"who":"Ben"}');
+    // the change can come with it
+    assert.equal((await ask(`into Fire set #${id} Name "of fire"`)).Name, 'of fire');
+    await ask('save {"who":"Cleo"}');
+    assert.equal((await ask(`get #${id}`)).Name, 'of steel');
+    const [{ when, ...covered }] = await ask('covered');
+    assert.ok(Math.abs(when - Date.now()) < 600000);
+    assert.deepEqual(covered, { layer: fire, id, type: 'IfcWall', attribute: 'Name', member: null, why: 'covered', by: steel, newer: true, value: 'of fire', shown: 'of steel', who: 'Cleo' });
+    const versions = await ask('versions');
+    assert.deepEqual((await ask('says "Steel work"')).map(one => [one.id, one.attribute, one.who, versions.some(({ name, layer }) => name === one.version && layer === steel)]), [[id, 'Name', 'Ben', true]]);
+    await ask(`layer {"name":"${steel}","on":false}`);
+    assert.equal((await ask(`get #${id}`)).Name, 'of fire');
+    assert.equal((await ask('versions')).at(-1).settles, true);
+    // the layer of a draft, and the draft in the version that has it
+    await ask(`set #${id} Name "maybe"`);
+    await ask('aside {"title":"Try","who":"Zoé"}');
+    assert.deepEqual((await ask('drafts')).map(one => [one.title, one.layer, one.drafts]), [['Try', fire, []]]);
+    await ask('take {"name":"Try"}');
+    await ask('save {"who":"Cleo"}');
+    const { who, layer, drafts: [draft] } = (await ask('versions')).at(-1);
+    assert.deepEqual([who, layer, draft.title, draft.who, draft.actions], ['Cleo', fire, 'Try', 'Zoé', [0]]);
+    assert.equal(await ask('into ""'), null);
+    assert.equal(await ask(`forget {"layer":"Fire","id":${id},"attribute":"Name"}`), null);
+    assert.equal((await ask(`get #${id}`)).Name, 'It');
+    for (const wrong of ['into nothing', 'into Fire into Fire', 'says nothing', `forget {"layer":"Fire","id":${id}}`, 'layer {"name":"nothing"}']) assert.equal(typeof (await ask(wrong)).error, 'string');
+    child.stdin.end();
+    await new Promise(done => { child.on('close', done); });
   });
 
   for (const { identifier, model, expected, path } of models) {

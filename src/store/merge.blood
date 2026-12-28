@@ -1,0 +1,711 @@
+// This file was generated with the assistance of an AI coding tool.
+namespace ifcdata
+
+// How a sync does the saves of a person again if a file has layers. What others said in another layer is no question: the stronger
+// layer answers. Only what others said in the same layer about the same unit is something to ask, and the base is one layer too.
+//
+// First comes what the person did, as in a file without layers. After it each unit that the save says something about is made what
+// it was in the save of that person, whatever others did with its parts. Then the layers are settled again, as after each save. So it
+// does not matter who is first. The saves that only settled the layers here are left out.
+
+/// What a save says about a unit, and what that was before.
+struct Saying {
+    unit: Unit
+    had: State
+    state: State
+    /// Nobody said it in so many words: who makes a thing says where it is too.
+    implied: bool
+}
+
+/// What others said in one of their saves, by its number in `Replay.theirs`. It does not count any more if somebody here said something
+/// else since.
+struct Claim { layer: [u8; 16], saying: Saying, source: u32, counts: bool }
+
+/// What a sync of files with layers has to know.
+struct Both {
+    /// Whether it is known already, and the file here.
+    known: bool
+    file: u32
+    /// How many saves both files had.
+    same: u64
+    /// What the layers say with the saves here that are done, and what they say in the other file.
+    mine: Says
+    theirs: Says
+    /// What others said that nobody here has seen, and the numbers of these by the rows that they are about.
+    claims: Vec<Claim>
+    by_row: Chains
+    /// The rows of the other file that settling changed.
+    changed: Vec<u32>
+    /// Where each save here is in the other file now.
+    places: Vec<(u64, u64)>
+}
+
+fn Both.new() -> Both { Both { known: false, file: NO_ROW, same: 0, mine: Says.new(), theirs: Says.new(), claims: [], by_row: Chains.new(), changed: [], places: [] } }
+
+/// Does the next save in a file that has the ones before it, and gives what it says. With `whole` also what new things use that is not
+/// their own.
+fn Reader.tell(mut r: Reader, file: u32, mut s: Says, said: Said, version: u32, before: bool, whole: bool) -> Vec<Saying> needs { Disk } fails { Refused } {
+    s.tells = true
+    s.had = []
+    r.step(file, mut s, said, version, before)?
+    s.tells = false
+    let some = std.mem.take(mut s.had)
+    if said.notes.settles { return [] }
+    let all: Vec<Saying> = []
+    let layer = s.stack.number(said.notes.layer)
+    for (unit, had) in some {
+        let known = s.find(unit)
+        if known == 0 { continue }
+        let mine = s.known[known - 1].by_layer(layer)
+        if mine >= 0 { all.push(Saying { unit, had: had.clone(), state: s.known[known - 1].by[mine.to_u64()].state.clone(), implied: false }) }
+    }
+    let found: Map<u32, Unit> = Map.new()
+    for one in said.edits {
+        if one.does != EDIT_MAKE || !r.is_thing(file, one.row) || r.connects(file, one.row) || r.files[file.to_u64()].changes.is_gone(one.row) { continue }
+        for unit in if whole { r.all_units(file, one.row)? } else { r.ones_of(file, one.row) } {
+            if unit.at < RELATED && unit.member == NO_ROW { if rows_in(r.held(file, one.row, unit.at)?).is_empty() { continue } }
+            let state = r.state(file, mut s, mut found, unit)?
+            if state.is_related() || whole && !state.needs.is_empty() { all.push(Saying { unit, had: state.clone(), state: state.clone(), implied: true }) }
+        }
+    }
+    all
+}
+
+/// Finds out what the layers say, with the first `count` saves here, and with all saves in the other file. Both have the same first
+/// `same` saves.
+fn Reader.both(mut r: Reader, p: Replay, same: u64, count: u64, scratch: u32) -> Both needs { Disk } fails { Refused } {
+    let b = Both.new()
+    b.known = true
+    b.file = p.from
+    b.same = same
+    b.mine = r.gather(p.from, count, scratch)?
+    let last = r.files[p.onto.to_u64()].past.versions.len()
+    let (first, unseen) = r.first_layered(p.onto, last)
+    // the first layer is still to come
+    if first == last { unseen = runs_of(p.others) }
+    let spare = r.files.len().to_u32()
+    defer { r.forget(spare) }
+    b.theirs = r.gather_from(p.onto, last, spare, first, unseen, same, p.others, mut b.claims)?
+    for i in 0..b.claims.len() {
+        let u = b.claims[i].saying.unit
+        b.by_row.add(u.row, i.to_u32())
+        if u.member != NO_ROW { b.by_row.add(u.member, i.to_u32()) }
+        if u.at != THERE && (u.at >= RELATED || u.member != NO_ROW && r.connects(p.onto, u.row)) { for row in b.claims[i].saying.state.needs { b.by_row.add(row, i.to_u32()) } }
+    }
+    b
+}
+
+/// The runs that places, which are sorted, have: the first one and the one after it.
+fn runs_of(places: [u64]) -> Vec<(u64, u64)> {
+    let runs: Vec<(u64, u64)> = []
+    for one in places { if !runs.is_empty() && runs[runs.len() - 1].1 == one { runs[runs.len() - 1].1 = one + 1 } else { runs.push((one, one + 1)) } }
+    runs
+}
+
+/// What others said in a layer about a unit: its number, or -1.
+priv fn Both.claim(b: Both, layer: [u8], u: Unit) -> i64 {
+    let found: i64 = -1
+    for i in b.by_row.of(u.row) { if b.claims[i.to_u64()].counts && b.claims[i.to_u64()].saying.unit == u && std.bytes.eq(b.claims[i.to_u64()].layer, layer) { found = i.to_i64() } }
+    found
+}
+
+/// The same for all that needs a thing: that it is there, what it has, what it is in, and what is in it.
+priv fn Both.claim_with(b: Both, layer: [u8], row: u32) -> i64 {
+    for i in b.by_row.of(row) {
+        let one = b.claims[i.to_u64()]
+        if !one.counts || !std.bytes.eq(one.layer, layer) { continue }
+        let u = one.saying.unit
+        if if u.at == THERE { one.saying.state.words[0] == 1 } else if u.at < THERE && u.row == row { true } else { one.saying.state.is_member() } { return i.to_i64() }
+    }
+    -1
+}
+
+/// What others put into a set in a layer, or changed there, that is not `member` and has this name: the numbers.
+priv fn Reader.named_claims(mut r: Reader, file: u32, b: Both, layer: [u8], row: u32, at: u32, member: u32, name: [u32]) -> Vec<u64> needs { Disk } fails { Refused } {
+    let found: Vec<u64> = []
+    for i in b.by_row.of(row) {
+        let one = b.claims[i.to_u64()]
+        let u = one.saying.unit
+        if !one.counts || u.row != row || u.at != at || u.member == NO_ROW || u.member == member || one.saying.state.words[0] & 15 != ROW || !std.bytes.eq(one.layer, layer) { continue }
+        // only the last one about it counts
+        if b.claim(layer, u) == i.to_i64() && std.slice.eq(r.name_in(file, u.member)?, name) { found.push(i.to_u64()) }
+    }
+    found
+}
+
+/// Whether others said something in a layer.
+priv fn Both.has_claim(b: Both, layer: [u8]) -> bool {
+    for one in b.claims { if !one.saying.implied && std.bytes.eq(one.layer, layer) { return true } }
+    false
+}
+
+/// The place in the other file of the save that first said what a layer here says about a unit, or NO_ROW.
+priv fn Both.then(b: Both, layer: u32, u: Unit) -> u32 {
+    let known = b.mine.find(u)
+    if known == 0 { return NO_ROW }
+    let mine = b.mine.known[known - 1].by_layer(layer)
+    if mine < 0 { return NO_ROW }
+    let since = b.mine.known[known - 1].by[mine.to_u64()].since
+    if since == NO_ROW || since.to_u64() < b.same { return since }
+    if b.places.find_index({ one => one.0 == since.to_u64() }) is .Some(k) { b.places[k].1.to_u32() } else { NO_ROW }
+}
+
+/// The same unit in the other file, or nothing if that has not all of it.
+priv fn Replay.unit_now(p: Replay, u: Unit) -> Option<Unit> {
+    let its = Unit { row: p.row(u.row), at: u.at, member: if u.member == NO_ROW { NO_ROW } else { p.row(u.member) } }
+    if its.row >= LATER || u.member != NO_ROW && its.member >= LATER { .None } else { .Some(its) }
+}
+
+/// The same for what it is.
+priv fn Replay.state_now(p: Replay, one: State) -> Option<State> {
+    let now = one.clone()
+    // one word has no entity
+    if one.words.len() > 1 { for at in row_places(one.words) {
+        let row = one.words[at] >> 4
+        if row >= PART { continue }
+        if p.row(row) >= LATER { return .None }
+        now.words[at] = (p.row(row) << 4) | ROW
+    } }
+    for i in 0..now.parts.len() { now.parts[i] = p.row(one.parts[i]) }
+    for i in 0..now.needs.len() { now.needs[i] = p.row(one.needs[i]) }
+    for some in [now.parts.view_of(), now.needs.view_of()] { for row in some { if row >= LATER { return .None } } }
+    .Some(now)
+}
+
+/// What it says with the rows of the other file, only to compare it. What that does not have yet is the same as nothing there.
+priv fn Replay.words_now(p: Replay, one: State) -> Vec<u32> {
+    let now = one.words.clone()
+    if now.len() > 1 { for at in row_places(one.words) { if one.words[at] >> 4 < PART { now[at] = (p.row(one.words[at] >> 4) << 4) | ROW } } }
+    now
+}
+
+/// What a unit is that something new here would have been in: nothing.
+priv fn Reader.nothing_in(r: Reader, file: u32, u: Unit) -> State {
+    let state = State.new()
+    state.words = [if u.at == THERE || u.at < RELATED && u.member != NO_ROW && r.connects(file, u.row) { 0 } else if u.at >= RELATED { LIST } else { NULL }]
+    state
+}
+
+/// The things that have to be there for what somebody says: that which it is about, and what a relation connects it to.
+priv fn Reader.things_of(mut r: Reader, file: u32, one: Saying) -> Vec<u32> needs { Disk } fails { Refused } {
+    let u = one.unit
+    let rows: Vec<u32> = []
+    if u.at == THERE { if one.state.words[0] == 1 { rows.push(u.row) } }
+    else if u.at < RELATED && !(u.member != NO_ROW && r.connects(file, u.row)) { rows.push(u.row) }
+    else if one.state.is_member() {
+        rows.push(r.whom(file, u))
+        for row in one.state.needs { rows.push(row) }
+    }
+    rows.retain({ row => r.is_thing(file, row) && !r.connects(file, row) && !r.files[file.to_u64()].changes.is_gone(row) })
+    sorted_rows_of(rows)
+}
+
+/// The attributes of a thing, and the relations that it can be in only once.
+priv fn Reader.all_units(mut r: Reader, file: u32, row: u32) -> Vec<Unit> needs { Disk } fails { Refused } {
+    let c = r.files[file.to_u64()].schema - 1
+    let line = r.line(file, row)
+    let units = r.ones_of(file, row)
+    for k in OWNER + 1..r.schemas[c].lines[line.to_u64()].width {
+        if !r.schemas[c].is_set(line, k) { units.push(Unit { row, at: k, member: NO_ROW }) }
+        else { for member in rows_in(r.held(file, row, k)?) { if !r.files[file.to_u64()].changes.is_gone(member) { units.push(Unit { row, at: k, member }) } } }
+    }
+    units
+}
+
+/// Whether something uses it, or a thing that is gone did.
+priv fn Reader.is_used(mut r: Reader, file: u32, row: u32) -> bool needs { Disk } fails { Refused } {
+    let header = r.schemas[r.files[file.to_u64()].schema - 1].header
+    if !r.references(file, row, 1, header, 32)?.is_empty() { return true }
+    let left: Vec<u32> = [row]
+    let next: u64 = 0
+    while next < left.len() && next < 1000 {
+        for one in r.refer(file, left[next], 1, header, 32, true)? {
+            if r.is_keyed(file, r.line(file, one >> 5)) { return true }
+            if !left.contains(one >> 5) { left.push(one >> 5) }
+        }
+        next += 1
+    }
+    false
+}
+
+priv fn has_row(rows: [u32], row: u32) -> bool {
+    for one in rows { if one == row { return true } }
+    false
+}
+
+/// The number of the first action that does something with one of these rows, or 0.
+priv fn Said.action_with(said: Said, rows: [u32]) -> u64 {
+    for i in 0..said.actions.len() {
+        for k in said.actions[i].from..said.actions[i].from + said.actions[i].edits.to_u64() {
+            if has_row(rows, said.edits[k].row) { return i }
+            for row in rows_in(said.value(said.edits[k])) { if has_row(rows, row) { return i } }
+        }
+    }
+    0
+}
+
+priv fn Saying.rows(one: Saying) -> Vec<u32> {
+    let rows: Vec<u32> = [one.unit.row]
+    if one.unit.member != NO_ROW { rows.push(one.unit.member) }
+    for row in one.state.parts { rows.push(row) }
+    rows
+}
+
+/// Asks about something that others said otherwise in the same layer, and gives if what is here stays. Without an answer it does.
+priv fn Reader.stays(mut r: Reader, mut p: Replay, b: Both, said: Said, one: Saying, claim: i64, clash: Clash) -> bool needs { Disk } fails { Refused } {
+    let its = b.claims[claim.to_u64()]
+    let what: Vec<u8> = if said.actions.is_empty() { [] } else { said.actions[said.action_with(one.rows())].what.clone() }
+    let source = NO_ROW
+    if !p.theirs[its.source.to_u64()].actions.is_empty() {
+        let action = p.theirs[its.source.to_u64()].action_with(its.saying.rows())
+        for i in 0..p.sources.len() { if p.sources[i].0 == its.source && p.sources[i].1.to_u64() == action { source = i.to_u32() } }
+    }
+    let answer = r.answer(mut p, Clash { what: move what, source, ..clash })?
+    !(answer is .Some(false))
+}
+
+/// Finds the relation in the other file that settling made here, by its GlobalId, or makes it there.
+priv fn Reader.same_relation(mut r: Reader, mut p: Replay, mut b: Both, row: u32, makes: bool) needs { Disk } fails { Refused } {
+    if p.row(row) != LATER || !r.connects(p.from, row) { return }
+    let line = r.line(p.from, row)
+    let now = r.with_key(p.onto, line, r.held(p.from, row, 0)?)?
+    if now == NO_ROW {
+        if !makes { return }
+        let ends = b.mine.ends_of(r.schemas[r.files[p.from.to_u64()].schema - 1], line)
+        let had = r.held(p.from, row, 32)?
+        let words: Vec<u32> = [had[0]]
+        let at: u64 = 1
+        for k in 0..had[0] >> 4 {
+            let from = at
+            over(had, mut at)
+            if ends.many && ends.members.contains(k) {
+                words.push(LIST)
+                continue
+            }
+            for its in rows_in(had.view_of()[from..at]) { if p.row(its) >= LATER { return } }
+            for word in p.value(had.view_of()[from..at]) { words.push(word) }
+        }
+        now = r.make(p.onto, line, 0, move words)?
+    }
+    p.put(row, now)
+    let (id, other) = (r.id(p.from, row)?, r.id(p.onto, now)?)
+    if id != other { p.moved.push((id, other)) }
+}
+
+/// The notes of a save that is done again: what of the other file who made it had not seen.
+priv fn Reader.unseen_now(mut r: Reader, p: Replay, b: Both, version: u64) -> Vec<(u64, u64)> {
+    let places = p.others.clone()
+    for (from, to) in r.files[b.file.to_u64()].past.versions[version].unseen {
+        for i in from..to {
+            if b.places.find_index({ one => one.0 == i }) is .Some(k) { places.push(b.places[k].1) }
+        }
+    }
+    places.sort_by { x, y => x.cmp(y) }
+    places.dedup()
+    let runs = runs_of(places)
+    runs.reverse()
+    let notes: Vec<(u64, u64)> = []
+    let at = r.files[p.onto.to_u64()].past.versions.len()
+    for (from, to) in runs {
+        notes.push((at - to, to - from))
+        at = from
+    }
+    notes
+}
+
+/// Says where a save comes from, with the rows that the ones it made have now.
+priv fn Reader.comes_from(mut r: Reader, mut p: Replay, said: Said, name: [u8]) fails { Refused } {
+    let o = p.onto.to_u64()
+    let made = said.made()?
+    for i in 0..made.len() {
+        if made[i] == NO_ROW { continue }
+        let now = p.row(made[i])
+        made[i] = if now >= LATER || r.files[o].changes.is_unmade(now) { NO_ROW } else { now }
+    }
+    r.files[o].changes.first = moved_from(if said.first.is_empty() { name[0..8] } else { said.first.view_of()[0..8] }, p.partly || p.missing, made)
+}
+
+/// Makes the model what the layers say after what was done last, and saves that.
+fn Reader.settle_again(mut r: Reader, p: Replay, mut b: Both) needs { Disk } fails { Refused } {
+    let o = p.onto.to_u64()
+    if b.theirs.unsettled.is_empty() && b.theirs.left.is_empty() { return }
+    r.settle_layers(p.onto, mut b.theirs)?
+    for one in r.files[o].changes.past { b.changed.push(r.files[o].changes.all[one.n].row) }
+    let _ = r.write_save(p.onto, Notes { settles: true, ..Notes.new() }, b"Settle the layers")?
+    r.files[o].changes.done()
+    b.theirs.count = r.files[o].past.versions.len()
+}
+
+/// Does a save again in a file with layers, and settles them. `p.from` is the copy as it was before that save, and is after it then.
+/// `version` is its place there. Who made the first layer had not seen it, so it says something also if there were no layers here then.
+fn Reader.do_again(mut r: Reader, mut p: Replay, mut b: Both, said: Said, version: u64, name: [u8]) needs { Disk } fails { Refused } {
+    let o = p.onto.to_u64()
+    r.files[o].changes.when = said.when
+    r.files[o].changes.who = said.who.clone()
+    if said.notes.settles {
+        if said.notes.stack.is_empty() { r.leave_out(mut p, mut b, said, version)? } else { r.stack_again(mut p, mut b, said, version, name)? }
+        return
+    }
+    let all = r.tell(p.from, mut b.mine, said, version.to_u32(), false, true)?
+    let edits = r.spread(p.from, said)
+    if !p.makes.is_empty() { r.find_same(mut p, edits)? }
+    r.files[o].changes.act(false)
+    r.know_relations(mut p, mut b, edits, all)?
+    let layer = b.theirs.stack.number(said.notes.layer)
+    if layer == NO_ROW { fail Refused { why: DAMAGED } }
+
+    // a thing that others made too is one thing, and this layer says all of it as well
+    let twice: Set<u32> = Set.new()
+    for one in said.edits {
+        // what was made and taken away at once was never there
+        if one.does != EDIT_MAKE || p.row(one.row) >= LATER || r.files[p.from.to_u64()].changes.is_gone(one.row) { continue }
+        if r.is_thing(p.from, one.row) && !r.connects(p.from, one.row) { twice.insert(one.row) }
+    }
+    if said.notes.units is .Some(units) { for u in units { if u.at == THERE && u.member == u.row { twice.insert(u.row) } } }
+    let found: Map<u32, Unit> = Map.new()
+    for i in 0..all.len() { if twice.contains(all[i].unit.row) { all[i].implied = false } }
+    for row in twice.items_view() { for unit in r.all_units(p.from, row)? {
+        if all.find_index({ one => one.unit == unit }) is .Some(_) { continue }
+        let state = r.state(p.from, mut b.mine, mut found, unit)?
+        all.push(Saying { unit, had: state.clone(), state: state.clone(), implied: false })
+    } }
+
+    // what others said in this layer about the same: whether a thing is there, and then the rest
+    let theirs: Set<u32> = Set.new()
+    let back: Vec<u32> = []
+    let again: Vec<u32> = []
+    let seen: Set<u32> = Set.new()
+    for one in all { for row in r.things_of(p.from, one)? {
+        if !seen.insert(row) || p.row(row) >= LATER { continue }
+        let claim = b.claim(said.notes.layer, there(p.row(row)))
+        if claim < 0 { continue }
+        if b.claims[claim.to_u64()].saying.state.words[0] == 1 { continue }
+        if r.stays(mut p, b, edits, one, claim, Clash { thing: row, why: THEY_LOST, attribute: 32, member: NO_ROW, by: 0, what: [], source: NO_ROW })? { back.push(row) } else { theirs.insert(row) }
+    } }
+    for one in all {
+        let row = one.unit.row
+        if one.unit.at != THERE || one.state.words[0] == 1 || !r.is_thing(p.from, row) || p.row(row) >= LATER { continue }
+        let claim = b.claim_with(said.notes.layer, p.row(row))
+        if claim < 0 { continue }
+        if !r.stays(mut p, b, edits, one, claim, Clash { thing: row, why: WE_LOST, attribute: 32, member: NO_ROW, by: 0, what: [], source: NO_ROW })? {
+            theirs.insert(row)
+            again.push(p.row(row))
+        } else { while b.claim_with(said.notes.layer, p.row(row)) >= 0 { b.claims[b.claim_with(said.notes.layer, p.row(row)).to_u64()].counts = false } }
+    }
+    // what stays is known before anything is done, and what is new here has its row only after it
+    let undo: Vec<Unit> = []
+    let had: Vec<State> = []
+    let lost: Vec<bool> = []
+    // what others put into a set, and that something here with the same name takes the place of
+    let replaced: Vec<Unit> = []
+    let now: Map<u32, Unit> = Map.new()
+    for one in all {
+        let mine = !theirs.contains(r.whom(p.from, one.unit))
+        for row in r.things_of(p.from, one)? { if theirs.contains(row) { mine = false } }
+        let its_unit = p.unit_now(one.unit)
+        if its_unit is .Some(unit) { if mine && one.unit.at != THERE && !one.implied {
+            let claim = b.claim(said.notes.layer, unit)
+            let its: Option<State> = .None
+            if claim >= 0 { its = .Some(b.claims[claim.to_u64()].saying.state.clone()) }
+            else if twice.contains(one.unit.row) {
+                claim = b.claim(said.notes.layer, there(unit.row))
+                if claim >= 0 { its = .Some(r.state(p.onto, mut b.theirs, mut now, unit)?) }
+            }
+            if its is .Some(other) {
+                // or they came back to what it was. But who only said that it is right said something
+                let its_claim = b.claims[claim.to_u64()].saying.clone()
+                let came_back = its_claim.unit == unit && !std.slice.eq(its_claim.had.words, its_claim.state.words)
+                let same = std.slice.eq(other.words, p.words_now(one.state)) || came_back && std.slice.eq(other.words, p.words_now(one.had))
+                let (by, attribute): (u32, u32) = if unit.at >= RELATED { unit.relation() } else { (0, unit.at) }
+                if !same { mine = r.stays(mut p, b, edits, one, claim, Clash { thing: one.unit.row, why: BOTH_SET, attribute, member: NO_ROW, by, what: [], source: NO_ROW })? }
+                if mine && b.claims[claim.to_u64()].saying.unit == unit { b.claims[claim.to_u64()].counts = false }
+            }
+        } }
+        // two properties with one name in a set are the same one
+        let set = p.row(one.unit.row)
+        if mine && one.unit.at < THERE && one.unit.member != NO_ROW && one.state.words[0] & 15 == ROW && set < LATER && !r.connects(p.from, one.unit.row) && !r.files[p.copy.to_u64()].changes.is_gone(one.unit.member) {
+            let name = r.name_in(p.from, one.unit.member)?
+            if !name.is_empty() { for i in r.named_claims(p.onto, b, said.notes.layer, set, one.unit.at, p.row(one.unit.member), name)? {
+                if !mine { break }
+                mine = r.stays(mut p, b, edits, one, i.to_i64(), Clash { thing: one.unit.row, why: BOTH_SET, attribute: one.unit.at, member: NO_ROW, by: 0, what: [], source: NO_ROW })?
+                if mine {
+                    b.claims[i].counts = false
+                    replaced.push(b.claims[i].saying.unit)
+                }
+            } }
+            // a new set in this layer has what it was made with
+            let claim = b.claim(said.notes.layer, there(set))
+            if !name.is_empty() && claim >= 0 { for its in r.namesakes(p, one.unit.row, one.unit.at, name, false)? {
+                let unit = Unit { row: set, at: one.unit.at, member: its }
+                if !mine || replaced.contains(unit) { break }
+                mine = r.stays(mut p, b, edits, one, claim, Clash { thing: one.unit.row, why: BOTH_SET, attribute: one.unit.at, member: NO_ROW, by: 0, what: [], source: NO_ROW })?
+                if mine { replaced.push(unit) }
+            } }
+        }
+        lost.push(!mine)
+        if !mine && !one.implied {
+            p.partly = true
+            if its_unit is .Some(unit) {
+                undo.push(unit)
+                had.push(r.state(p.onto, mut b.theirs, mut now, unit)?)
+            }
+        }
+    }
+    for row in again {
+        let some = r.all_units(p.onto, row)?
+        some.push(there(row))
+        r.related(p.onto, mut b.theirs, row, mut some)?
+        for u in some { if !undo.contains(u) {
+            undo.push(u)
+            had.push(r.state(p.onto, mut b.theirs, mut now, u)?)
+        } }
+    }
+    // then what the person did
+    r.files[o].changes.credits = said.notes.taken.clone()
+    r.come_back(p, mut b, edits)?
+    for action in edits.actions {
+        let out: Vec<bool> = if p.missing { r.let_go(mut p, edits, action, [])? } else { Vec.filled(action.edits.to_u64(), false) }
+        for i in 0..out.len() {
+            let one = edits.edits[action.from + i]
+            if one.does == EDIT_MAKE { if p.row(one.row) < LATER { out[i] = true } }
+            else if !undo.is_empty() && !out[i] {
+                let row = p.row(one.row)
+                out[i] = if one.does >= EDIT_GONE { undo.contains(there(row)) } else { undo.contains(Unit { row, at: one.at, member: NO_ROW }) }
+            }
+        }
+        r.act_again(mut p, edits, action, out, [])?
+        r.files[o].changes.acting = false
+    }
+    r.files[o].changes.acting = true
+    let units: Vec<Unit> = []
+    let states: Vec<State> = []
+    let says: Vec<Unit> = []
+    for i in 0..all.len() {
+        if lost[i] && all[i].implied { continue }
+        let .Some(unit) = p.unit_now(all[i].unit) else {
+            p.partly = true
+            continue
+        }
+        if lost[i] {
+            if undo.contains(unit) { continue }
+            undo.push(unit)
+            had.push(r.nothing_in(p.onto, unit))
+            continue
+        }
+        let .Some(state) = p.state_now(all[i].state) else {
+            p.partly = true
+            continue
+        }
+        if !all[i].implied { says.push(unit) }
+        units.push(unit)
+        states.push(state)
+    }
+    for u in replaced {
+        if units.contains(u) { continue }
+        says.push(u)
+        units.push(u)
+        states.push(r.nothing_in(p.onto, u))
+    }
+    for row in back {
+        let its = there(p.row(row))
+        b.claims[b.claim(said.notes.layer, its).to_u64()].counts = false
+        let some: Vec<Unit> = [there(row)]
+        r.related(p.from, mut b.mine, row, mut some)?
+        for u in sorted_units(some) {
+            let .Some(unit) = p.unit_now(u) else { continue }
+            if says.contains(unit) || undo.contains(unit) { continue }
+            let state = r.state(p.from, mut b.mine, mut found, u)?
+            if u.at != THERE && !state.is_member() { continue }
+            let .Some(there_now) = p.state_now(state) else { continue }
+            says.push(unit)
+            units.push(unit)
+            states.push(there_now)
+        }
+    }
+    // what somebody brought back has what the layers say of it, and not what it had when it went
+    let brought: Set<u32> = Set.new()
+    let whose: Map<u32, Unit> = Map.new()
+    for one in r.was(p.onto) {
+        let row = r.files[o].changes.all[one.n].row
+        if one.state == AWAY && !r.files[o].changes.is_gone(row) && r.is_thing(p.onto, row) && !r.connects(p.onto, row) { brought.insert(row) }
+    }
+    for row in brought.items_view() { for n in b.theirs.of.of(row).clone() {
+        let u = b.theirs.known[n.to_u64()].unit
+        if u.at >= THERE || r.connects(p.onto, u.row) || units.contains(u) || undo.contains(u) { continue }
+        let pick = b.theirs.pick_with(n.to_u64(), brought)
+        if pick < 0 { continue }
+        let its = b.theirs.known[n.to_u64()].by[pick.to_u64()].state.clone()
+        let is_whole = std.slice.eq(its.words, r.state(p.onto, mut b.theirs, mut whose, u)?.words)
+        for part in its.parts { if r.files[o].changes.is_gone(part) { is_whole = false } }
+        if is_whole { continue }
+        units.push(u)
+        states.push(move its)
+    } }
+    for i in 0..undo.len() {
+        if says.contains(undo[i]) { continue }
+        units.push(undo[i])
+        states.push(had[i].clone())
+    }
+    let went = b.theirs.went.clone()
+    r.make_states(p.onto, mut b.theirs, units, states)?
+    // what was made only for what does not stay is not there either
+    let loose: Vec<u32> = []
+    for i in 0..all.len() {
+        if !lost[i] || all[i].unit.at >= THERE { continue }
+        for row in all[i].rows() { if row >= p.shared && p.row(row) < LATER && !r.is_keyed(p.onto, r.line(p.onto, p.row(row))) { loose.push(p.row(row)) } }
+    }
+    for u in replaced { loose.push(u.member) }
+    // and a part that is new or came back has no use if there is something else in its place
+    let alone: Set<u32> = Set.new()
+    for u in says { if u.at == THERE { alone.insert(u.row) } }
+    for one in edits.edits {
+        if one.does != EDIT_BACK && one.does != EDIT_MAKE || p.row(one.row) >= LATER { continue }
+        let row = p.row(one.row)
+        if !alone.contains(row) && !r.is_keyed(p.onto, r.line(p.onto, row)) && !r.is_used(p.onto, row)? { loose.push(row) }
+    }
+    r.drop_loose(p.onto, mut b.theirs, move loose)?
+    std.mem.swap(mut b.theirs.went, mut went)
+    r.files[o].changes.acting = false
+    r.comes_from(mut p, said, name)?
+
+    // and what it says
+    for row in twice.items_view() { if says.contains(there(p.row(row))) { says.push(Unit { row: p.row(row), at: THERE, member: p.row(row) }) } }
+    let marks = says.clone()
+    marks.retain({ u => u.at == THERE && u.member == u.row })
+    let was = r.was(p.onto)
+    let about: Vec<Unit> = []
+    let place = r.files[o].past.versions.len()
+    // what this person made and took away can still be there for what others put on it
+    let others: Set<u32> = Set.new()
+    for one in said.edits { if one.does == EDIT_MAKE && p.row(one.row) < LATER && r.files[p.from.to_u64()].changes.is_gone(one.row) { others.insert(p.row(one.row)) } }
+    let its = r.learn(p.onto, mut b.theirs, was, Meant { layer, version: place.to_u32(), settles: false, says: .Some(says), given: [], confirmed: [], back: [], before: false, loose: .Some(move others) }, mut about)?
+    for row in went.items_view() { if r.files[o].changes.is_gone(row) { b.theirs.went.insert(row) } }
+    let unsaid: Vec<Unit> = []
+    // what others said since is new to who said nothing about it any more
+    for u in said.notes.unsaid { if p.unit_now(u) is .Some(unit) { if b.claim(said.notes.layer, unit) < 0 { unsaid.push(unit) } } }
+    b.theirs.unsay(layer, unsaid)
+    for some in [about.view_of(), unsaid.view_of()] { for u in some { b.theirs.unsettled.push(u) } }
+    // somebody dropped the layer and did not know of this
+    let stack: Vec<Placing> = []
+    if layer > 0 && !its.is_empty() { if b.theirs.stack.layers[layer.to_u64() - 1].dropped {
+        stack.push(Placing { name: said.notes.layer, flags: LAYER_ON, title: [], owner: [], on: false, below: no_layer(), text: [] })
+        b.theirs.stack.change(stack[0])
+        b.theirs.rank()
+    } }
+    for u in marks { its.push(u) }
+    let unseen = r.unseen_now(p, b, version)
+    // who went back says since when it was said, with the places there
+    let since: Vec<u64> = []
+    if !said.notes.since.is_empty() {
+        let mine: Map<u32, u32> = Map.new()
+        for one in all {
+            let .Some(unit) = p.unit_now(one.unit) else { continue }
+            let k = its.find_index({ other => other == unit }) ?? its.len()
+            if k < its.len() { mine.insert(k.to_u32(), b.then(b.mine.stack.number(said.notes.layer), one.unit)) }
+        }
+        for i in 0..its.len() { since.push(if (mine.lookup(i.to_u32()) ?? NO_ROW) == NO_ROW { 0 } else { place - (mine.lookup(i.to_u32()) ?? 0).to_u64() }) }
+        b.theirs.put_since(layer, its, since, place)
+    }
+    let _ = r.write_save(p.onto, Notes { layer: said.notes.layer, units: .Some(move its), since: move since, unsaid: move unsaid, stack: move stack, unseen: move unseen, ..Notes.new() }, [])?
+    r.note_left(p.onto, mut b.theirs, was)
+    r.files[o].changes.done()
+    r.files[o].changes.first = []
+    b.theirs.count = r.files[o].past.versions.len()
+    b.places.push((version, place))
+    r.settle_again(p, mut b)?
+}
+
+/// A relation that only went with what was in it has that again, if this save puts something into it.
+priv fn Reader.come_back(mut r: Reader, p: Replay, mut b: Both, said: Said) needs { Disk } fails { Refused } {
+    let o = p.onto.to_u64()
+    for one in said.edits {
+        if one.does != EDIT_JOIN || p.row(one.row) >= LATER { continue }
+        let row = p.row(one.row)
+        if !r.files[o].changes.is_gone(row) || !b.theirs.went.contains(row) || !r.connects(p.onto, row) { continue }
+        let comes = false
+        for its in rows_in(said.value(one)) { if p.row(its) == LATER || p.row(its) < LATER && !r.files[o].changes.is_gone(p.row(its)) { comes = true } }
+        if !comes || r.is_of_nothing(p.onto, row)? { continue }
+        let ends = b.theirs.ends_of(r.schemas[r.files[o].schema - 1], r.line(p.onto, row))
+        if !r.files[o].changes.acting { r.files[o].changes.act(false) }
+        r.clean_list(p.onto, mut b.theirs, ends, row)?
+        r.turn(p.onto, row, LIVE)?
+        let _ = b.theirs.went.remove(row)
+    }
+}
+
+/// The relations that settling made here, and that this save says something about, are there too.
+priv fn Reader.know_relations(mut r: Reader, mut p: Replay, mut b: Both, said: Said, all: [Saying]) needs { Disk } fails { Refused } {
+    let made: Set<u32> = Set.new()
+    let rows: Vec<u32> = []
+    for one in said.edits {
+        if one.does == EDIT_MAKE { made.insert(one.row) } else { rows.push(one.row) }
+        for row in rows_in(said.value(one)) { rows.push(row) }
+    }
+    for one in all {
+        for row in one.rows() { rows.push(row) }
+        for row in one.state.needs { rows.push(row) }
+    }
+    for row in sorted_rows_of(rows) { if row >= p.shared && !made.contains(row) { r.same_relation(mut p, mut b, row, true)? } }
+}
+
+/// Goes over a save that only settled the layers here. If a sync stopped before it did the same there, that comes now.
+priv fn Reader.leave_out(mut r: Reader, mut p: Replay, mut b: Both, said: Said, version: u64) needs { Disk } fails { Refused } {
+    r.step(p.from, mut b.mine, said, version.to_u32(), false)?
+    r.settle_again(p, mut b)?
+    for one in said.edits {
+        if one.does == EDIT_MAKE { r.same_relation(mut p, mut b, one.row, false)? }
+        if p.row(one.row) < LATER { b.changed.push(p.row(one.row)) }
+    }
+}
+
+/// Does a change of the stack again.
+priv fn Reader.stack_again(mut r: Reader, mut p: Replay, mut b: Both, said: Said, version: u64, name: [u8]) needs { Disk } fails { Refused } {
+    let o = p.onto.to_u64()
+    let had = b.mine.stack.clone()
+    r.step(p.from, mut b.mine, said, version.to_u32(), false)?
+    let steps: Vec<Placing> = []
+    for one in said.notes.stack {
+        let its = one.clone()
+        // who dropped it did not see what others said in it: it only goes off
+        if its.flags & LAYER_DROPPED != 0 && b.has_claim(its.name) {
+            its.flags = LAYER_ON
+            its.on = false
+        }
+        // and what others dropped stays that
+        let was = had.number(its.name)
+        let is_back = was != NO_ROW && had.layers[was.to_u64() - 1].dropped
+        let now = b.theirs.stack.number(its.name)
+        if !is_back && now != NO_ROW { if b.theirs.stack.layers[now.to_u64() - 1].dropped { its.flags = its.flags | LAYER_DROPPED } }
+        had.change(one)
+        b.theirs.stack.change(its)
+        steps.push(move its)
+    }
+    b.theirs.rank()
+    r.settle_layers(p.onto, mut b.theirs)?
+    for one in r.files[o].changes.past { b.changed.push(r.files[o].changes.all[one.n].row) }
+    for one in said.edits {
+        if one.does == EDIT_MAKE { r.same_relation(mut p, mut b, one.row, false)? }
+        if p.row(one.row) < LATER { b.changed.push(p.row(one.row)) }
+    }
+    r.comes_from(mut p, said, name)?
+    let place = r.files[o].past.versions.len()
+    let unseen = r.unseen_now(p, b, version)
+    let what = if said.actions.is_empty() { std.slice.to_vec(b"Settle the layers") } else { said.actions[0].what.clone() }
+    let _ = r.write_save(p.onto, Notes { settles: true, stack: move steps, unseen: move unseen, ..Notes.new() }, what)?
+    r.files[o].changes.done()
+    r.files[o].changes.first = []
+    b.theirs.count = r.files[o].past.versions.len()
+    b.places.push((version, place))
+}
+
+/// The ids of what the saves from this place on say and the model does not have.
+fn Reader.covered_since(mut r: Reader, file: u32, mut s: Says, from: u64) -> Vec<u32> needs { Disk } fails { Refused } {
+    let ids: Vec<u32> = []
+    for one in r.hidden(file, mut s)? {
+        let version = s.known[one.n].by[one.mine].version
+        if version != NO_ROW && version.to_u64() >= from { ids.push(r.id(file, s.known[one.n].unit.row)?) }
+    }
+    std.slice.sort_u32(mut ids.view_of_mut())
+    ids.dedup()
+    ids
+}

@@ -28,8 +28,10 @@ const BOTH_SET: u32 = 2
 struct Clash {
     thing: u32
     why: u32
-    /// The attribute, or 32 for the thing as such.
+    /// The attribute, or 32 for the thing as such. If it has a set, the one in it that this is about, or NO_ROW: two properties of one
+    /// property set are two things that nobody has to be asked about.
     attribute: u32
+    member: u32
     /// The line of what it can only have one of, or 0.
     by: u32
     /// The action here, and the number of the one of the others.
@@ -39,9 +41,11 @@ struct Clash {
 
 /// Saves that are done again on top of others.
 struct Replay {
-    /// The file that has them, and the one that gets them.
+    /// The file that has them, and the one that gets them. With layers `from` has only the saves until the one that is done, and `copy`
+    /// has all of them.
     from: u32
     onto: u32
+    copy: u32
     /// Both have the same rows until this one.
     shared: u32
     /// For each row after that: the row that it has there now, NO_ROW if it was let go, or LATER.
@@ -98,6 +102,13 @@ struct Replay {
     undone: u32
     taken: Vec<u32>
     leaves: Vec<u64>
+    /// The place of the save that is done now, or NOWHERE for a draft.
+    place: u64
+    /// The saves here from the one with the place `since` on, and their edits, if somebody asked what something was before the later ones:
+    /// the row and the attribute, or 32 for what comes and goes, and then the place of the save and the number of the edit.
+    since: u64
+    later: Vec<Said>
+    steps: Vec<(u64, u64)>
 }
 
 /// The place of no save.
@@ -110,8 +121,8 @@ priv const OWNER: u32 = 1
 
 fn Replay.new(from: u32, onto: u32, shared: u32, rows: u32) -> Replay {
     Replay {
-        from, onto, shared, rows: Vec.filled((rows - shared).to_u64(), LATER), were: [], missing: false, theirs: [], sources: [], set: [], joined: [], parts: [], things: [], gone: [], makes: [], ids: [], takes: false, unseen: false, made: [], away: [], others: [], answers: [], rest: .None,
-        clashes: [], partly: false, astray: false, whole: NOWHERE, left: [], before: [], moved: [], touched: [], mended: [], back: [], undone: NO_ROW, taken: [], leaves: [],
+        from, onto, copy: from, shared, rows: Vec.filled((rows - shared).to_u64(), LATER), were: [], missing: false, theirs: [], sources: [], set: [], joined: [], parts: [], things: [], gone: [], makes: [], ids: [], takes: false, unseen: false, made: [], away: [], others: [], answers: [], rest: .None,
+        clashes: [], partly: false, astray: false, whole: NOWHERE, left: [], before: [], moved: [], touched: [], mended: [], back: [], undone: NO_ROW, taken: [], leaves: [], place: NOWHERE, since: 0, later: [], steps: [],
     }
 }
 
@@ -147,10 +158,10 @@ priv fn found_in(sorted: [(u64, u32)], what: u64) -> i64 {
 }
 
 /// The row that one has in the other file.
-priv fn Replay.row(p: Replay, row: u32) -> u32 { if row < p.shared { row } else { p.rows[(row - p.shared).to_u64()] } }
+fn Replay.row(p: Replay, row: u32) -> u32 { if row < p.shared { row } else { p.rows[(row - p.shared).to_u64()] } }
 
 /// Says that a new one here has this row in the other file.
-priv fn Replay.put(mut p: Replay, row: u32, now: u32) {
+fn Replay.put(mut p: Replay, row: u32, now: u32) {
     p.rows[(row - p.shared).to_u64()] = now
     if now == NO_ROW {
         p.missing = true
@@ -170,7 +181,7 @@ priv fn Replay.was(p: Replay, row: u32) -> u32 {
 }
 
 /// A value with the rows of the other file.
-priv fn Replay.value(p: Replay, words: [u32]) -> Vec<u32> {
+fn Replay.value(p: Replay, words: [u32]) -> Vec<u32> {
     let now = std.slice.to_vec(words)
     let at: u64 = 0
     while at < now.len() {
@@ -182,13 +193,13 @@ priv fn Replay.value(p: Replay, words: [u32]) -> Vec<u32> {
 }
 
 /// Whether the class of a row only connects things.
-priv fn Reader.connects(r: Reader, file: u32, row: u32) -> bool {
+fn Reader.connects(r: Reader, file: u32, row: u32) -> bool {
     let s = r.schemas[r.files[file.to_u64()].schema - 1]
     s.is_a(r.line(file, row), s.line_of("IfcRelationship"))
 }
 
 /// What a row has in each attribute that has entities: the attribute, if it is a list, and the rows.
-priv fn Reader.connected(mut r: Reader, file: u32, row: u32) -> Vec<(u32, bool, Vec<u32>)> needs { Disk } fails { Refused } {
+fn Reader.connected(mut r: Reader, file: u32, row: u32) -> Vec<(u32, bool, Vec<u32>)> needs { Disk } fails { Refused } {
     let words = r.held(file, row, 32)?
     let found: Vec<(u32, bool, Vec<u32>)> = []
     let at: u64 = 1
@@ -204,7 +215,7 @@ priv fn Reader.connected(mut r: Reader, file: u32, row: u32) -> Vec<(u32, bool, 
 /// What a save says, where a list of what only connects things gets some and loses others, and never has another order. So two
 /// people can both change it.
 fn Reader.spread(r: Reader, file: u32, said: Said) -> Said {
-    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone() }
+    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone(), notes: said.notes.clone() }
     for action in said.actions {
         let from = out.edits.len()
         for i in action.from..action.from + action.edits.to_u64() {
@@ -223,7 +234,7 @@ fn Reader.spread(r: Reader, file: u32, said: Said) -> Said {
                 if out.words.len() > start { out.edits.push(Edit { does, had: start, from: start, to: out.words.len(), ..one }) }
             }
         }
-        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32() })
+        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32(), taken: action.taken })
     }
     out
 }
@@ -238,8 +249,10 @@ priv fn Reader.owner(mut r: Reader, file: u32, row: u32) -> (u32, u32) needs { D
     let left: Vec<u32> = [row]
     let next: u64 = 0
     while next < left.len() {
+        // what so many use is of nobody
         if next > 1000 { return (NO_ROW, 32) }
         for one in r.refer(file, left[next], 1, r.schemas[s].header, 32, true)? {
+            if left.len() > 1001 { return (NO_ROW, 32) }
             let user = one >> 5
             let line = r.line(file, user)
             if r.schemas[s].lines[line.to_u64()].kind == KEYED {
@@ -255,12 +268,48 @@ priv fn Reader.owner(mut r: Reader, file: u32, row: u32) -> (u32, u32) needs { D
     found
 }
 
+/// What a row is a part of in an attribute of a thing that has a set, or NO_ROW if it has none.
+priv fn Reader.member_of(mut r: Reader, file: u32, row: u32, thing: u32, attribute: u32) -> u32 needs { Disk } fails { Refused } {
+    let s = r.files[file.to_u64()].schema - 1
+    if thing == NO_ROW || thing == row || attribute == 32 || !r.schemas[s].is_set(r.line(file, thing), attribute) { return NO_ROW }
+    let left: Vec<u32> = [row]
+    let next: u64 = 0
+    while next < left.len() {
+        for one in r.refer(file, left[next], 1, r.schemas[s].header, 32, true)? {
+            if one == (thing << 5) | attribute { return left[next] }
+            if !r.is_thing(file, one >> 5) && !left.contains(one >> 5) { left.push(one >> 5) }
+        }
+        next += 1
+    }
+    NO_ROW
+}
+
+/// The same for the file here. What was taken out here is still in the other file.
+priv fn Reader.member_in(mut r: Reader, p: Replay, row: u32, thing: u32, attribute: u32) -> u32 needs { Disk } fails { Refused } {
+    let its = r.member_of(p.from, row, thing, attribute)?
+    if its == NO_ROW && row < p.shared && thing < p.shared { its = r.member_of(p.onto, row, thing, attribute)? }
+    its
+}
+
 /// The thing that both have and that a row is a part of, as one of the files has it. If it is of none there, as the other one has it.
 priv fn Reader.part_of(mut r: Reader, p: Replay, row: u32, file: u32) -> (u32, u32) needs { Disk } fails { Refused } {
     let found = r.owner(file, row)?
     if found.0 < p.shared || row >= p.shared { return found }
     let other = r.owner(if file == p.from { p.onto } else { p.from }, row)?
     if other.0 < p.shared { other } else { (NO_ROW, 32) }
+}
+
+/// The lists without an order that a part is still in, though it is gone: who took it away did not change them. Each has the row and
+/// the attribute.
+priv fn Reader.lists_with(mut r: Reader, file: u32, row: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let found: Vec<u32> = []
+    if !r.files[file.to_u64()].changes.is_gone(row) || r.is_thing(file, row) { return found }
+    let s = r.files[file.to_u64()].schema - 1
+    for one in r.refer(file, row, 1, r.schemas[s].header, 32, true)? {
+        if r.files[file.to_u64()].changes.is_gone(one >> 5) || r.connects(file, one >> 5) { continue }
+        if r.schemas[s].is_set(r.line(file, one >> 5), one & 31) { found.push(one) }
+    }
+    found
 }
 
 /// Finds out what the others changed.
@@ -277,6 +326,11 @@ fn Reader.look_at(mut r: Reader, mut p: Replay) needs { Disk } fails { Refused }
                 let one = p.theirs[i].edits[at]
                 if one.does == EDIT_GONE {
                     p.gone.push((one.row.to_u64(), source))
+                    if one.row >= p.shared || r.lists_with(p.onto, one.row)?.is_empty() { continue }
+                    let (owner, by) = r.part_of(p, one.row, p.onto)?
+                    if owner == NO_ROW { continue }
+                    p.things.push((owner.to_u64(), source))
+                    p.parts.push((key(owner, by), one.row, source))
                     continue
                 }
                 for row in rows_in(p.theirs[i].value(one)) { p.things.push((row.to_u64(), source)) }
@@ -351,7 +405,7 @@ priv fn Reader.lost(r: Reader, p: Replay, row: u32) -> bool {
 
 priv fn Replay.lost(p: Replay, thing: u32, mut found: Vec<Clash>) {
     let i = found_in(p.gone, thing.to_u64())
-    found.push(Clash { thing, why: THEY_LOST, attribute: 32, by: 0, what: [], source: if i < 0 { NO_ROW } else { p.gone[i.to_u64()].1 } })
+    found.push(Clash { thing, why: THEY_LOST, attribute: 32, member: NO_ROW, by: 0, what: [], source: if i < 0 { NO_ROW } else { p.gone[i.to_u64()].1 } })
 }
 
 /// What to ask about an entity that others took away. For a part of a thing that is about the thing: they gave it another one.
@@ -376,14 +430,14 @@ priv fn Reader.lost_part(mut r: Reader, p: Replay, row: u32, mut found: Vec<Clas
         if !used { return }
     }
     let i = found_in(p.gone, row.to_u64())
-    found.push(Clash { thing: owner, why: BOTH_SET, attribute: by, by: 0, what: [], source: if i < 0 { NO_ROW } else { p.gone[i.to_u64()].1 } })
+    found.push(Clash { thing: owner, why: BOTH_SET, attribute: by, member: r.member_in(p, row, owner, by)?, by: 0, what: [], source: if i < 0 { NO_ROW } else { p.gone[i.to_u64()].1 } })
 }
 
 /// The others that refer to an entity by what only one can, after an action. These are not what the entity `row` of the action is there.
 priv fn Reader.rivals(mut r: Reader, p: Replay, said: Said, action: Action, row: u32, to: u32, by: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
     let s = r.files[p.onto.to_u64()].schema - 1
     let found: Vec<u32> = []
-    for one in r.references(p.onto, to, by, r.schemas[s].lines[by.to_u64()].end + 1, attribute)? {
+    for one in r.references(p.onto, p.row(to), by, r.schemas[s].lines[by.to_u64()].end + 1, attribute)? {
         let user = one >> 5
         if user == p.row(row) || found.contains(user) { continue }
         let leaves = false
@@ -393,25 +447,37 @@ priv fn Reader.rivals(mut r: Reader, p: Replay, said: Said, action: Action, row:
             if edit.does == EDIT_GONE || edit.does == EDIT_SET && edit.at == attribute { leaves = true }
             if edit.does == EDIT_LEAVE { for its in rows_in(said.value(edit)) { if its == to { leaves = true } } }
         }
-        if !leaves { found.push(user) }
+        if !leaves && !r.is_across(p, row, user, attribute)? { found.push(user) }
     }
     found
+}
+
+/// Whether a relation here and one there connect what is in this attribute of them to the same, such as one storey. Then it does not
+/// matter which of the two somebody made.
+priv fn Reader.is_across(mut r: Reader, p: Replay, row: u32, user: u32, attribute: u32) -> bool needs { Disk } fails { Refused } {
+    if !r.connects(p.from, row) || !r.connects(p.onto, user) { return false }
+    let mine: Vec<u32> = []
+    let its: Vec<u32> = []
+    for (k, _, some) in r.connected(p.from, row)? { if k != attribute && k != OWNER { for one in some { mine.push(p.row(one)) } } }
+    for (k, _, some) in r.connected(p.onto, user)? { if k != attribute && k != OWNER { for one in some { its.push(one) } } }
+    !mine.is_empty() && std.slice.eq(sorted_rows_of(mine), sorted_rows_of(its))
 }
 
 /// What to ask about the entities that something refers to now with an attribute.
 priv fn Reader.meet(mut r: Reader, p: Replay, said: Said, action: Action, row: u32, line: u32, attribute: u32, value: [u32], mut found: Vec<Clash>) needs { Disk } fails { Refused } {
     let s = r.files[p.onto.to_u64()].schema - 1
     for to in rows_in(value) {
-        if to >= p.shared { continue }
+        // what is new here, others can have made too
+        if p.row(to) >= LATER { continue }
         if r.lost(p, to) {
             r.lost_part(p, to, mut found)?
             continue
         }
-        let i = found_in(p.things, to.to_u64())
+        let i = found_in(p.things, p.row(to).to_u64())
         if i < 0 { continue }
-        let by = r.schemas[s].only_one(r.line(p.onto, to), line, attribute)
+        let by = r.schemas[s].only_one(r.line(p.onto, p.row(to)), line, attribute)
         if by == 0 || r.has_more(p, to, by, attribute)? { continue }
-        if !r.rivals(p, said, action, row, to, by, attribute)?.is_empty() { found.push(Clash { thing: to, why: BOTH_SET, attribute, by, what: [], source: p.things[i.to_u64()].1 }) }
+        if !r.rivals(p, said, action, row, to, by, attribute)?.is_empty() { found.push(Clash { thing: to, why: BOTH_SET, attribute, member: NO_ROW, by, what: [], source: p.things[i.to_u64()].1 }) }
     }
 }
 
@@ -444,32 +510,44 @@ priv fn Reader.compare(mut r: Reader, p: Replay, said: Said, action: Action, one
                 }
             }
         } else if one.does == EDIT_GONE {
-            // a part stays if something still uses it, and nobody is asked
+            if gone { return }
+            // a part stays if something still uses it. If it was only taken away, that is a change of the list that it was in
+            for user in r.lists_with(p.from, row)? {
+                if user >> 5 >= p.shared { continue }
+                let alone = Said { before: said.before, when: 0, who: [], first: [], actions: [], edits: [], words: [LIST | 16], notes: Notes.new() }
+                r.say_entity(p.from, row, mut alone.words)
+                r.compare(p, alone, action, Edit { does: EDIT_LEAVE, row: user >> 5, at: user & 31, id: 0, had: 0, from: 0, to: 3 }, mut found)?
+            }
             let i = found_in(p.things, row.to_u64())
-            if gone || i < 0 || !r.is_thing(p.from, row) { return }
-            found.push(Clash { thing: row, why: WE_LOST, attribute: 32, by: 0, what: [], source: p.things[i.to_u64()].1 })
+            if i < 0 || !r.is_thing(p.from, row) { return }
+            found.push(Clash { thing: row, why: WE_LOST, attribute: 32, member: NO_ROW, by: 0, what: [], source: p.things[i.to_u64()].1 })
         } else {
             let (owner, by) = r.part_of(p, row, p.from)?
             let thing = if owner < p.shared { owner } else { row }
             if r.lost(p, thing) { p.lost(thing, mut found) }
             else if r.lost(p, row) { r.lost_part(p, row, mut found)? }
-            else if one.does == EDIT_SET && !gone {
+            else if one.does == EDIT_LEAVE && !gone && thing == row { r.leaves(p, said, row, one, mut found)? }
+            else if !gone && (one.does == EDIT_SET || thing != row) {
                 let attribute = if thing == row { one.at } else { by }
                 let what = key(row, one.at)
                 let i = found_in(p.set, what)
                 let source = if i >= 0 { p.set[i.to_u64()].1 } else { NO_ROW }
                 i = found_in(p.joined, what)
                 if i >= 0 { source = p.joined[i.to_u64()].1 }
+                // what came into a list that is not of a thing itself, or left it, changes all that this list is a part of
+                if source != NO_ROW && one.does != EDIT_SET && !p.left.contains((thing, attribute)) { if r.is_as_here(p, said, one)? { source = NO_ROW } }
                 if source != NO_ROW {
                     // they can have the same value as here, or the one that was there
                     let now = r.held(p.onto, row, one.at)?
-                    let same = std.slice.eq(now, p.value(said.value(one))) || one.had < one.from && std.slice.eq(now, p.value(said.words.view_of()[one.had..one.from]))
-                    if !same || p.left.contains((thing, attribute)) { found.push(Clash { thing, why: BOTH_SET, attribute, by: 0, what: [], source }) }
+                    let same = one.does == EDIT_SET && (std.slice.eq(now, p.value(said.value(one))) || one.had < one.from && std.slice.eq(now, p.value(said.words.view_of()[one.had..one.from])))
+                    if !same || p.left.contains((thing, attribute)) { found.push(Clash { thing, why: BOTH_SET, attribute, member: r.member_in(p, row, thing, attribute)?, by: 0, what: [], source }) }
                 } else if owner < p.shared {
                     let k = std.slice.partition_point(p.parts.view_of(), { other => other.0 < key(owner, attribute) })
+                    let member: u32 = NO_ROW
+                    if k < p.parts.len() { if p.parts[k].0 == key(owner, attribute) { member = r.member_in(p, row, owner, attribute)? } }
                     while k < p.parts.len() && p.parts[k].0 == key(owner, attribute) {
-                        if p.parts[k].1 != row {
-                            found.push(Clash { thing, why: BOTH_SET, attribute, by: 0, what: [], source: p.parts[k].2 })
+                        if p.parts[k].1 != row && (member == NO_ROW || r.is_within(p, p.parts[k].1, owner, attribute, member)?) {
+                            found.push(Clash { thing, why: BOTH_SET, attribute, member, by: 0, what: [], source: p.parts[k].2 })
                             break
                         }
                         k += 1
@@ -481,10 +559,109 @@ priv fn Reader.compare(mut r: Reader, p: Replay, said: Said, action: Action, one
     if one.does == EDIT_SET || one.does == EDIT_JOIN { r.meet(p, said, action, row, r.line(p.from, row), one.at, said.value(one), mut found)? }
 }
 
+/// What to ask about the parts that somebody took out of a set of a thing here, such as a property: others can have changed them.
+priv fn Reader.leaves(mut r: Reader, p: Replay, said: Said, thing: u32, one: Edit, mut found: Vec<Clash>) needs { Disk } fails { Refused } {
+    let s = r.files[p.onto.to_u64()].schema - 1
+    if !r.schemas[s].is_set(r.line(p.onto, thing), one.at) { return }
+    for its in rows_in(said.value(one)) {
+        // it is somewhere else now
+        if its >= p.shared { continue }
+        if !r.files[p.from.to_u64()].changes.is_gone(its) && !r.references(p.from, its, 1, r.schemas[s].header, 32)?.is_empty() { continue }
+        let k = std.slice.partition_point(p.parts.view_of(), { other => other.0 < key(thing, one.at) })
+        while k < p.parts.len() && p.parts[k].0 == key(thing, one.at) {
+            let part = p.parts[k].1
+            if part != thing && !std.slice.eq(r.held(p.onto, part, 32)?, r.held(p.from, part, 32)?) { if r.member_of(p.onto, part, thing, one.at)? == its {
+                found.push(Clash { thing, why: BOTH_SET, attribute: one.at, member: its, by: 0, what: [], source: p.parts[k].2 })
+                break
+            } }
+            k += 1
+        }
+    }
+}
+
+/// Whether nothing is left of what others put into a list or took out of it, but what this edit does too.
+priv fn Reader.is_as_here(mut r: Reader, p: Replay, said: Said, one: Edit) -> bool needs { Disk } fails { Refused } {
+    if found_in(p.set, key(one.row, one.at)) >= 0 { return false }
+    let now = rows_in(r.held(p.onto, one.row, one.at)?)
+    let mine: Vec<u32> = []
+    for its in rows_in(said.value(one)) { mine.push(p.row(its)) }
+    for its in p.listed(EDIT_JOIN, one.row, one.at) { if now.contains(its) && !(one.does == EDIT_JOIN && mine.contains(its)) { return false } }
+    for its in p.listed(EDIT_LEAVE, one.row, one.at) { if !now.contains(its) && !(one.does == EDIT_LEAVE && mine.contains(its)) { return false } }
+    true
+}
+
+/// The name of what can be in a set only once with it, such as a property, or nothing.
+fn Reader.name_in(mut r: Reader, file: u32, row: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let s = r.files[file.to_u64()].schema - 1
+    let line = r.line(file, row)
+    for name in ["IfcProperty", "IfcPhysicalQuantity"] {
+        let above = r.schemas[s].line_of(std.bytes.of_str(name))
+        if above > 0 && r.schemas[s].is_a(line, above) {
+            let words = r.held(file, row, 0)?
+            if words[0] & 15 == STRING && words[0] >> 4 > 0 { return words }
+        }
+    }
+    []
+}
+
+/// What others put into a set of a thing with a name, and nobody here has in it.
+fn Reader.namesakes(mut r: Reader, p: Replay, row: u32, attribute: u32, name: [u32], stays: bool) -> Vec<u32> needs { Disk } fails { Refused } {
+    let found: Vec<u32> = []
+    if name.is_empty() { return found }
+    for its in rows_in(r.held(p.onto, p.row(row), attribute)?) {
+        if its < p.shared { if !stays || rows_in(r.held(p.from, row, attribute)?).contains(its) { continue } }
+        else if p.was(its) != NO_ROW { continue }
+        if !r.files[p.onto.to_u64()].changes.is_gone(its) && std.slice.eq(r.name_in(p.onto, its)?, name) { found.push(its) }
+    }
+    found
+}
+
+/// Two properties with one name in a set are the same one. This asks about what comes into a set here if others put one with that name
+/// into it. The one that does not stay is not in the set.
+priv fn Reader.meet_names(mut r: Reader, mut p: Replay, said: Said, action: Action, one: Edit) needs { Disk } fails { Refused } {
+    if one.does != EDIT_JOIN || p.row(one.row) >= LATER || r.connects(p.from, one.row) { return }
+    let (owner, by) = r.part_of(p, one.row, p.from)?
+    let (thing, attribute) = if owner == NO_ROW || owner == one.row { (one.row, one.at) } else { (owner, by) }
+    for its in rows_in(said.value(one)) {
+        if its < p.shared || p.row(its) != LATER || r.files[p.copy.to_u64()].changes.is_gone(its) { continue }
+        let name = r.name_in(p.from, its)?
+        for other in r.namesakes(p, one.row, one.at, name, p.left.contains((thing, attribute)))? {
+            let source = if p.made_at(other) is .Some(i) { p.makes[i].1 } else { NO_ROW }
+            if r.answer(mut p, Clash { thing, why: BOTH_SET, attribute, member: NO_ROW, by: 0, what: action.what.clone(), source })? is .Some(false) {
+                p.partly = true
+                p.put(its, NO_ROW)
+                break
+            }
+            r.take_out(p, p.row(one.row), one.at, other)?
+        }
+    }
+}
+
+/// Takes what others put into a set out of it, and away if nothing else uses it.
+priv fn Reader.take_out(mut r: Reader, p: Replay, row: u32, attribute: u32, one: u32) needs { Disk } fails { Refused } {
+    if rows_in(r.held(p.onto, row, attribute)?).contains(one) { r.leave_list(p.onto, row, attribute, [one])? }
+    r.drop_new(p, one)?
+}
+
+/// Takes away a part that others made, if nothing uses it any more, and then what only that used.
+priv fn Reader.drop_new(mut r: Reader, p: Replay, row: u32) needs { Disk } fails { Refused } {
+    let left: Vec<u32> = [row]
+    let next: u64 = 0
+    while next < left.len() {
+        let one = left[next]
+        next += 1
+        if one < p.shared || p.was(one) != NO_ROW || r.is_thing(p.onto, one) || r.files[p.onto.to_u64()].changes.is_gone(one) { continue }
+        if !r.references(p.onto, one, 1, r.schemas[r.files[p.onto.to_u64()].schema - 1].header, 32)?.is_empty() { continue }
+        r.turn(p.onto, one, AWAY)?
+        for its in rows_in(r.held(p.onto, one, 32)?) { left.push(its) }
+    }
+}
+
 /// Whether a row is one of these things, which are sorted, or a part of one.
 priv fn Reader.is_of(mut r: Reader, p: Replay, things: [u32], row: u32) -> bool needs { Disk } fails { Refused } {
-    if things.is_empty() || row >= p.shared { return false }
+    if things.is_empty() { return false }
     if place_in(things, row) is .Some(_) { return true }
+    if row >= p.shared { return false }
     let (owner, _) = r.part_of(p, row, p.from)?
     place_in(things, owner) is .Some(_)
 }
@@ -513,7 +690,7 @@ priv fn Reader.goes(mut r: Reader, p: Replay, said: Said, one: Edit, things: [u3
 }
 
 /// Which edits of an action are let go. What an action makes only for these is let go too.
-priv fn Reader.let_go(mut r: Reader, mut p: Replay, said: Said, action: Action, things: [u32]) -> Vec<bool> needs { Disk } fails { Refused } {
+fn Reader.let_go(mut r: Reader, mut p: Replay, said: Said, action: Action, things: [u32]) -> Vec<bool> needs { Disk } fails { Refused } {
     let s = r.files[p.from.to_u64()].schema - 1
     let out: Vec<bool> = Vec.filled(action.edits.to_u64(), false)
     // what others made too is there
@@ -553,7 +730,8 @@ priv fn Reader.let_go(mut r: Reader, mut p: Replay, said: Said, action: Action, 
             if users.is_empty() || needed { continue }
             for its in r.references(p.from, one.row, 1, r.schemas[s].header, 32)? { if p.row(its >> 5) != NO_ROW && !users.contains(its >> 5) { needed = true } }
             if needed { continue }
-            out[i] = true
+            // with all that this action does to it
+            for by in 0..out.len() { if said.edits[action.from + by].row == one.row { out[by] = true } }
             again = true
             p.put(one.row, NO_ROW)
         }
@@ -562,7 +740,7 @@ priv fn Reader.let_go(mut r: Reader, mut p: Replay, said: Said, action: Action, 
 }
 
 /// Whether nothing but this row refers to an entity by what only one can.
-priv fn Reader.is_free(mut r: Reader, file: u32, to: u32, row: u32, attribute: u32) -> bool needs { Disk } fails { Refused } {
+fn Reader.is_free(mut r: Reader, file: u32, to: u32, row: u32, attribute: u32) -> bool needs { Disk } fails { Refused } {
     let s = r.files[file.to_u64()].schema - 1
     let by = r.schemas[s].only_one(r.line(file, to), r.line(file, row), attribute)
     // it can be gone itself, and come back
@@ -628,7 +806,7 @@ priv fn Reader.together(mut r: Reader, file: u32, some: [u32], there: bool, mut 
     }
 }
 
-priv fn sorted_rows_of(rows: [u32]) -> Vec<u32> {
+fn sorted_rows_of(rows: [u32]) -> Vec<u32> {
     let some = std.slice.to_vec(rows)
     std.slice.sort_u32(mut some.view_of_mut())
     some.dedup()
@@ -688,13 +866,13 @@ priv fn Replay.needs_mended(p: Replay, said: Said) -> bool {
 }
 
 /// Whether something that only one can be on a side of what connects things is gone.
-priv fn Reader.is_of_nothing(mut r: Reader, file: u32, row: u32) -> bool needs { Disk } fails { Refused } {
+fn Reader.is_of_nothing(mut r: Reader, file: u32, row: u32) -> bool needs { Disk } fails { Refused } {
     for (k, many, its) in r.connected(file, row)? { if !many && k != OWNER && r.is_without(file, its) { return true } }
     false
 }
 
 /// Whether all of these are gone.
-priv fn Reader.is_without(r: Reader, file: u32, rows: [u32]) -> bool {
+fn Reader.is_without(r: Reader, file: u32, rows: [u32]) -> bool {
     for row in rows { if !r.files[file.to_u64()].changes.is_gone(row) { return false } }
     true
 }
@@ -725,7 +903,7 @@ priv fn Reader.revive(mut r: Reader, mut p: Replay, thing: u32) needs { Disk } f
     r.together(p.onto, p.taken, true, mut back, mut met)?
     for one in back { r.turn(p.onto, one, LIVE)? }
     // its parts can have gone later than the thing
-    for one in back { for its in rows_in(r.held(p.onto, one, 32)?) { r.revive_part(p, its)? } }
+    for one in back { for its in rows_in(r.held(p.onto, one, 32)?) { r.revive_part(mut p, its)? } }
     for one in back {
         r.tidy(p.onto, one)?
         // what was taken away here is not in it any more
@@ -751,41 +929,129 @@ priv fn Reader.revive(mut r: Reader, mut p: Replay, thing: u32) needs { Disk } f
     }
 }
 
-/// Makes an attribute of a thing, with the parts that it has, what it is here. What is still to come from here is not there yet.
-priv fn Reader.put_back(mut r: Reader, p: Replay, thing: u32, attribute: u32) needs { Disk } fails { Refused } {
+/// Whether what others changed of an attribute of a thing is a part of this one in its set.
+priv fn Reader.is_within(mut r: Reader, p: Replay, row: u32, thing: u32, attribute: u32, member: u32) -> bool needs { Disk } fails { Refused } {
+    // they put something into the set or took something out: that is about this one if it is not in it any more
+    if row == thing { return !rows_in(r.held(p.onto, thing, attribute)?).contains(member) }
+    let its = r.member_of(p.onto, row, thing, attribute)?
+    if its == NO_ROW && row < p.shared { its = r.member_of(p.from, row, thing, attribute)? }
+    its == NO_ROW || its == member
+}
+
+/// What the saves here that come after the one that is done now did to an attribute, or for 32 if it came and went. The last one is
+/// the first.
+priv fn Reader.steps_after(mut r: Reader, mut p: Replay, row: u32, attribute: u32) -> Vec<u64> needs { Disk } fails { Refused } {
+    let f = p.from.to_u64()
+    let found: Vec<u64> = []
+    if p.place + 1 >= r.files[f].past.versions.len() { return found }
+    if p.later.is_empty() {
+        p.since = p.place
+        for k in p.place..r.files[f].past.versions.len() {
+            let _ = r.end_of(p.from, r.files[f].past.versions[k].end)?
+            let said = Said.read(r.raw)?
+            for i in 0..said.edits.len() {
+                let one = said.edits[i]
+                if one.does != EDIT_MAKE { p.steps.push((key(one.row, if one.does < EDIT_GONE { one.at } else { 32 }), key(k.to_u32(), i.to_u32()))) }
+            }
+            p.later.push(move said)
+        }
+        p.steps.sort_by { a, b => if a.0 == b.0 { a.1.cmp(b.1) } else { a.0.cmp(b.0) } }
+    }
+    let what = key(row, attribute)
+    let end = std.slice.partition_point(p.steps.view_of(), { one => one.0 <= what })
+    while end > 0 {
+        end -= 1
+        if p.steps[end].0 != what || p.steps[end].1 >> 32 <= p.place { break }
+        found.push(p.steps[end].1)
+    }
+    found
+}
+
+/// The value that an attribute has here after the save that is done now.
+priv fn Reader.had_then(mut r: Reader, mut p: Replay, row: u32, attribute: u32) -> Vec<u32> needs { Disk } fails { Refused } {
+    let value = r.held(p.from, row, attribute)?
+    for step in r.steps_after(mut p, row, attribute)? {
+        let said = p.later[(step >> 32) - p.since]
+        let one = said.edits[step & 0xffff_ffff]
+        if one.does == EDIT_SET {
+            // a long value that was there before is not in a save
+            if one.had < one.from { value = std.slice.to_vec(said.words.view_of()[one.had..one.from]) }
+            continue
+        }
+        let some = sorted_rows_of(rows_in(said.value(one)))
+        let was: Vec<u32> = [LIST]
+        for its in rows_in(value) { if place_in(some, its) is .None {
+            r.say_entity(p.from, its, mut was)
+            was[0] += 16
+        } }
+        if one.does == EDIT_LEAVE { for its in some {
+            r.say_entity(p.from, its, mut was)
+            was[0] += 16
+        } }
+        value = move was
+    }
+    value
+}
+
+/// Whether something is gone here after the save that is done now.
+priv fn Reader.is_gone_then(mut r: Reader, mut p: Replay, row: u32) -> bool needs { Disk } fails { Refused } {
+    let steps = r.steps_after(mut p, row, 32)?
+    if steps.is_empty() { return r.files[p.from.to_u64()].changes.is_gone(row) }
+    let first = steps[steps.len() - 1]
+    p.later[(first >> 32) - p.since].edits[first & 0xffff_ffff].does == EDIT_BACK
+}
+
+/// Makes an attribute of a thing, or of one in its set, with the parts that it has, what it is here after the save that is done now.
+priv fn Reader.put_back(mut r: Reader, mut p: Replay, thing: u32, attribute: u32, member: u32) needs { Disk } fails { Refused } {
     let rows: Vec<u32> = []
     let k = std.slice.partition_point(p.parts.view_of(), { other => other.0 < key(thing, attribute) })
     while k < p.parts.len() && p.parts[k].0 == key(thing, attribute) {
-        if !rows.contains(p.parts[k].1) { rows.push(p.parts[k].1) }
+        if !rows.contains(p.parts[k].1) && (member == NO_ROW || p.parts[k].1 != thing && r.is_within(p, p.parts[k].1, thing, attribute, member)?) { rows.push(p.parts[k].1) }
         k += 1
     }
+    if member != NO_ROW { if r.is_within(p, thing, thing, attribute, member)? {
+        r.revive_part(mut p, member)?
+        r.enter(p.onto, thing, attribute, [member])?
+    } }
     for row in rows {
         for list in 0..2 {
-            let all = if list == 0 { p.set.view_of() } else { p.joined.view_of() }
-            let i = std.slice.partition_point(all, { other => other.0 < key(row, 0) })
-            while i < all.len() && all[i].0 < key(row, 32) {
-                let at = all[i].0.to_u32()
+            let i = std.slice.partition_point(if list == 0 { p.set.view_of() } else { p.joined.view_of() }, { other => other.0 < key(row, 0) })
+            while i < if list == 0 { p.set.len() } else { p.joined.len() } {
+                let what = if list == 0 { p.set[i].0 } else { p.joined[i].0 }
+                if what >= key(row, 32) { break }
+                let at = what.to_u32()
                 i += 1
                 if row == thing && at != attribute { continue }
-                let value = r.held(p.from, row, at)?
-                if rows_in(value).find_index({ its => its >= p.shared }) is .Some(_) { continue }
-                for its in rows_in(value) { r.revive_part(p, its)? }
+                let value = r.had_then(mut p, row, at)?
+                if rows_in(value).find_index({ its => its >= p.shared }) is .Some(_) {
+                    // what is new here comes with what was done, but what others put into a list has to go before
+                    if list == 0 || value[0] & 15 != LIST { continue }
+                    let some: Vec<u32> = []
+                    let from: u64 = 0
+                    say_only(value, mut from, { its => p.row(its) < LATER }, mut some)
+                    value = p.value(some)
+                }
+                for its in rows_in(value) { r.revive_part(mut p, its)? }
+                let had = rows_in(r.held(p.onto, row, at)?)
                 r.place(p.onto, row, at, value)?
+                for its in had { r.drop_new(p, its)? }
             }
         }
-        r.revive_part(p, row)?
+        r.revive_part(mut p, row)?
     }
 }
 
-/// Makes an attribute of a thing, with the parts that it has, what others made it again.
-priv fn Reader.put_theirs(mut r: Reader, mut p: Replay, thing: u32, attribute: u32) needs { Disk } fails { Refused } {
+/// Makes an attribute of a thing, or of one in its set, with the parts that it has, what others made it again.
+priv fn Reader.put_theirs(mut r: Reader, mut p: Replay, thing: u32, attribute: u32, member: u32) needs { Disk } fails { Refused } {
     let before = std.mem.take(mut p.before)
     for (what, value) in before {
         let row = (what >> 32).to_u32()
         let at = what.to_u32()
         let k = std.slice.partition_point(p.parts.view_of(), { other => other.0 < key(thing, attribute) })
         while k < p.parts.len() && p.parts[k].0 == key(thing, attribute) && p.parts[k].1 != row { k += 1 }
-        if k == p.parts.len() || p.parts[k].0 != key(thing, attribute) || row == thing && at != attribute {
+        let its = k < p.parts.len() && p.parts[k].0 == key(thing, attribute) && !(row == thing && at != attribute)
+        if its && member != NO_ROW { its = r.is_within(p, row, thing, attribute, member)? }
+        if !its {
             p.before.push((what, value.clone()))
             continue
         }
@@ -807,16 +1073,17 @@ priv fn Reader.put_theirs(mut r: Reader, mut p: Replay, thing: u32, attribute: u
     }
 }
 
-/// Brings back a part that others took away, with what it uses.
-priv fn Reader.revive_part(mut r: Reader, p: Replay, row: u32) needs { Disk } fails { Refused } {
+/// Brings back a part that others took away, with what it uses, if it is here after the save that is done now.
+priv fn Reader.revive_part(mut r: Reader, mut p: Replay, row: u32) needs { Disk } fails { Refused } {
     let left: Vec<u32> = [row]
     let next: u64 = 0
     while next < left.len() {
         let one = left[next]
         next += 1
-        if one >= p.shared || !r.lost(p, one) || r.is_thing(p.from, one) { continue }
+        if one >= p.shared || !r.files[p.onto.to_u64()].changes.is_gone(one) || r.is_thing(p.from, one) { continue }
+        if !p.away.contains(one) { if found_in(p.gone, one.to_u64()) < 0 || r.is_gone_then(mut p, one)? { continue } }
         r.turn(p.onto, one, LIVE)?
-        for its in rows_in(r.held(p.from, one, 32)?) { left.push(its) }
+        for k in 0..r.schemas[r.files[p.from.to_u64()].schema - 1].lines[r.line(p.from, one).to_u64()].width { for its in rows_in(r.had_then(mut p, one, k)?) { left.push(its) } }
     }
 }
 
@@ -849,7 +1116,7 @@ priv fn Reader.leave_list(mut r: Reader, file: u32, row: u32, attribute: u32, so
 }
 
 /// What somebody said about a clash: if what is here stays. If nobody did, it is something to ask.
-priv fn Reader.answer(mut r: Reader, mut p: Replay, clash: Clash) -> Option<bool> needs { Disk } fails { Refused } {
+fn Reader.answer(mut r: Reader, mut p: Replay, clash: Clash) -> Option<bool> needs { Disk } fails { Refused } {
     let id = r.shown_id(p, clash.thing)?
     let answer = p.rest
     for (its, mine) in p.answers { if its == id { answer = .Some(mine) } }
@@ -866,7 +1133,7 @@ priv fn Reader.shown_id(mut r: Reader, p: Replay, thing: u32) -> u32 needs { Dis
 }
 
 /// Whether what is of a class has a GlobalId.
-priv fn Reader.is_keyed(r: Reader, file: u32, line: u32) -> bool { r.schemas[r.files[file.to_u64()].schema - 1].lines[line.to_u64()].kind == KEYED }
+fn Reader.is_keyed(r: Reader, file: u32, line: u32) -> bool { r.schemas[r.files[file.to_u64()].schema - 1].lines[line.to_u64()].kind == KEYED }
 
 /// The words of the GlobalId in the values of a new thing, and the key for it and the class.
 priv fn global_id(words: [u32]) -> [u32] {
@@ -888,7 +1155,7 @@ priv fn id_key(line: u32, words: [u32]) -> u64 {
 }
 
 /// Where in a value there are entities.
-priv fn row_places(words: [u32]) -> Vec<u64> {
+fn row_places(words: [u32]) -> Vec<u64> {
     let found: Vec<u64> = []
     let at: u64 = 0
     while at < words.len() {
@@ -933,7 +1200,7 @@ priv fn Reader.is_alike(mut r: Reader, p: Replay, said: Said, made: [u64], place
 
 /// Finds what a save here makes and others made too. A GlobalId is one thing: two people can have taken the same draft, or have
 /// brought the same thing from another file. Then its parts are the same too, each at its place.
-priv fn Reader.find_same(mut r: Reader, mut p: Replay, said: Said) needs { Disk } fails { Refused } {
+fn Reader.find_same(mut r: Reader, mut p: Replay, said: Said) needs { Disk } fails { Refused } {
     let made: Vec<u64> = []
     for i in 0..said.edits.len() { if said.edits[i].does == EDIT_MAKE { made.push(i) } }
     if made.is_empty() || p.makes.is_empty() { return }
@@ -969,6 +1236,30 @@ priv fn Reader.find_same(mut r: Reader, mut p: Replay, said: Said) needs { Disk 
             } }
         }
     }
+    // or put a property with the same name into a set
+    for one in said.edits {
+        if one.does != EDIT_JOIN || p.row(one.row) >= LATER || r.connects(p.from, one.row) { continue }
+        r.match_names(mut p, said, made, places, rows_in(said.value(one)), p.listed(EDIT_JOIN, p.row(one.row), one.at), mut next)?
+    }
+    // or a property set with the same name on the same things
+    for i in made {
+        let row = said.edits[i].row
+        // what went away here again is not the one of the others
+        if p.row(row) < LATER || r.files[p.copy.to_u64()].changes.is_gone(row) { continue }
+        let (its, mine, other) = r.same_set(p, row)?
+        if its == NO_ROW { continue }
+        let .Some(k) = p.made_at(its) else { continue }
+        // each layer has its own, or one would show what the other one has in it when that is off
+        if !std.bytes.eq(p.theirs[p.sources[p.makes[k].1.to_u64()].0.to_u64()].notes.layer, said.notes.layer) { continue }
+        if mine != NO_ROW {
+            let .Some(by) = p.made_at(other) else { continue }
+            if places.at(mine) < 0 { continue }
+            next.push((mine, by))
+            p.put(mine, other)
+        }
+        next.push((row, k))
+        p.put(row, its)
+    }
     let at: u64 = 0
     while at < next.len() {
         let (row, i) = next[at]
@@ -985,6 +1276,11 @@ priv fn Reader.find_same(mut r: Reader, mut p: Replay, said: Said) needs { Disk 
             over(words, mut from)
             over(its, mut to)
             let some = row_places(words.view_of()[x..from])
+            // properties have names, and no places
+            if !some.is_empty() && r.is_keyed(p.onto, mine.at) { if !r.name_in(p.from, words[x + some[0]] >> 4)?.is_empty() {
+                r.match_names(mut p, said, made, places, rows_in(words.view_of()[x..from]), rows_in(its.view_of()[y..to]), mut next)?
+                continue
+            } }
             if from - x != to - y || !std.slice.eq(some, row_places(its.view_of()[y..to])) { continue }
             for k in some {
                 let (a, b) = (words[x + k] >> 4, its[y + k] >> 4)
@@ -998,6 +1294,69 @@ priv fn Reader.find_same(mut r: Reader, mut p: Replay, said: Said) needs { Disk 
     }
 }
 
+/// Finds which of the properties that a set gets here are ones that others put into it, by their names.
+priv fn Reader.match_names(mut r: Reader, mut p: Replay, said: Said, made: [u64], places: Places, some: [u32], theirs: [u32], mut next: Vec<(u32, u64)>) needs { Disk } fails { Refused } {
+    for x in some {
+        if x < p.shared || p.row(x) < LATER || places.at(x) < 0 || r.files[p.copy.to_u64()].changes.is_gone(x) { continue }
+        let name = r.name_in(p.from, x)?
+        if name.is_empty() { continue }
+        for y in theirs {
+            if y < p.shared || p.is_taken(y) || r.files[p.onto.to_u64()].changes.is_gone(y) { continue }
+            let .Some(i) = p.made_at(y) else { continue }
+            if p.make(i).at != said.edits[made[places.at(x).to_u64()]].at || !std.slice.eq(r.name_in(p.onto, y)?, name) { continue }
+            next.push((x, i))
+            p.put(x, y)
+            break
+        }
+    }
+}
+
+/// The property set that others made and that is this new one here: it has the same name, and is on the same things. A thing has only one
+/// with a name. Then the relation here that puts it on them and the one of the others, or NO_ROW twice if a type has it.
+priv fn Reader.same_set(mut r: Reader, p: Replay, row: u32) -> (u32, u32, u32) needs { Disk } fails { Refused } {
+    let s = r.files[p.from.to_u64()].schema - 1
+    let none: (u32, u32, u32) = (NO_ROW, NO_ROW, NO_ROW)
+    let line = r.line(p.from, row)
+    let is_set = false
+    for name in ["IfcPropertySet", "IfcElementQuantity"] {
+        let above = r.schemas[s].line_of(std.bytes.of_str(name))
+        if above > 0 && r.schemas[s].is_a(line, above) { is_set = true }
+    }
+    if !is_set { return none }
+    let name = r.held(p.from, row, 2)?
+    if name[0] & 15 != STRING { return none }
+    let users = r.references(p.from, row, 1, r.schemas[s].header, 32)?
+    if users.len() != 1 { return none }
+    let (user, at) = (users[0] >> 5, users[0] & 31)
+    let found: Vec<(u32, u32)> = []
+    if !r.connects(p.from, user) {
+        if p.row(user) >= LATER { return none }
+        for its in rows_in(r.held(p.onto, p.row(user), at)?) { found.push((its, NO_ROW)) }
+    } else {
+        let on: Vec<u32> = []
+        let by: u32 = NO_ROW
+        for (k, _, some) in r.connected(p.from, user)? { if k != at && k != OWNER {
+            by = k
+            for one in some { on.push(p.row(one)) }
+        } }
+        if on.is_empty() || p.row(user) != LATER { return none }
+        for one in on { if one >= LATER { return none } }
+        on = sorted_rows_of(on)
+        let its_line = r.line(p.from, user)
+        for one in r.references(p.onto, on[0], its_line, its_line + 1, by)? {
+            let other = one >> 5
+            if other < p.shared || p.is_taken(other) || !std.slice.eq(sorted_rows_of(rows_in(r.held(p.onto, other, by)?)), on) { continue }
+            for its in rows_in(r.held(p.onto, other, at)?) { found.push((its, other)) }
+        }
+    }
+    for (its, other) in found {
+        if its < p.shared || p.is_taken(its) || r.line(p.onto, its) != line || !std.slice.eq(r.held(p.onto, its, 2)?, name) { continue }
+        if r.references(p.onto, its, 1, r.schemas[s].header, 32)?.len() != 1 { continue }
+        return (its, if other == NO_ROW { NO_ROW } else { user }, other)
+    }
+    none
+}
+
 /// Whether something here is this one of the other file already.
 priv fn Replay.is_taken(p: Replay, row: u32) -> bool {
     if row >= p.shared { return p.was(row) != NO_ROW }
@@ -1008,7 +1367,7 @@ priv fn Replay.is_taken(p: Replay, row: u32) -> bool {
 /// A save that does not make what others made too. If both made it the same and only one gave it another value since, that one
 /// counts. If they made it with other values, or both changed it, there is something to ask.
 priv fn Reader.with_same(mut r: Reader, mut p: Replay, said: Said) -> Said needs { Disk } fails { Refused } {
-    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone() }
+    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone(), notes: said.notes.clone() }
     // what was said about an attribute before in this save: if what is here stays
     let known: Vec<(u64, bool)> = []
     for action in said.actions {
@@ -1068,7 +1427,7 @@ priv fn Reader.with_same(mut r: Reader, mut p: Replay, said: Said) -> Said needs
             let connects = r.connects(p.from, one.row)
             // who takes a draft wants what is in it, also if that was there and went away again
             if gone && p.takes && keyed {
-                if !connects { if r.answer(mut p, Clash { thing: one.row, why: THEY_LOST, attribute: 32, by: 0, what: action.what.clone(), source })? is .Some(false) {
+                if !connects { if r.answer(mut p, Clash { thing: one.row, why: THEY_LOST, attribute: 32, member: NO_ROW, by: 0, what: action.what.clone(), source })? is .Some(false) {
                     p.partly = true
                     continue
                 } }
@@ -1084,10 +1443,11 @@ priv fn Reader.with_same(mut r: Reader, mut p: Replay, said: Said) -> Said needs
                 over(now, mut z)
                 let value = p.value(words.view_of()[a..x])
                 let there = now.view_of()[c..z]
-                if keyed && at == OWNER || std.slice.eq(value, there) || std.slice.eq(value, first.view_of()[b..y]) { continue }
+                // two sets with one name have a GlobalId each, and the first one stays
+                if keyed && at <= OWNER || std.slice.eq(value, there) || std.slice.eq(value, first.view_of()[b..y]) { continue }
                 if gone && !connects {
                     // others took it away, and here it is not as it was
-                    if keyed { if r.answer(mut p, Clash { thing: one.row, why: THEY_LOST, attribute: 32, by: 0, what: action.what.clone(), source })? is .Some(false) {
+                    if keyed { if r.answer(mut p, Clash { thing: one.row, why: THEY_LOST, attribute: 32, member: NO_ROW, by: 0, what: action.what.clone(), source })? is .Some(false) {
                         p.partly = true
                         break
                     } }
@@ -1095,13 +1455,15 @@ priv fn Reader.with_same(mut r: Reader, mut p: Replay, said: Said) -> Said needs
                     back.push(one.row)
                     gone = false
                 }
-                let edit = Edit { does: if connects && is_rows(words.view_of()[a..x]) { EDIT_JOIN } else { EDIT_SET }, at, had: one.from + a, from: one.from + a, to: one.from + x, ..one }
+                let lists = is_rows(words.view_of()[a..x])
+                if lists && !connects { lists = keyed && !r.name_in(p.from, words[a + 1] >> 4)?.is_empty() }
+                let edit = Edit { does: if lists { EDIT_JOIN } else { EDIT_SET }, at, had: one.from + a, from: one.from + a, to: one.from + x, ..one }
                 let mine = edit.does == EDIT_JOIN || r.keeps(mut p, action, one.row, at, source)?
                 known.push((key(row, at), mine))
                 if mine { out.edits.push(edit) }
             }
         }
-        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32() })
+        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32(), taken: action.taken })
     }
     out
 }
@@ -1109,7 +1471,7 @@ priv fn Reader.with_same(mut r: Reader, mut p: Replay, said: Said) -> Said needs
 /// Whether the value stays that something new has here, and that others made too and gave another one.
 priv fn Reader.keeps(mut r: Reader, mut p: Replay, action: Action, row: u32, attribute: u32, source: u32) -> bool needs { Disk } fails { Refused } {
     let (thing, by) = r.owner(p.from, row)?
-    let clash = if thing == NO_ROW || thing == row { Clash { thing: row, why: BOTH_SET, attribute, by: 0, what: action.what.clone(), source } } else { Clash { thing, why: BOTH_SET, attribute: by, by: 0, what: action.what.clone(), source } }
+    let clash = if thing == NO_ROW || thing == row { Clash { thing: row, why: BOTH_SET, attribute, member: NO_ROW, by: 0, what: action.what.clone(), source } } else { Clash { thing, why: BOTH_SET, attribute: by, member: r.member_of(p.from, row, thing, by)?, by: 0, what: action.what.clone(), source } }
     if r.answer(mut p, clash)? is .Some(false) {
         p.partly = true
         return false
@@ -1142,11 +1504,17 @@ fn Reader.replay(mut r: Reader, mut p: Replay, saved: Said) needs { Disk } fails
                 theirs.push(one.thing)
                 if one.why == BOTH_SET && one.by == 0 {
                     p.left.push((one.thing, one.attribute))
-                    r.put_theirs(mut p, one.thing, one.attribute)?
+                    r.put_theirs(mut p, one.thing, one.attribute, one.member)?
                 }
             } else if one.why == THEY_LOST { if r.files[p.onto.to_u64()].changes.is_gone(one.thing) { r.revive(mut p, one.thing)? } }
-            else if one.why == BOTH_SET && one.by == 0 { r.put_back(p, one.thing, one.attribute)? }
+            else if one.why == BOTH_SET && one.by == 0 {
+                // others can have put another one with this name in its place
+                let others = if one.member == NO_ROW { [] } else { r.namesakes(p, one.thing, one.attribute, r.name_in(p.from, one.member)?, false)? }
+                r.put_back(mut p, one.thing, one.attribute, one.member)?
+                for its in others { r.take_out(p, p.row(one.thing), one.attribute, its)? }
+            }
         }
+        if !p.theirs.is_empty() { for i in edits { r.meet_names(mut p, said, action, said.edits[i])? } }
         if !theirs.is_empty() {
             p.partly = true
             // what stays as others have it needs some of what went away with it here
@@ -1167,7 +1535,7 @@ fn Reader.replay(mut r: Reader, mut p: Replay, saved: Said) needs { Disk } fails
         if !p.theirs.is_empty() { for i in edits {
             if out[i - action.from] { continue }
             let one = said.edits[i]
-            for its in if one.does == EDIT_BACK { rows_in(r.held(p.from, one.row, 32)?) } else { rows_in(said.value(one)) } { r.revive_part(p, its)? }
+            for its in if one.does == EDIT_BACK { rows_in(r.held(p.from, one.row, 32)?) } else { rows_in(said.value(one)) } { r.revive_part(mut p, its)? }
         } }
         r.act_again(mut p, said, action, out, theirs)?
         if !p.theirs.is_empty() { r.settle(p, said, action, out)? }
@@ -1178,7 +1546,7 @@ fn Reader.replay(mut r: Reader, mut p: Replay, saved: Said) needs { Disk } fails
 }
 
 /// Whether a row has a GlobalId.
-priv fn Reader.is_thing(r: Reader, file: u32, row: u32) -> bool {
+fn Reader.is_thing(r: Reader, file: u32, row: u32) -> bool {
     r.schemas[r.files[file.to_u64()].schema - 1].lines[r.line(file, row).to_u64()].kind == KEYED
 }
 
@@ -1286,13 +1654,14 @@ priv fn Reader.rejoin(mut r: Reader, p: Replay, was: u32) needs { Disk } fails {
 
 /// Does an action again without the edits in `out`. Nothing comes into a list or leaves it that is one of `theirs`,
 /// which are sorted.
-priv fn Reader.act_again(mut r: Reader, mut p: Replay, said: Said, action: Action, out: [bool], theirs: [u32]) needs { Disk } fails { Refused } {
+fn Reader.act_again(mut r: Reader, mut p: Replay, said: Said, action: Action, out: [bool], theirs: [u32]) needs { Disk } fails { Refused } {
     let file = p.onto
     let f = file.to_u64()
     // it began already if something was brought back for it
     if !r.files[f].changes.acting { r.files[f].changes.act(false) }
     let last = r.files[f].changes.actions.len() - 1
     r.files[f].changes.actions[last].what = action.what.clone()
+    r.files[f].changes.actions[last].taken = action.taken
     let about: Vec<u32> = []
     // an entity can refer to one that is made after it
     let next = r.files[f].directory.rows + r.files[f].changes.made
@@ -1407,9 +1776,11 @@ pub struct Synced {
     /// The rows that the copy had from `shared` on: see Replay.
     shared: u32
     rows: Vec<u32>
-    /// How many saves came, and how many go.
+    /// How many saves came, and how many go, without the ones that only settle the layers.
     came: u32
     went: u32
+    /// The ids of what is said in these and is covered now.
+    covered: Vec<u32>
 }
 
 /// How many rows a version has, by its name.
@@ -1469,6 +1840,13 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
     }
     if !p.theirs.is_empty() { r.look_at(mut p)? }
 
+    // with layers, what the ones here did is done again another way: see `do_again`
+    let layered = rebased && (!r.files[m].past.stack.layers.is_empty() || !r.files[o].past.stack.layers.is_empty())
+    let b = Both.new()
+    let scratch = r.files.len().to_u32()
+    defer { r.forget(scratch) }
+    let (first, unseen) = r.first_layered(mine, r.files[m].past.versions.len())
+
     // the last save here that others do not have
     let last: u64 = 0
     for k in same..r.files[m].past.versions.len() { if known.find_index({ one => one.0 == k }) is .None { last = k } }
@@ -1492,6 +1870,8 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
                 let _ = r.end_of(other, there)?
                 let there_said = Said.read(r.raw)?
                 r.follow(mut p, said, there_said)?
+                b.places.push((k, known[i].1))
+                if b.known { r.step(scratch, mut b.mine, said, k.to_u32(), k < first && !has_place(unseen, k))? }
                 if p.partly {
                     p.whole = std.num.min(p.whole, k)
                     for one in said.edits { ours.push(one.row) }
@@ -1502,15 +1882,34 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
             if !rebased {
                 let _ = r.append(other, raw, packed)?
                 r.redo(other, said)?
-                went += 1
+                if !said.notes.settles || !said.notes.stack.is_empty() { went += 1 }
+                continue
+            }
+            // what was before the first layer is as in a file without them
+            if layered && (said.notes.has_layers() || !r.files[o].past.stack.layers.is_empty()) {
+                if !b.known {
+                    let places = std.mem.take(mut b.places)
+                    b = r.both(p, same, k, scratch)?
+                    b.places = move places
+                }
+                p.from = scratch
+                let done = try r.do_again(mut p, mut b, said, k, end.name)
+                p.from = mine
+                done?
+                if p.partly || p.missing { p.whole = std.num.min(p.whole, k) }
+                if p.partly { for one in said.edits { ours.push(one.row) } }
+                if !said.notes.settles || !said.notes.stack.is_empty() { went += 1 }
+                names.push((end.name, r.files[o].past.head))
                 continue
             }
             for one in said.edits { ours.push(one.row) }
             if k == last || p.needs_mended(said) { p.back = std.mem.take(mut p.mended) }
+            p.place = k
             r.replay(mut p, said)?
             if p.clashes.is_empty() { r.mend(mut p)? }
             r.files[o].changes.when = said.when
             r.files[o].changes.who = said.who.clone()
+            r.files[o].changes.credits = said.notes.taken.clone()
             let made = said.made()?
             for i in 0..made.len() {
                 if made[i] == NO_ROW { continue }
@@ -1522,6 +1921,7 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
             r.files[o].changes.first = moved_from(if said.first.is_empty() { end.name[0..8] } else { said.first.view_of()[0..8] }, p.partly || p.missing, made)
             r.commit(other)?
             went += 1
+            b.places.push((k, r.files[o].past.versions.len() - 1))
             names.push((end.name, r.files[o].past.head))
             continue
         }
@@ -1546,8 +1946,20 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
         r.say_clashes(p, mut asked)?
         return .None
     }
+    let covered: Vec<u32> = []
+    if !r.files[o].past.stack.layers.is_empty() && r.files[o].past.versions.len() > same {
+        if !b.known {
+            // without others the file here knows it already
+            if !rebased && r.files[m].says.count == r.files[m].past.versions.len() { b.theirs = std.mem.replace(mut r.files[m].says, Says.new()) } else { b.theirs = r.take_says(other)? }
+        }
+        // a sync that stopped can have put a save here there, and not what settles it
+        if !known.is_empty() { r.settle_again(p, mut b)? }
+        covered = r.covered_since(other, mut b.theirs, same)?
+        r.files[o].says = std.mem.replace(mut b.theirs, Says.new())
+        for row in b.changed { changed.push(r.id(other, row)?) }
+    }
     // what was let go is not as it was here
-    if p.partly { for row in ours { changed.push(if p.row(row) == NO_ROW { r.id(mine, row)? } else { r.id(other, p.row(row))? }) } }
+    if p.partly { for row in ours { changed.push(if p.row(row) >= LATER { r.id(mine, row)? } else { r.id(other, p.row(row))? }) } }
     std.slice.sort_u32(mut changed.view_of_mut())
     changed.dedup()
     r.shorten(other)?
@@ -1562,11 +1974,13 @@ pub fn Reader.merge(mut r: Reader, mine: u32, other: u32, answers: [u8], mut ask
         cut = one.size
         k += 1
     }
+    let came: u32 = 0
+    for one in p.theirs { if !one.notes.settles || !one.notes.stack.is_empty() { came += 1 } }
     let tail = r.files[o].tail.view_of()
     let from = r.files[o].opened
     .Some(Synced {
         cut: std.num.min(cut, r.files[m].given), out: std.slice.to_vec(tail[r.files[o].given - from..split - from]), own: std.slice.to_vec(tail[split - from..]),
-        moved: p.moved.clone(), changed: move changed, shared, rows: p.rows.clone(), came: p.theirs.len().to_u32(), went,
+        moved: p.moved.clone(), changed: move changed, shared, rows: p.rows.clone(), came, went, covered: move covered,
     })
 }
 
@@ -1651,6 +2065,7 @@ priv fn Reader.resend(mut r: Reader, mut p: Replay, mut names: Vec<([u8; 32], [u
             }
             put_draft(mut raw, name_at(before, mut at), draft.when, draft.who, replaces, draft.shared, draft.title, draft.text, unseen, partly)
             said.pack(mut raw)
+            said.notes.pack(said.drafts(), mut raw)
             packed.clear()
         }
     }
@@ -1713,7 +2128,7 @@ priv fn Reader.with_lists(mut r: Reader, p: Replay, said: Said, had: [u8], now: 
     defer { r.forget(its) }
     r.open_front(its, p.onto, r.version_named(p.onto, now)?.size)?
     let header = r.schemas[r.files[p.from.to_u64()].schema - 1].header
-    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone() }
+    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: said.words.clone(), notes: said.notes.clone() }
     for action in said.actions {
         let from = out.edits.len()
         for i in action.from..action.from + action.edits.to_u64() {
@@ -1753,7 +2168,7 @@ priv fn Reader.with_lists(mut r: Reader, p: Replay, said: Said, had: [u8], now: 
                 if out.words.len() > start { out.edits.push(Edit { does: EDIT_JOIN, at: k, had: start, from: start, to: out.words.len(), ..one }) }
             }
         }
-        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32() })
+        out.actions.push(Action { from, what: action.what.clone(), about: action.about.clone(), edits: (out.edits.len() - from).to_u32(), taken: action.taken })
     }
     out
 }
@@ -1802,9 +2217,17 @@ priv fn Reader.carry(r: Reader, p: Replay, said: Said, had: u32, now: u32) -> Sa
         to.places[i] = next
         if !to.lost[i] { next += 1 }
     }
-    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: [] }
+    let out = Said { before: said.before, when: said.when, who: said.who.clone(), first: said.first.clone(), actions: [], edits: [], words: [], notes: said.notes.clone() }
+    if said.notes.units is .Some(units) {
+        let some: Vec<Unit> = []
+        for u in units {
+            let its = Unit { row: p.moved_row(to, u.row), at: u.at, member: if u.member == NO_ROW { NO_ROW } else { p.moved_row(to, u.member) } }
+            if its.row < LATER && (u.member == NO_ROW || its.member < LATER) { some.push(its) }
+        }
+        out.notes.units = .Some(some)
+    }
     for action in said.actions {
-        let next = Action { from: out.edits.len(), what: action.what.clone(), about: [], edits: 0 }
+        let next = Action { from: out.edits.len(), what: action.what.clone(), about: [], edits: 0, taken: action.taken }
         for one in action.about { if p.moved_row(to, one) < LATER { next.about.push(p.moved_row(to, one)) } }
         for i in action.from..action.from + action.edits.to_u64() {
             let one = said.edits[i]
@@ -1860,10 +2283,11 @@ pub fn Reader.adopt(mut r: Reader, mine: u32, other: u32, done: Synced) {
     }
     let old = std.mem.replace(mut r.files[m], Open.closed())
     r.files[m] = std.mem.replace(mut r.files[o], Open.closed())
-    let Open { entries, changes, opening, disk, .. } = move old
+    let Open { entries, changes, opening, disk, layer, .. } = move old
     let Changes { copies, who, .. } = move changes
     r.files[m].entries = move entries
     r.files[m].disk = disk
+    r.files[m].layer = layer
     r.files[m].given = r.files[m].size
     r.files[m].gave = r.files[m].size
     r.files[m].changes.who = move who
@@ -1882,7 +2306,7 @@ pub fn Reader.adopt(mut r: Reader, mine: u32, other: u32, done: Synced) {
 
 /// Adds the answer of ASK_SYNC, with these bytes.
 pub fn Synced.say(d: Synced, out: [u8], own: [u8], mut said: Vec<u32>) {
-    said.push((8 << 4) | LIST)
+    said.push((9 << 4) | LIST)
     said.push(LIST)
     say_moved(d.moved, mut said)
     let head = said.len()
@@ -1900,13 +2324,15 @@ pub fn Synced.say(d: Synced, out: [u8], own: [u8], mut said: Vec<u32>) {
     say_integer(mut said, d.went)
     say_text(mut said, STRING, out)
     say_text(mut said, STRING, own)
+    said.push((d.covered.len().to_u32() << 4) | LIST)
+    for id in d.covered { say_integer(mut said, id) }
 }
 
 /// Adds the same if somebody has to be asked first.
 pub fn say_asked(clashes: [u32], mut said: Vec<u32>) {
-    said.push((8 << 4) | LIST)
+    said.push((9 << 4) | LIST)
     for word in clashes { said.push(word) }
-    for word in [LIST, LIST, LIST, INTEGER, INTEGER, STRING, STRING] { said.push(word) }
+    for word in [LIST, LIST, LIST, INTEGER, INTEGER, STRING, STRING, LIST] { said.push(word) }
 }
 
 /// Adds what has to be asked: for each thing its id, why, the attribute or null, what the action here is called, what the one of the

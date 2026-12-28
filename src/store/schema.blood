@@ -179,7 +179,7 @@ fn Schema.only_one(s: Schema, line: u32, from: u32, attribute: u32) -> u32 {
 /// What the table has with the attribute of an inverse attribute if no more than one can refer by it.
 priv const ONE: u32 = 32
 
-priv fn Schema.inverse_of(s: Schema, line: u32, inverse: u32) -> (u32, u32, u32) {
+fn Schema.inverse_of(s: Schema, line: u32, inverse: u32) -> (u32, u32, u32) {
     let l = s.lines[line.to_u64()]
     while inverse < s.lines[l.above.to_u64()].inverses { l = s.lines[l.above.to_u64()] }
     let at = l.own_inverses

@@ -291,6 +291,39 @@ describe('an .ifcdata', () => {
       assert.equal(ann.toString(), bob.toString());
     });
 
+    it('asks about two properties with one name, and about one new thing in two storeys', async () => {
+      const rating = file => file.byId(14).HasProperties.filter(one => one.Name === 'FireRating').map(one => one.NominalValue.wrappedValue);
+      const second = ann.create('IfcBuildingStorey', { GlobalId: '5'.repeat(22), Name: 'Second' });
+      ann.create('IfcRelAggregates', { GlobalId: '6'.repeat(22), RelatingObject: ann.byId(1), RelatedObjects: [second] });
+      await sync(ann);
+      await sync(bob);
+      for (const [file, value, storey] of [[ann, 'REI 60', 7], [bob, 'REI 90', second.id()]]) {
+        file.byId(14).HasProperties = [...file.byId(14).HasProperties, file.create('IfcPropertySingleValue', { Name: 'FireRating', NominalValue: file.create('IfcLabel', [value]) })];
+        const slab = file.create('IfcSlab', { GlobalId: '7'.repeat(22) });
+        file.create('IfcRelContainedInSpatialStructure', { GlobalId: (file === ann ? '8' : '9').repeat(22), RelatedElements: [slab], RelatingStructure: file.byId(storey) });
+      }
+      await sync(ann);
+      const { conflicts } = await bob.sync(shared);
+      assert.deepEqual(conflicts.map(one => [one.why, one.attribute]).sort(), [['same', 'HasProperties'], ['same', 'IfcRelContainedInSpatialStructure']]);
+      const [set, slab] = ['HasProperties', 'IfcRelContainedInSpatialStructure'].map(name => conflicts.find(one => one.attribute === name).id);
+      assert.equal(set, 14);
+      await sync(bob, { keep: { [set]: 'mine', [slab]: 'theirs' } });
+      await sync(ann);
+      for (const file of [ann, bob]) {
+        const some = file.byType('IfcSlab').filter(one => one.GlobalId === '7'.repeat(22));
+        assert.deepEqual([rating(file), some.map(one => one.ContainedInStructure.map(by => by.RelatingStructure.id()))], [['REI 90'], [[7]]]);
+      }
+      // who only takes the property away is asked too if somebody gave it another value
+      ann.byId(14).HasProperties.find(one => one.Name === 'FireRating').NominalValue = ann.create('IfcLabel', ['REI 120']);
+      await sync(ann);
+      bob.remove(bob.byId(14).HasProperties.find(one => one.Name === 'FireRating'));
+      assert.deepEqual((await bob.sync(shared)).conflicts.map(one => [one.id, one.why, one.attribute]), [[14, 'same', 'HasProperties']]);
+      await sync(bob, { rest: 'theirs' });
+      await sync(ann);
+      assert.deepEqual([rating(ann), rating(bob)], [['REI 120'], ['REI 120']]);
+      assert.equal(ann.toString(), bob.toString());
+    });
+
     it('does nothing with what somebody else was faster with, and sends it again', async () => {
       ann.byId(10).Tag = 'A';
       bob.byId(7).Description = 'B';

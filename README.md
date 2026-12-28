@@ -45,6 +45,10 @@ the shared file only ever gets more, so each version of it stays there and can h
 [This is how](https://myoualid.github.io/bloody-ifc/#together). A [draft](https://myoualid.github.io/bloody-ifc/#draft) is yours
 until you share it, and you can also make one [in a USD program](https://myoualid.github.io/bloody-ifc/#usd).
 
+A model can also have [layers](https://myoualid.github.io/bloody-ifc/#layer) above its base. A layer has a title and an owner, and only
+what was changed in it, so it says who is responsible for what, and it can be switched off and on. If two layers say something about the
+same thing, the stronger one counts. A stage [in a USD program](https://myoualid.github.io/bloody-ifc/#usdlayer) has the same layers.
+
 [This page](https://myoualid.github.io/bloody-ifc/#role) shows it as a graph, with the times.
 [The stack](https://myoualid.github.io/bloody-ifc/#stack) shows each layer, from your code down to the disk.
 

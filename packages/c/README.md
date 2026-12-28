@@ -30,6 +30,10 @@ ifcdata house.ifcdata versions    # each save: when it was, who it is of, what w
 ifcdata house.ifcdata name '{"title": "Tender"}'
 ifcdata house.ifcdata back Tender # makes all as it was then
 
+ifcdata house.ifcdata layer '{"title": "Fire", "owner": "Cleo"}'      # a layer above the model, for what Cleo is responsible for
+ifcdata house.ifcdata into Fire set '#12' Name '"Fire wall"'          # a change in this layer
+ifcdata house.ifcdata layer '{"name": "Fire", "on": false}'           # the model without it
+
 ifcdata house.ifcdata sync shared.ifcdata    # brings your copy and the shared file together
 
 ifcdata part house.ifcdata wall.ifc '#12'    # an .ifc with only what the shape of #12 needs
@@ -41,7 +45,10 @@ for each. The word `save` writes the changes into the file, and `save {"who": "A
 A sync first brings what others saved, and then sends yours. If you and somebody else changed the same thing, it writes the
 conflicts, changes nothing, and gives 2 as its exit code. Then do it again with the answers:
 `sync shared.ifcdata '{"keep": {"12": "mine"}, "rest": "theirs"}'`. `aside`, `drafts`, `take` and `drop` are for
-[drafts](https://myoualid.github.io/bloody-ifc/#draft). `ifcdata --help` has all of them.
+[drafts](https://myoualid.github.io/bloody-ifc/#draft), and `layers`, `layer`, `into`, `covered`, `says`, `forget` and `confirm` for
+[layers](https://myoualid.github.io/bloody-ifc/#layer). A change is of the model below all layers, unless `into` stands before it. If the
+program reads its input, all that follows `into Fire` is of that layer. Write `save` before the next `into`. `ifcdata --help` has all of
+them.
 
 ## C++
 
@@ -66,6 +73,24 @@ With `file.sync("//server/house.ifcdata")`, your copy and a shared file come tog
 goes on top of it. If it has `conflicts`, nothing was changed: call it again with the answers. `put_aside()`, `drafts()` and `take()`
 are for changes that are not part of the model yet.
 
+A layer above the base model says who is responsible for what, and has only what was changed in it:
+
+```cpp
+file.add_layer("Fire", "Cleo");               // above all others, so it is the strongest
+file.set_layer("Fire");                       // what is changed from here on is of this layer
+file.by_id(12).set("Name", R"("Fire wall")");
+file.save("Cleo");
+file.change_layer("Fire", {}, {}, false);     // the model without it, and with true exactly as it was
+```
+
+If two layers say something about the same thing, the stronger one counts, and nobody is asked. `file.covered()` has what the model does
+not show because of that. What is new shows until you save it. If one of these is `newer`, the owner of the stronger layer had not seen it
+yet, and should look at it.
+`file.layers()` has them all, the weakest first, `file.says("Fire")` lists all that a layer says, `file.forget("Fire", 12, "Name")` takes a
+part of that back, and `file.look({"Fire"})` opens the model with only these layers. A layer says something when a value changes, and
+`file.confirm(12, "Name")` says that what is there is right. `file.set_layer("")` is the base, and `file.drop_layer("Fire")` takes a layer
+out.
+
 ```sh
 clang++ -std=c++17 app.cpp -I ifcdata -L ifcdata -lifcdata    # the folder that you got
 ```
@@ -78,6 +103,10 @@ that a STEP file knows: a number, a string, a list, an entity and so on. So a la
 value, and then it has all questions, those of the schema too. In Python that is `_read` in
 [`packages/python/ifcdata/__init__.py`](https://github.com/myoualid/bloody-ifc/blob/main/packages/python/ifcdata/__init__.py):
 30 lines.
+
+For a program that is built with Emscripten, `node build.mjs emscripten` in the repository makes `out/emscripten/libifcdata.a`, and
+`libifcdata-mt.a` for one with threads. There the library opens no files itself: your program gives it the bytes, with the two
+functions `ifcdata_host_read` and `ifcdata_host_write` of `ifcdata.h`. IfcOpenShell reads an `.ifcdata` in the browser with it.
 
 ## License
 

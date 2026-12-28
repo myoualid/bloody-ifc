@@ -32,7 +32,7 @@
   ],
   "scripts": {
     "build": "node bundle.mjs",
-    "test": "npm run build && node --test tests/ifcdata.test.mjs tests/schema.test.mjs tests/any.test.mjs",
+    "test": "npm run build && node --test tests/ifcdata.test.mjs tests/schema.test.mjs tests/any.test.mjs tests/layers.test.mjs",
     "compare": "node tests/compare.mjs",
     "start": "esbuild --servedir=../.. --serve=localhost:8431",
     "prepack": "npm run build"

@@ -66,6 +66,8 @@ struct Action {
     what: Vec<u8>
     about: Vec<u32>
     edits: u32
+    /// The number of the draft that it was in, as `Notes.taken` has them, and 1, or 0.
+    taken: u32
 }
 
 /// What an entity was before an action.
@@ -98,6 +100,7 @@ struct Said {
     actions: Vec<Action>
     edits: Vec<Edit>
     words: Vec<u32>
+    notes: Notes
 }
 
 /// An end that is in the file.
@@ -121,6 +124,13 @@ struct Version {
     /// Nothing, or the first 8 bytes of the name that it had when it was new.
     first: Vec<u8>
     actions: Vec<Action>
+    /// Its layer, if it only makes the model what the layers say, if it says something about layers, and the drafts in it.
+    layer: [u8; 16]
+    settles: bool
+    layered: bool
+    taken: Vec<Taken>
+    /// The saves before it that who made it had not seen: of each run the place of the first one, and of the one after it.
+    unseen: Vec<(u64, u64)>
 }
 
 struct Draft {
@@ -138,6 +148,8 @@ struct Draft {
     when: u64
     who: Vec<u8>
     actions: Vec<Action>
+    layer: [u8; 16]
+    taken: Vec<Taken>
 }
 
 struct Title {
@@ -160,11 +172,15 @@ struct Past {
     versions: Vec<Version>
     drafts: Vec<Draft>
     titles: Vec<Title>
+    /// The layers after the last save, if it has all ends.
+    stack: Stack
     /// It has a save after one that is not here, and the ones before the snapshot are not here either.
     unsure: bool
+    /// The same, but it had to have all of them, so one that it needs is lost.
+    lost: bool
 }
 
-fn Past.new(base: [u8; 32], rows: u32) -> Past { Past { whole: true, base, head: base, count: 0, rows, ends: [], versions: [], drafts: [], titles: [], unsure: false } }
+fn Past.new(base: [u8; 32], rows: u32) -> Past { Past { whole: true, base, head: base, count: 0, rows, ends: [], versions: [], drafts: [], titles: [], stack: Stack.new(), unsure: false, lost: false } }
 
 /// Adds an end: its bytes, compressed, and the footer. It is for this place in the file, and `back` bytes before that starts the
 /// last snapshot, or else the first end.
@@ -236,22 +252,9 @@ fn put_text(mut out: Vec<u8>, text: [u8]) {
     out.push_bytes(text)
 }
 
-priv fn take_text(b: [u8], mut at: u64) -> Vec<u8> {
-    let length = take(b, mut at)
-    let text = std.slice.to_vec(b[at..at + length])
-    at += length
-    text
-}
-
 fn put_value(mut out: Vec<u8>, words: [u32]) {
     put(mut out, words.len())
     for word in words { put(mut out, word.to_u64()) }
-}
-
-priv fn take_value(b: [u8], mut at: u64) -> Vec<u32> {
-    let words: Vec<u32> = []
-    for _ in 0..take(b, mut at) { words.push(take(b, mut at).to_u32()) }
-    words
 }
 
 fn zeros() -> [u8; 32] { [0u8; 32] }
@@ -265,19 +268,22 @@ fn name_at(b: [u8], mut at: u64) -> [u8; 32] {
 
 /// The actions that start here.
 priv fn Said.take_actions(mut s: Said, b: [u8], mut at: u64) fails { Refused } {
-    for _ in 0..take(b, mut at) {
-        let action = Action { from: s.edits.len(), what: take_text(b, mut at), about: take_value(b, mut at), edits: take(b, mut at).to_u32() }
+    for _ in 0..need(b, mut at)? {
+        let action = Action { from: s.edits.len(), what: need_text(b, mut at)?, about: [], edits: 0, taken: 0 }
+        need_value(b, mut at, mut action.about)?
+        action.edits = need_word(b, mut at)?
         for _ in 0..action.edits {
-            let does = take(b, mut at).to_u32()
+            let does = need(b, mut at)?
             if does > EDIT_BACK { fail Refused { why: "This .ifcdata has what only a newer program knows" } }
-            let one = Edit { does, row: take(b, mut at).to_u32(), at: 0, id: 0, had: s.words.len(), from: s.words.len(), to: 0 }
-            if does < EDIT_GONE { one.at = take(b, mut at).to_u32() }
-            if does == EDIT_MAKE { one.id = take(b, mut at).to_u32() }
-            if does == EDIT_SET {
-                for _ in 0..take(b, mut at) { s.words.push(take(b, mut at).to_u32()) }
+            let one = Edit { does: does.to_u32(), row: need_word(b, mut at)?, at: 0, id: 0, had: s.words.len(), from: s.words.len(), to: 0 }
+            if one.row.to_u64() > MOST_ROWS { fail Refused { why: DAMAGED } }
+            if one.does < EDIT_GONE { one.at = need_word(b, mut at)? }
+            if one.does == EDIT_MAKE { one.id = need_word(b, mut at)? }
+            if one.does == EDIT_SET {
+                need_value(b, mut at, mut s.words)?
                 one.from = s.words.len()
             }
-            if does < EDIT_GONE { for _ in 0..take(b, mut at) { s.words.push(take(b, mut at).to_u32()) } }
+            if one.does < EDIT_GONE { need_value(b, mut at, mut s.words)? }
             one.to = s.words.len()
             s.edits.push(one)
         }
@@ -286,27 +292,27 @@ priv fn Said.take_actions(mut s: Said, b: [u8], mut at: u64) fails { Refused } {
 }
 
 /// What a save or a draft starts with. After it comes what only a draft has, and then the actions.
-priv fn Said.start(b: [u8], mut at: u64) -> Said {
-    Said { before: name_at(b, mut at), when: take(b, mut at), who: take_text(b, mut at), first: take_text(b, mut at), actions: [], edits: [], words: [] }
+priv fn Said.start(b: [u8], mut at: u64) -> Said fails { Refused } {
+    Said { before: name_at(b, mut at), when: need(b, mut at)?, who: need_text(b, mut at)?, first: need_text(b, mut at)?, actions: [], edits: [], words: [], notes: Notes.new() }
 }
 
 /// What the bytes of a save or of a draft say.
 fn Said.read(b: [u8]) -> Said fails { Refused } {
     let at: u64 = 1
-    let s = Said.start(b, mut at)
+    let s = Said.start(b, mut at)?
     if b[0] == DRAFT {
-        at += 1
-        if b[at - 1] & 2 != 0 { for _ in 0..2 { let _ = take(b, mut at) } }
-        for _ in 0..2 { let _ = take_text(b, mut at) }
+        if need_bytes(b, mut at, 1)?[0] & 2 != 0 { for _ in 0..2 { let _ = need(b, mut at)? } }
+        for _ in 0..2 { let _ = need_text(b, mut at)? }
     }
     s.take_actions(b, mut at)?
+    s.notes = Notes.read(b, at, mut s.actions)?
     s
 }
 
 /// The actions that start here in some bytes, and nothing else.
 fn Said.of(b: [u8], from: u64) -> Said fails { Refused } {
     let at = from
-    let s = Said { before: zeros(), when: 0, who: [], first: [], actions: [], edits: [], words: [] }
+    let s = Said { before: zeros(), when: 0, who: [], first: [], actions: [], edits: [], words: [], notes: Notes.new() }
     s.take_actions(b, mut at)?
     s
 }
@@ -339,12 +345,27 @@ fn Said.made(s: Said) -> Vec<u32> fails { Refused } {
     }
     let at: u64 = 9
     while at < s.first.len() {
-        let count = take(s.first, mut at)
-        let row = take(s.first, mut at)
-        if count > MOST || row > MOST || made.len() + count > MOST { fail Refused { why: DAMAGED } }
+        let count = need(s.first, mut at)?
+        let row = need(s.first, mut at)?
+        if count > MOST_ROWS || row > MOST_ROWS || made.len() + count > MOST_ROWS { fail Refused { why: DAMAGED } }
         for i in 0..count { made.push(if row == 0 { NO_ROW } else { (row - 1 + i).to_u32() }) }
     }
     made
+}
+
+/// Whether all that a save made when it was new is one of so many rows.
+priv fn Said.is_made(s: Said, rows: u32) -> bool fails { Refused } {
+    if s.first.is_empty() { return true }
+    if s.first.len() < 9 { return false }
+    let at: u64 = 9
+    let all: u64 = 0
+    while at < s.first.len() {
+        let count = need(s.first, mut at)?
+        let row = need(s.first, mut at)?
+        if count > MOST_ROWS || row > MOST_ROWS || row > 0 && row - 1 + count > rows.to_u64() { return false }
+        all += count
+    }
+    all <= MOST_ROWS
 }
 
 /// Adds the actions, as a save has them.
@@ -390,17 +411,19 @@ fn put_draft(mut out: Vec<u8>, before: [u8; 32], when: u64, who: [u8], first: [u
 /// The draft in the bytes of an end, and the name of the one that it takes the place of.
 fn Draft.read(b: [u8], end: End) -> (Draft, Vec<u8>) fails { Refused } {
     let at: u64 = 1
-    let said = Said.start(b, mut at)
-    at += 1
-    let flags = b[at - 1]
+    let said = Said.start(b, mut at)?
+    let flags = need_bytes(b, mut at, 1)?[0]
     let unseen: (u64, u64) = (0, 0)
     if flags & 2 != 0 {
-        unseen.0 = take(b, mut at)
-        unseen.1 = take(b, mut at)
+        unseen.0 = need(b, mut at)?
+        unseen.1 = need(b, mut at)?
     }
-    let draft = Draft { end, before: said.before, unseen, partly: flags & 4 == 4, shared: flags & 1 == 1, title: take_text(b, mut at), text: take_text(b, mut at), when: said.when, who: said.who.clone(), actions: [] }
+    let draft = Draft { end, before: said.before, unseen, partly: flags & 4 == 4, shared: flags & 1 == 1, title: need_text(b, mut at)?, text: need_text(b, mut at)?, when: said.when, who: said.who.clone(), actions: [], layer: no_layer(), taken: [] }
     said.take_actions(b, mut at)?
+    let notes = Notes.read(b, at, mut said.actions)?
     draft.actions = said.actions.clone()
+    draft.layer = notes.layer
+    draft.taken = notes.taken.clone()
     (draft, said.first.clone())
 }
 
@@ -411,8 +434,19 @@ fn Past.take(mut p: Past, b: [u8], name: [u8; 32], from: u64, size: u64) -> Opti
     if end.kind == SAVED && b.len() > 33 {
         let said = Said.read(b)?
         if std.bytes.eq(said.before, p.head) {
-            for one in said.edits { if one.does == EDIT_MAKE { p.rows = std.num.max(p.rows, one.row + 1) } }
-            p.versions.push(Version { end, rows: p.rows, when: said.when, who: said.who.clone(), first: std.slice.to_vec(said.first.view_of()[0..std.num.min(8, said.first.len())]), actions: said.actions.clone() })
+            let rows = p.rows
+            for one in said.edits { if one.does == EDIT_MAKE { rows = std.num.max(rows, one.row + 1) } }
+            if !said.is_made(rows)? { fail Refused { why: DAMAGED } }
+            let stack = p.stack.clone()
+            for one in said.notes.stack { stack.change(one) }
+            if p.whole && stack.number(said.notes.layer) == NO_ROW { fail Refused { why: DAMAGED } }
+            p.rows = rows
+            p.stack = move stack
+            let unseen = said.notes.unseen_at(p.versions.len())
+            p.versions.push(Version {
+                end, rows: p.rows, when: said.when, who: said.who.clone(), first: std.slice.to_vec(said.first.view_of()[0..std.num.min(8, said.first.len())]), actions: said.actions.clone(),
+                layer: said.notes.layer, settles: said.notes.settles, layered: said.notes.has_layers(), taken: said.notes.taken.clone(), unseen: move unseen,
+            })
             p.head = name
             p.count += 1
             found = .Some(said)
@@ -420,7 +454,10 @@ fn Past.take(mut p: Past, b: [u8], name: [u8; 32], from: u64, size: u64) -> Opti
             // somebody else was first. But who wrote it had the end before it, so that is in the file
             let there = false
             for one in p.ends { if std.bytes.eq(one.name, said.before) { there = true } }
-            if !there && p.whole { fail Refused { why: DAMAGED } }
+            if !there && p.whole {
+                p.lost = true
+                fail Refused { why: DAMAGED }
+            }
             if !there { p.unsure = true }
         }
     } else if end.kind == DRAFT && b.len() > 33 {
@@ -433,9 +470,9 @@ fn Past.take(mut p: Past, b: [u8], name: [u8; 32], from: u64, size: u64) -> Opti
     } else if end.kind == TITLED && b.len() > 33 {
         let at: u64 = 1
         let version = name_at(b, mut at)
-        let _ = take(b, mut at)
-        let _ = take_text(b, mut at)
-        p.titles.push(Title { end, version, title: take_text(b, mut at) })
+        let _ = need(b, mut at)?
+        let _ = need_text(b, mut at)?
+        p.titles.push(Title { end, version, title: need_text(b, mut at)? })
     }
     p.ends.push(end)
     move found
@@ -480,7 +517,9 @@ pub fn Reader.history(mut r: Reader, file: u32) needs { Disk } fails { Refused }
     for one in ends {
         r.raw.clear()
         let _ = std.compress.deflate.inflate_with_scratch_into(tail.view_of()[one.0..one.1], std.compress.deflate.Options { max_out: 0xffff_ffff }, mut r.scratch, mut r.raw) catch { _ => fail Refused { why: DAMAGED } }
-        let _ = past.take(r.raw, std.crypto.sha256(tail.view_of()[one.0..one.1]), first + one.0, first + one.1 + FOOTER)?
+        let done = try { let _ = past.take(r.raw, std.crypto.sha256(tail.view_of()[one.0..one.1]), first + one.0, first + one.1 + FOOTER)? }
+        // an end with nonsense in it is not there, as when the file was opened
+        if done is .Err(Refused { why }) { if past.lost || why != DAMAGED { fail Refused { why } } }
     }
     if !std.bytes.eq(past.head, r.files[f].past.head) || past.count != r.files[f].past.count { fail Refused { why: DAMAGED } }
     r.files[f].past = move past
@@ -593,8 +632,9 @@ priv fn put_change(mut out: Vec<u8>, one: Change, was: Step, state: u32, words: 
 }
 
 /// Where all that was done to one entity can go, with the first of its steps and what comes after each: the first or the last of
-/// them, NO_ROW if all of it is nothing, or LATER if each step has to stay where it is, because it refers to something else then.
-priv fn Changes.fold(c: Changes, first: u64, after: [u32]) -> u32 {
+/// them, NO_ROW if all of it is nothing, or LATER if each step has to stay where it is, because it refers to something else then,
+/// or because the steps are of several drafts: `drafts` has the number of that of each step.
+priv fn Changes.fold(c: Changes, first: u64, after: [u32], drafts: [u32]) -> u32 {
     let start = c.past[first]
     let one = c.all[start.n]
     if start.state == one.state && std.slice.eq(start.words, one.words) { return NO_ROW }
@@ -602,7 +642,7 @@ priv fn Changes.fold(c: Changes, first: u64, after: [u32]) -> u32 {
     let k = first
     while after[k] > 0 {
         k = after[k].to_u64() - 1
-        if c.past[k].state != LIVE || !std.slice.eq(rows_in(c.past[k].words), rows) { return LATER }
+        if c.past[k].state != LIVE || drafts[k] != drafts[first] || !std.slice.eq(rows_in(c.past[k].words), rows) { return LATER }
     }
     if one.state != LIVE || start.state == AWAY { return LATER }
     if start.state == UNMADE { return first.to_u32() }
@@ -610,8 +650,8 @@ priv fn Changes.fold(c: Changes, first: u64, after: [u32]) -> u32 {
 }
 
 /// Adds what is not saved, as a save has it. An action that did nothing is not there. A draft is not what happened, only what is
-/// other with it: it has what was done to an entity in several actions once.
-fn Reader.pending(r: Reader, file: u32, draft: bool, mut out: Vec<u8>) -> bool {
+/// other with it: it has what was done to an entity in several actions once. `taken` gets the number of the draft of each action.
+fn Reader.pending(r: Reader, file: u32, draft: bool, mut out: Vec<u8>, mut taken: Vec<u32>) -> bool {
     let f = file.to_u64()
     // the step after which an entity was changed again, and 1
     let steps = r.files[f].changes.past.len()
@@ -623,9 +663,20 @@ fn Reader.pending(r: Reader, file: u32, draft: bool, mut out: Vec<u8>) -> bool {
         after[k] = next[n]
         next[n] = k.to_u32() + 1
     }
+    // the draft of each action, and of each step. In a draft, what one did oneself needs no name
+    let whose: Vec<u32> = []
+    let drafts: Vec<u32> = Vec.filled(if draft { steps } else { 0 }, 0)
+    for i in 0..r.files[f].changes.actions.len() {
+        let one = r.files[f].changes.actions[i].taken
+        if draft && one > 0 {
+            if std.bytes.eq(r.files[f].changes.credits[one.to_u64() - 1].who, r.files[f].changes.who) { one = 0 }
+            for k in r.files[f].changes.actions[i].from..if i + 1 < r.files[f].changes.actions.len() { r.files[f].changes.actions[i + 1].from } else { steps } { drafts[k] = one }
+        }
+        whose.push(one)
+    }
     // the step where everything of an entity goes
     let folds: Vec<u32> = []
-    if draft { for first in next { folds.push(if first == 0 { LATER } else { r.files[f].changes.fold(first.to_u64() - 1, after) }) } }
+    if draft { for first in next { folds.push(if first == 0 { LATER } else { r.files[f].changes.fold(first.to_u64() - 1, after, drafts) }) } }
     let actions: Vec<u8> = []
     let there: u64 = 0
     for i in 0..r.files[f].changes.actions.len() {
@@ -650,6 +701,7 @@ fn Reader.pending(r: Reader, file: u32, draft: bool, mut out: Vec<u8>) -> bool {
         put_value(mut actions, r.files[f].changes.actions[i].about)
         put(mut actions, count.to_u64())
         actions.push_bytes(some)
+        taken.push(whose[i])
         there += 1
     }
     put(mut out, there)
@@ -665,35 +717,45 @@ fn Reader.at_rest(r: Reader, file: u32) fails { Refused } {
     if r.files[f].changes.open { fail Refused { why: "A transaction is open: end it or take it back first" } }
 }
 
-/// Makes a save of what is new, and puts it behind the file in memory. Its bytes are what the next `finish` gives.
-fn Reader.commit(mut r: Reader, file: u32) fails { Refused } {
+/// Makes a save of what is new, and puts it behind the file in memory. Its bytes are what the next `finish` gives. With layers it
+/// can be two: see `commit_layer`.
+fn Reader.commit(mut r: Reader, file: u32) needs { Disk } fails { Refused } {
     r.at_rest(file)?
     let f = file.to_u64()
     let moved = !r.files[f].changes.first.is_empty()
-    if moved || !r.files[f].changes.past.is_empty() {
+    if moved || !r.files[f].changes.past.is_empty() || !r.files[f].changes.given.is_empty() || !r.files[f].changes.confirmed.is_empty() {
+        if r.has_layers(file)? { return r.commit_layers(file)? }
         let raw: Vec<u8> = []
         put_start(mut raw, SAVED, r.files[f].past.head, r.files[f].changes.when, r.files[f].changes.who, r.files[f].changes.first)
-        if r.pending(file, false, mut raw) || moved {
+        let taken: Vec<u32> = []
+        if r.pending(file, false, mut raw, mut taken) || moved {
+            let credits = r.files[f].changes.credited(mut taken)
+            Notes { taken: move credits, ..Notes.new() }.pack(taken, mut raw)
             let _ = r.append(file, raw, [])?
-            // the drafts that this was are in the file now
-            for name in r.files[f].taken.clone() {
-                raw.clear()
-                put_draft(mut raw, r.files[f].past.head, r.files[f].changes.when, r.files[f].changes.who, name, false, [], [], (0, 0), false)
-                put(mut raw, 0)
-                let _ = r.append(file, raw, [])?
-            }
+            r.drop_taken(file)?
         }
+        if moved || !r.files[f].changes.past.is_empty() { r.files[f].changes.when = 0 }
+        r.files[f].changes.done()
         r.files[f].taken = []
-        r.files[f].changes.past = []
-        r.files[f].changes.actions = []
-        r.files[f].changes.when = 0
     }
     r.files[f].changes.first = []
     r.files[f].changes.acting = false
 }
 
+/// The drafts that the last save was are in the file now.
+fn Reader.drop_taken(mut r: Reader, file: u32) fails { Refused } {
+    let f = file.to_u64()
+    for name in r.files[f].taken.clone() {
+        let raw: Vec<u8> = []
+        put_draft(mut raw, r.files[f].past.head, r.files[f].changes.when, r.files[f].changes.who, name, false, [], [], (0, 0), false)
+        put(mut raw, 0)
+        let _ = r.append(file, raw, [])?
+    }
+    r.files[f].taken = []
+}
+
 /// Adds the bytes that go behind a file for what is new since the last save. The file has them from here on.
-pub fn Reader.finish(mut r: Reader, file: u32, mut out: Vec<u8>) fails { Refused } {
+pub fn Reader.finish(mut r: Reader, file: u32, mut out: Vec<u8>) needs { Disk } fails { Refused } {
     if file.to_u64() < r.files.len() && r.files[file.to_u64()].unfinished { fail Refused { why: "A sync stopped while it wrote this file. Sync it again, or open and save it once with a program that writes to the disk" } }
     r.commit(file)?
     let f = file.to_u64()
@@ -790,12 +852,37 @@ pub fn Reader.unsave(mut r: Reader, file: u32) fails { Refused } {
     r.files[f].given = r.files[f].gave
 }
 
+/// Whether these words are so many values, and nothing else.
+priv fn Schema.has_values(s: Schema, words: [u32], count: u64) -> bool {
+    let left = count
+    let at: u64 = 0
+    while left > 0 {
+        if at >= words.len() { return false }
+        let kind = words[at] & 15
+        let number = (words[at] >> 4).to_u64()
+        at += 1
+        left -= 1
+        if kind == ROW {
+            if at >= words.len() || words[at].to_u64() >= s.lines.len() { return false }
+            at += 1
+        } else if kind == STRING || kind == ENUM || kind == BINARY { at += (number + 3) / 4 }
+        else if kind == REAL || kind == LARGE { at += 2 }
+        else if kind == LIST { left += number }
+        else if kind == TYPED {
+            if number >= s.lines.len() { return false }
+            left += 1
+        } else if kind > TYPED { return false }
+    }
+    at == words.len()
+}
+
 /// Does what a save says, from here on. It reads nothing else of the file: what a row of the blocks has comes when somebody asks.
 fn Changes.redo(mut c: Changes, said: Said, d: Directory, s: Schema) fails { Refused } {
     let links = c.links.len()
     for one in said.edits {
         if one.does == EDIT_MAKE {
-            if one.row < c.stored || c.of(one.row) > 0 || one.at.to_u64() >= s.lines.len() || one.from == one.to { fail Refused { why: DAMAGED } }
+            if one.row < c.stored || c.of(one.row) > 0 || one.at.to_u64() >= s.lines.len() || !s.has_values(said.value(one), 1) { fail Refused { why: DAMAGED } }
+            if said.words[one.from] != (s.lines[one.at.to_u64()].width << 4) | LIST { fail Refused { why: DAMAGED } }
             let n = c.push(one.row, one.at, one.id, LIVE, std.slice.to_vec(said.value(one)))
             c.link_all(n, s.lines[one.at.to_u64()].kind == KEYED)
             continue
@@ -808,7 +895,8 @@ fn Changes.redo(mut c: Changes, said: Said, d: Directory, s: Schema) fails { Ref
         }
         let line = s.lines[c.all[n].line.to_u64()]
         let value = said.value(one)
-        if one.at >= line.width || value.is_empty() { fail Refused { why: DAMAGED } }
+        if one.at >= line.width || !s.has_values(value, if one.does == EDIT_SET { 1 } else { value.len() / 2 }) { fail Refused { why: DAMAGED } }
+        if one.does != EDIT_SET { if rows_in(value).len() != value.len() / 2 { fail Refused { why: DAMAGED } } }
         c.link_value(one.row, one.at, value, line.kind == KEYED)
         c.all[n].edited = c.all[n].edited | (1u32 << one.at)
         if c.all[n].words.is_empty() {
@@ -819,6 +907,8 @@ fn Changes.redo(mut c: Changes, said: Said, d: Directory, s: Schema) fails { Ref
     for action in said.actions { for row in action.about { if row >= c.stored && c.of(row) == 0 { fail Refused { why: DAMAGED } } } }
     // a new entity that something refers to is there
     for i in links..c.links.len() { if c.links[i].what < KEY && c.links[i].what >= c.stored.to_u64() && c.of(c.links[i].what.to_u32()) == 0 { fail Refused { why: DAMAGED } } }
+    if said.notes.units is .Some(units) { for u in units { if !c.can_have(d, s, u) { fail Refused { why: DAMAGED } } } }
+    for u in said.notes.unsaid { if !c.can_have(d, s, u) { fail Refused { why: DAMAGED } } }
 }
 
 /// Does what a save or a draft says to an open file.
@@ -903,7 +993,7 @@ pub fn Reader.say_versions(mut r: Reader, file: u32, mut out: Vec<u32>) needs { 
     out.push((r.files[f].past.versions.len().to_u32() << 4) | LIST)
     for i in 0..r.files[f].past.versions.len() {
         let end = r.files[f].past.versions[i].end
-        out.push((6 << 4) | LIST)
+        out.push((9 << 4) | LIST)
         say_whole(mut out, end.size)
         say_name(mut out, end.name)
         say_when(mut out, r.files[f].past.versions[i].when)
@@ -915,6 +1005,30 @@ pub fn Reader.say_versions(mut r: Reader, file: u32, mut out: Vec<u32>) needs { 
         for k in 0..r.files[f].past.titles.len() {
             if !std.bytes.eq(r.files[f].past.titles[k].version, end.name) || r.files[f].past.titled(r.files[f].past.titles[k].title) != k.to_i64() { continue }
             say_text(mut out, STRING, r.files[f].past.titles[k].title)
+            out[head] += 16
+        }
+        let one = r.files[f].past.versions[i]
+        say_layer(mut out, one.layer)
+        out.push(((if one.settles { 1u32 } else { 0 }) << 4) | LOGICAL)
+        say_taken(one.taken, one.actions, mut out)
+    }
+}
+
+/// Adds a list of the drafts that somebody took: the name of each, its title, who it was of, when it was, and the numbers of the
+/// actions that came from it.
+priv fn say_taken(taken: [Taken], actions: [Action], mut out: Vec<u32>) {
+    out.push((taken.len().to_u32() << 4) | LIST)
+    for i in 0..taken.len() {
+        out.push((5 << 4) | LIST)
+        say_name(mut out, taken[i].name)
+        say_text(mut out, STRING, taken[i].title)
+        say_text(mut out, STRING, taken[i].who)
+        say_when(mut out, taken[i].when)
+        let head = out.len()
+        out.push(LIST)
+        for k in 0..actions.len() {
+            if actions[k].taken.to_u64() != i + 1 { continue }
+            say_whole(mut out, k)
             out[head] += 16
         }
     }
@@ -936,7 +1050,7 @@ pub fn Reader.say_drafts(mut r: Reader, file: u32, mut out: Vec<u32>) needs { Di
     out.push((r.files[f].past.drafts.len().to_u32() << 4) | LIST)
     for i in 0..r.files[f].past.drafts.len() {
         let one = r.files[f].past.drafts[i].clone()
-        out.push((8 << 4) | LIST)
+        out.push((10 << 4) | LIST)
         say_name(mut out, one.end.name)
         say_text(mut out, STRING, one.title)
         say_when(mut out, one.when)
@@ -945,5 +1059,7 @@ pub fn Reader.say_drafts(mut r: Reader, file: u32, mut out: Vec<u32>) needs { Di
         say_name(mut out, one.before)
         r.say_actions(file, one.actions, mut out)?
         say_text(mut out, STRING, one.text)
+        say_layer(mut out, one.layer)
+        say_taken(one.taken, one.actions, mut out)
     }
 }

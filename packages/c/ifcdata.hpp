@@ -145,6 +145,64 @@ inline std::string json(std::string_view text) {
   return all + '"';
 }
 
+/// The values of a list in JSON. For an object these are each name, and after it its value.
+inline std::vector<std::string_view> parts(std::string_view json) {
+  std::vector<std::string_view> all;
+  size_t deep = 0, start = 1;
+  bool quoted = false;
+  for (size_t at = 0; at < json.size(); at++) {
+    const char one = json[at];
+    if (quoted) {
+      if (one == '\\') at++;
+      else quoted = one != '"';
+    } else if (one == '"') quoted = true;
+    else if (one == '[' || one == '{') deep++;
+    else if ((one == ',' || one == ':') && deep == 1) {
+      all.push_back(json.substr(start, at - start));
+      start = at + 1;
+    } else if ((one == ']' || one == '}') && --deep == 0 && at > start) all.push_back(json.substr(start, at - start));
+  }
+  return all;
+}
+
+/// The text of a string in JSON, or nothing for null.
+inline std::string text_of(std::string_view json) {
+  std::string all;
+  if (json.empty() || json[0] != '"') return all;
+  for (size_t at = 1; at + 1 < json.size(); at++) {
+    if (json[at] != '\\') {
+      all += json[at];
+      continue;
+    }
+    const char one = json[++at];
+    const auto place = std::string_view("bfnrt").find(one);
+    if (one == 'u') {
+      // the library has only control characters like this
+      all += static_cast<char>(std::stoul(std::string(json.substr(at + 1, 4)), nullptr, 16));
+      at += 4;
+    } else all += place == std::string_view::npos ? one : "\b\f\n\r\t"[place];
+  }
+  return all;
+}
+
+/// What the library says about one thing in JSON.
+struct Told {
+  std::unordered_map<std::string_view, std::string_view> all;
+
+  explicit Told(std::string_view json) {
+    const auto some = parts(json);
+    for (size_t i = 0; i + 1 < some.size(); i += 2) all.emplace(some[i].substr(1, some[i].size() - 2), some[i + 1]);
+  }
+  /// As JSON.
+  std::string_view operator[](std::string_view name) const {
+    const auto found = all.find(name);
+    return found == all.end() ? "null" : found->second;
+  }
+  std::string text(std::string_view name) const { return text_of((*this)[name]); }
+  /// 0 for null.
+  double number(std::string_view name) const { return (*this)[name] == "null" ? 0 : std::stod(std::string((*this)[name])); }
+};
+
 /// Whether a class is or is below the one with this name, in any case.
 inline bool is_a(const Class &one, std::string_view name) {
   for (const auto &above : one.above) {
@@ -309,6 +367,16 @@ struct Action {
   uint32_t edits;
 };
 
+/// A draft that is part of a version or of another draft, and who made it.
+struct TakenDraft {
+  std::string name;
+  std::string title;
+  std::string who;
+  std::chrono::system_clock::time_point when;
+  /// The positions of what it did in the actions there.
+  std::vector<uint32_t> actions;
+};
+
 /// A save that is in a file. The first `size` bytes of the file are this version of it.
 struct Version {
   uint64_t size;
@@ -320,6 +388,12 @@ struct Version {
   std::vector<Action> actions;
   /// The names that people gave it with name_version().
   std::vector<std::string> titles;
+  /// The name of the layer that it is of, or nothing for the base.
+  std::string layer;
+  /// Whether it says nothing of its own, and only makes the model what the layers say.
+  bool settles = false;
+  /// The drafts that were taken into it.
+  std::vector<TakenDraft> drafts;
 };
 
 /// Changes that are in the file, but not part of the model yet.
@@ -337,6 +411,62 @@ struct Draft {
   std::vector<Action> actions;
   /// What a program put there: a layer of USD, for example.
   std::string text;
+  /// The name of the layer that it is of, or nothing for the base.
+  std::string layer;
+  /// The drafts that were taken into it.
+  std::vector<TakenDraft> drafts;
+};
+
+/// What one person or one program is responsible for, above the base model and the layers that are weaker.
+struct Layer {
+  /// What no other layer has. It stays the same.
+  std::string name;
+  std::string title;
+  std::string owner;
+  /// Whether the model has what it says.
+  bool on;
+  /// What a program put there.
+  std::string text;
+};
+
+/// What a layer that is on says, and the model does not have.
+struct Covered {
+  /// The name of the layer that says it, or nothing for the base.
+  std::string layer;
+  /// The entity that it is about.
+  uint32_t id;
+  std::string type;
+  /// What of it, or nothing for that it is there. "ContainedInStructure" is the storey that it is in: such an inverse attribute has one value
+  /// here.
+  std::string attribute;
+  /// The id of the entity in the list that the attribute has, or 0 for the attribute as such.
+  uint32_t member;
+  /// "covered" if a stronger layer says something else, or "gone" if what it is about, or what it needs, is not there.
+  std::string why;
+  /// The name of the layer that does that, or nothing for the base.
+  std::string by;
+  /// Whether who did that had not seen it yet.
+  bool newer;
+  /// What the layer says, and what the model has, in JSON. It is null if that is no simple value. For a member without a GlobalId, such as a
+  /// property, these are its attributes that are not the same in both: {"NominalValue":{"type":"IfcLabel","value":"REI 90"}}, or null if it
+  /// is not there.
+  std::string value;
+  std::string shown;
+  std::string who;
+  std::chrono::system_clock::time_point when;
+};
+
+/// Something that a layer says: that an entity is there, what an attribute of it has, or that a list of it has a member.
+struct Said {
+  uint32_t id;
+  std::string type;
+  /// As in Covered.
+  std::string attribute;
+  uint32_t member;
+  /// The name of the version that said it.
+  std::string version;
+  std::string who;
+  std::chrono::system_clock::time_point when;
 };
 
 /// Something that others changed, and somebody here too.
@@ -376,6 +506,8 @@ struct Synced {
   /// How many saves came, and how many went.
   uint32_t received = 0;
   uint32_t sent = 0;
+  /// The ids of what these saves said, and a stronger layer says something else about: File::covered() has it.
+  std::vector<uint32_t> covered = {};
 };
 
 /// An .ifcdata that is open.
@@ -445,7 +577,9 @@ public:
     std::vector<Version> all;
     for (const auto &one : answer(IFCDATA_VERSIONS).items()) {
       const auto its = one.items();
-      all.push_back({static_cast<uint64_t>(its[0].number()), std::string(its[1].text()), std::string(its[3].text()), time(its[2]), actions(its[4]), {}});
+      const bool more = its.size() > 8;
+      all.push_back({static_cast<uint64_t>(its[0].number()), std::string(its[1].text()), std::string(its[3].text()), time(its[2]), actions(its[4]), {},
+                     more ? text(its[6]) : "", more && *its[7].logical(), more ? taken(its[8]) : std::vector<TakenDraft>()});
       for (const auto &title : its[5].items()) all.back().titles.emplace_back(title.text());
     }
     return all;
@@ -458,13 +592,14 @@ public:
   }
   /// Opens a version or a draft as a file of its own, to look at, by its name or by the one that somebody gave it. Without a name it is
   /// the file as it was before its first save. It cannot be saved.
-  File at(std::string_view version) const {
-    auto store = std::make_shared<detail::Store>(store_->owner);
-    store->file = static_cast<uint32_t>(answer(IFCDATA_OPEN, 0, 0, version).number());
-    return File(std::move(store));
+  File at(std::string_view version) const { return beside(answer(IFCDATA_OPEN, 0, 0, version)); }
+  /// Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history. In a file with
+  /// layers these and what each of them says are as in the version too, or with `only_layer` only what the current layer says. There what
+  /// is new is a save of its own first, and the next save() has it.
+  void go_back_to(std::string_view version, bool only_layer = false, std::string_view who = {}) const {
+    sign(who);
+    answer(IFCDATA_GO_BACK, only_layer, 0, version);
   }
-  /// Makes all as it was in a version. That is a change like any other, so what was there in between stays in the history.
-  void go_back_to(std::string_view version) const { answer(IFCDATA_GO_BACK, 0, 0, version); }
   /// What a version or a draft did, as JSON: see IFCDATA_EDITS.
   std::string edits(std::string_view version) const { return std::string(answer(IFCDATA_EDITS, 0, 0, version).text()); }
 
@@ -473,12 +608,14 @@ public:
     std::vector<Draft> all;
     for (const auto &one : answer(IFCDATA_DRAFTS).items()) {
       const auto its = one.items();
-      all.push_back({std::string(its[0].text()), std::string(its[1].text()), std::string(its[3].text()), time(its[2]), *its[4].logical(), std::string(its[5].text()), actions(its[6]), std::string(its[7].text())});
+      const bool more = its.size() > 9;
+      all.push_back({std::string(its[0].text()), std::string(its[1].text()), std::string(its[3].text()), time(its[2]), *its[4].logical(), std::string(its[5].text()), actions(its[6]), std::string(its[7].text()),
+                     more ? text(its[8]) : "", more ? taken(its[9]) : std::vector<TakenDraft>()});
     }
     return all;
   }
   /// Puts all that is new since the last save into a draft, and the model is as that save left it. Nobody else gets the draft until it
-  /// is shared. It gives its name. The next save() has it.
+  /// is shared. It is of the current layer. It gives its name. The next save() has it.
   std::string put_aside(std::string_view title, std::string_view text = {}, bool shared = false, std::string_view who = {}) const {
     sign(who);
     return std::string(answer(IFCDATA_PUT_ASIDE, 0, 0, "{\"title\":" + detail::json(title) + ",\"text\":" + detail::json(text) + ",\"shared\":" + (shared ? "true" : "false") + "}").text());
@@ -493,19 +630,100 @@ public:
     return std::string(answer(IFCDATA_PUT_ASIDE, 0, 0, said + "}").text());
   }
   /// Does the changes of a draft, on top of what the model has now. They are new since the last save then, and the save that has them
-  /// drops the draft. If somebody changed the same since, it gives the conflicts and does nothing.
+  /// drops the draft. If somebody changed the same since, it gives the conflicts and does nothing. The layer of the draft is the current
+  /// one then.
   Synced take(std::string_view draft, const Answers &answers = {}) const {
     const auto its = answer(IFCDATA_TAKE, 0, 0, "{\"name\":" + detail::json(draft) + said(answers) + "}").items();
-    return {conflicts(its[0]), pairs(its[1]), {}, 0, 0};
+    return {conflicts(its[0]), pairs(its[1]), {}, 0, 0, {}};
   }
   /// Takes a draft out of the file.
   void drop(std::string_view draft) const { answer(IFCDATA_DROP, 0, 0, draft); }
+
+  // What says a layer is its name, or its title if no other one has that, and nothing at all is the base.
+
+  /// The layers above the base, from the weakest to the strongest. If two of them say something about the same thing, the stronger one
+  /// counts.
+  std::vector<Layer> layers() const {
+    std::vector<Layer> all;
+    for (const auto &one : answer(IFCDATA_LAYERS).items()) {
+      const auto its = one.items();
+      all.push_back({std::string(its[0].text()), std::string(its[1].text()), std::string(its[2].text()), *its[3].logical(), std::string(its[4].text())});
+    }
+    return all;
+  }
+  /// Makes a layer directly above another one, or above all others. It is on, unless you say something else. What is new is a save of its
+  /// own first. It gives the name of the layer. The next save() has it.
+  std::string add_layer(std::string_view title, std::string_view owner = {}, std::optional<bool> on = {}, std::optional<std::string_view> above = {}, std::string_view text = {}, std::string_view who = {}) const {
+    return put_layer({}, title, owner, on, above, text, who);
+  }
+  /// Gives a layer what has a value: another title or owner, whether it is on, what it is directly above, or another text. The model is
+  /// what the layers say then. What is new is a save of its own first. The next save() has it.
+  void change_layer(std::string_view layer, std::optional<std::string_view> title, std::optional<std::string_view> owner = {}, std::optional<bool> on = {}, std::optional<std::string_view> above = {}, std::optional<std::string_view> text = {}, std::string_view who = {}) const {
+    put_layer(layer, title, owner, on, above, text, who);
+  }
+  /// Takes a layer out: the model has nothing of it any more. The versions from before still have it.
+  void drop_layer(std::string_view layer, std::string_view who = {}) const {
+    sign(who);
+    answer(IFCDATA_PUT_LAYER, 0, 0, "{\"name\":" + detail::json(layer) + ",\"dropped\":true}");
+  }
+  /// The current layer, or nothing for the base: what is changed from here on is of it. A file that opens starts with the base. If somebody
+  /// switches it off or takes it out, it stays the current one, but it is not on, and new changes cannot be saved. Then switch it on again,
+  /// or set another one, and they are of that.
+  std::optional<Layer> layer() const {
+    const auto name = text(answer(IFCDATA_LAYER));
+    if (name.empty()) return {};
+    for (auto &one : layers()) if (one.name == name) return one;
+    return Layer{name, {}, {}, false, {}};
+  }
+  /// Makes a layer that is on the current one. Save before that.
+  void set_layer(std::string_view layer) const { answer(IFCDATA_LAYER, 1, 0, layer); }
+  /// What layers that are on say, and the model does not have, because a stronger one says something else, or because what it needs is not
+  /// there. Nothing of it is lost. What is new shows in the model until the next save(), and is in here after it.
+  std::vector<Covered> covered() const {
+    std::vector<Covered> all;
+    const auto json = answer(IFCDATA_COVERED);
+    for (const auto one : detail::parts(json.text())) {
+      const detail::Told its(one);
+      all.push_back({its.text("layer"), static_cast<uint32_t>(its.number("id")), its.text("type"), its.text("attribute"), static_cast<uint32_t>(its.number("member")), its.text("why"), its.text("by"),
+                     its["newer"] == "true", std::string(its["value"]), std::string(its["shown"]), its.text("who"), time(its.number("when"))});
+    }
+    return all;
+  }
+  /// All that a layer says. What is new is in it after the next save().
+  std::vector<Said> says(std::string_view layer) const {
+    std::vector<Said> all;
+    const auto json = answer(IFCDATA_SAYS, 0, 0, layer);
+    for (const auto one : detail::parts(json.text())) {
+      const detail::Told its(one);
+      all.push_back({static_cast<uint32_t>(its.number("id")), its.text("type"), its.text("attribute"), static_cast<uint32_t>(its.number("member")), its.text("version"), its.text("who"), time(its.number("when"))});
+    }
+    return all;
+  }
+  /// Opens the model with only these layers on, as a file of its own, to look at. With none it is the base. It cannot be saved.
+  File look(const std::vector<std::string> &layers) const {
+    std::string names;
+    for (const auto &one : layers) names += (names.empty() ? "" : ",") + detail::json(one);
+    return beside(answer(IFCDATA_LOOK, 0, 0, "{\"layers\":[" + names + "]}"));
+  }
+  /// Takes back what a layer says about an attribute of an entity, or without an attribute all that it says about the entity. What a
+  /// weaker layer says counts then. With the id of a member it is only about that one in the list of the attribute: a property of a
+  /// property set, for example. If the layer made the entity, it is all or nothing. What is new is a save of its own first. The next
+  /// save() has it.
+  void forget(std::string_view layer, uint32_t id, std::string_view attribute = {}, uint32_t member = 0, std::string_view who = {}) const {
+    sign(who);
+    answer(IFCDATA_FORGET, 0, 0, "{\"layer\":" + detail::json(layer) + "," + part_of(id, attribute, member));
+  }
+  /// The current layer says what the model has there now, so a weaker one does not change it any more: an attribute of an entity, one member
+  /// of the list in it, or without an attribute that the entity is there. To set the value that is there already does not say that. It is a
+  /// change like any other: save() it.
+  void confirm(uint32_t id, std::string_view attribute = {}, uint32_t member = 0) const { answer(IFCDATA_CONFIRM, 0, 0, "{" + part_of(id, attribute, member)); }
 
   /// Brings this file, a copy, and a shared file together, and saves both. What others saved comes first, then what is new here goes on
   /// top of it. The shared file only gets more: what is in it stays as it is. If there is none, it is made. Without a path it is this
   /// file itself, which several programs have open.
   ///
-  /// If others changed the same as somebody here, it gives the conflicts and does nothing. Ask, and do it again with the answers.
+  /// If others changed the same in the same layer as somebody here, it gives the conflicts and does nothing. Ask, and do it again with the
+  /// answers. Between two layers it asks nothing: the stronger one counts.
   Synced sync(const std::filesystem::path &shared = {}, const Answers &answers = {}, std::string_view who = {}, std::chrono::system_clock::time_point when = std::chrono::system_clock::now()) const {
     sign(who, when);
     const auto name = shared.u8string();
@@ -514,7 +732,7 @@ public:
       return ifcdata_sync(store_->session, store_->file, detail::bytes(name), name.size(), detail::bytes(text), text.size(), out, room);
     })));
     const auto its = all.items();
-    Synced done{conflicts(its[0]), pairs(its[1]), numbers(its[3]), static_cast<uint32_t>(its[4].number()), static_cast<uint32_t>(its[5].number())};
+    Synced done{conflicts(its[0]), pairs(its[1]), numbers(its[3]), static_cast<uint32_t>(its[4].number()), static_cast<uint32_t>(its[5].number()), its.size() > 8 ? numbers(its[8]) : std::vector<uint32_t>()};
     auto rows = pairs(its[2]);
     if (!rows.empty()) store_->moves.push_back(std::move(rows));
     return done;
@@ -537,9 +755,15 @@ private:
     return ids.empty() ? "[]" : ids + "]";
   }
 
-  static std::chrono::system_clock::time_point time(const Value &when) {
-    return std::chrono::system_clock::time_point(std::chrono::milliseconds(when.is_null() ? 0 : static_cast<int64_t>(when.number())));
+  /// What of an entity, as the rest of an object in JSON.
+  static std::string part_of(uint32_t id, std::string_view attribute, uint32_t member) {
+    return "\"id\":" + std::to_string(id) + (attribute.empty() ? "" : ",\"attribute\":" + detail::json(attribute)) + (member == 0 ? "" : ",\"member\":" + std::to_string(member)) + "}";
   }
+
+  static std::chrono::system_clock::time_point time(double when) { return std::chrono::system_clock::time_point(std::chrono::milliseconds(static_cast<int64_t>(when))); }
+  static std::chrono::system_clock::time_point time(const Value &when) { return time(when.is_null() ? 0 : when.number()); }
+  /// Nothing for null.
+  static std::string text(const Value &one) { return one.is_null() ? std::string() : std::string(one.text()); }
   static std::vector<uint32_t> numbers(const Value &list) {
     std::vector<uint32_t> all;
     for (const auto &one : list.items()) all.push_back(static_cast<uint32_t>(one.number()));
@@ -559,9 +783,16 @@ private:
     }
     return all;
   }
+  static std::vector<TakenDraft> taken(const Value &list) {
+    std::vector<TakenDraft> all;
+    for (const auto &one : list.items()) {
+      const auto its = one.items();
+      all.push_back({std::string(its[0].text()), std::string(its[1].text()), std::string(its[2].text()), time(its[3]), numbers(its[4])});
+    }
+    return all;
+  }
   static std::vector<Conflict> conflicts(const Value &list) {
     std::vector<Conflict> all;
-    const auto text = [](const Value &one) { return one.is_null() ? std::string() : std::string(one.text()); };
     for (const auto &one : list.items()) {
       const auto its = one.items();
       all.push_back({static_cast<uint32_t>(its[0].number()), text(its[1]), text(its[2]), text(its[3]), text(its[4]), text(its[5]), time(its[6])});
@@ -580,6 +811,27 @@ private:
   void sign(std::string_view who, std::chrono::system_clock::time_point when = std::chrono::system_clock::now()) const {
     const auto since = std::chrono::duration_cast<std::chrono::milliseconds>(when.time_since_epoch()).count();
     answer(IFCDATA_SIGN, 0, 0, "{\"when\":" + std::to_string(since) + (who.empty() ? "" : ",\"who\":" + detail::json(who)) + "}");
+  }
+
+  /// Makes a layer, or changes the one with this name.
+  std::string put_layer(std::optional<std::string_view> name, std::optional<std::string_view> title, std::optional<std::string_view> owner, std::optional<bool> on, std::optional<std::string_view> above, std::optional<std::string_view> text, std::string_view who) const {
+    sign(who);
+    std::string said;
+    const auto say = [&](const char *what, std::string_view json) { (((said += said.empty() ? "{\"" : ",\"") += what) += "\":") += json; };
+    if (name) say("name", detail::json(*name));
+    if (title) say("title", detail::json(*title));
+    if (owner) say("owner", detail::json(*owner));
+    if (on) say("on", *on ? "true" : "false");
+    if (above) say("above", detail::json(*above));
+    if (text) say("text", detail::json(*text));
+    return std::string(answer(IFCDATA_PUT_LAYER, 0, 0, said + "}").text());
+  }
+
+  /// The file with the number in this answer, which shares the memory of this one.
+  File beside(const Value &number) const {
+    auto store = std::make_shared<detail::Store>(store_->owner);
+    store->file = static_cast<uint32_t>(number.number());
+    return File(std::move(store));
   }
 
   void transact(uint32_t how, std::string_view what, const std::vector<Entity> &about) const {
