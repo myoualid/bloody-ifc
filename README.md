@@ -24,6 +24,8 @@ is in memory and what is on the disk.
 **[See it at work](https://myoualid.github.io/bloody-ifc/demo/viewer/)** with a viewer, an `.ifcview` and as little of IfcOpenShell as
 possible: see 120 building sites at once, ask them, follow two years of work, change something, and write the `.ifc` again.
 Or drop your own `.ifc` files on it.
+**[Building Management System](https://myoualid.github.io/bloody-ifc/demo/bms/)**: a simulation of a building in use, with the IFC graph and
+a [Brick](https://brickschema.org) graph.
 **[Try it with your own model](https://myoualid.github.io/bloody-ifc/demo/)** in the browser. The model stays on your computer.
 **[Read the white paper](https://myoualid.github.io/bloody-ifc/whitepaper/)**: how `.ifcdata` streams a model, keeps its versions and lets many people work on it, what STEP and IFC have for this today, and how `.ifcview` and USD go with it. You can try a sync in it.
 
@@ -105,6 +107,7 @@ These are early versions, and the format can still change: keep the `.ifc` of ea
 | `packages/c/`, `packages/python/`, `packages/js/` | the package for each language |
 | `docs/` | the page that explains it |
 | `index.html` | the page to try it: it opens `viewer/` with your own models only |
+| `bms/` | the Building Management System: a simulation of a building in use, with the IFC graph and a Brick graph. [Its README](bms/README.md) says how it is made |
 | `whitepaper/` | the white paper, and the small house that it measures |
 | `viewer/` | the example with the viewer, its 121 models, and the parts of IfcOpenShell that it needs |
 

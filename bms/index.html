@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+This file was generated with the assistance of an AI coding tool.
+
+The desk of the people who run the Harbour Lab, an invented building. It joins an .ifcdata, a Brick graph and time series: README.md says how.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Harbour Lab, building management</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath fill='%23007a5a' d='M0 0h2v2H0zM3 3h2v2H3z'/%3E%3Cpath fill='%23b5c5c0' d='M0 3h2v2H0z'/%3E%3Cpath fill='%23d98c00' d='M3 0h2v2H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <a id="brand" href="https://myoualid.github.io/bloody-ifc/" aria-label="Bloody IFC" title="Bloody IFC"><svg viewBox="0 0 5 5" aria-hidden="true"><path fill="#007a5a" d="M0 0h2v2H0zM3 3h2v2H3z"/><path fill="#b5c5c0" d="M0 3h2v2H0z"/><path fill="#d98c00" d="M3 0h2v2H3z"/></svg></a>
+  <h1>Harbour Lab</h1>
+  <div id="clock"><output id="time"></output><span id="date"></span></div>
+  <div class="group" role="group" aria-label="How fast the day goes">
+    <button data-speed="0" title="Stop the clock" aria-label="Stop the clock"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z"/></svg></button>
+    <button data-speed="1" title="One minute goes by in a second">1 min/s</button>
+    <button data-speed="10" title="Ten minutes go by in a second">10 min/s</button>
+  </div>
+  <div id="facts"></div>
+  <button id="openSources">Sources</button>
+</header>
+
+<aside id="left">
+  <section aria-labelledby="needs"><h2 id="needs">Needs attention</h2><ul id="alarms" aria-live="polite"></ul></section>
+  <section id="lists">
+    <div class="tabs" role="tablist" aria-label="What the list shows"><button role="tab" id="tabRooms" aria-controls="list" data-list="rooms">Rooms</button><button role="tab" id="tabThings" aria-controls="list" data-list="things">Equipment</button></div>
+    <div id="list" role="tabpanel"></div>
+  </section>
+</aside>
+
+<main id="stage">
+  <canvas id="canvas" aria-label="The building in 3D. The lists have the same rooms and devices."></canvas>
+  <div id="tags"></div>
+  <div id="system" hidden></div>
+  <div id="tools">
+    <div class="group" role="group" aria-label="View"><button data-view="building">Building</button><button data-view="system">System</button></div>
+    <div class="group only3d" role="group" aria-label="What the colour of a room says"><button data-look="warmth">Temperature</button><button data-look="co2">CO₂</button><button data-look="air">Air</button></div>
+    <button id="lift" class="only3d" aria-pressed="true" title="Lift the storeys apart">Open</button>
+    <button id="trace" class="only3d" aria-pressed="false" title="Show only what comes to the selected thing and what goes from it">Connections</button>
+    <button id="home" class="only3d" title="Go back to the whole building">See all</button>
+  </div>
+  <div id="legend" class="only3d"></div>
+  <p id="state" role="status">Loading the building</p>
+</main>
+
+<aside id="panel" aria-label="Details"></aside>
+
+<footer id="day"></footer>
+
+<dialog id="sources" aria-labelledby="sourcesTitle"></dialog>
+<p id="toast" role="status"></p>
+</body>
+</html>

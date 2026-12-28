@@ -1,0 +1,1870 @@
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix lab: <https://example.org/harbour-lab#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rec: <https://w3id.org/rec#> .
+@prefix ref: <https://brickschema.org/schema/Brick/ref#> .
+@prefix unit: <http://qudt.org/vocab/unit/> .
+
+<https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV> a brick:Thermostat ;
+    rdfs:label "T-0.02" ;
+    brick:hasLocation lab:1ZvQ1RvcL5cxu6rr0scfhN ;
+    brick:hasPoint <https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Occupancy_Count_Sensor>,
+        <https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Target_Zone_Air_Temperature_Setpoint>,
+        <https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Zone_Air_Temperature_Sensor>,
+        <https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Zone_CO2_Level_Sensor> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "00f4HhtwD9$81unQh93LAV" ;
+            ref:ifcName "T-0.02" ] .
+
+lab:01xtda3K1B3fzWA6b57Bn8 a brick:Thermostat ;
+    rdfs:label "T-1.08" ;
+    brick:hasLocation lab:1_BynGP7P4q9whtIPjVWNs ;
+    brick:hasPoint lab:01xtda3K1B3fzWA6b57Bn8.Occupancy_Count_Sensor,
+        lab:01xtda3K1B3fzWA6b57Bn8.Target_Zone_Air_Temperature_Setpoint,
+        lab:01xtda3K1B3fzWA6b57Bn8.Zone_Air_Temperature_Sensor,
+        lab:01xtda3K1B3fzWA6b57Bn8.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "01xtda3K1B3fzWA6b57Bn8" ;
+            ref:ifcName "T-1.08" ] .
+
+lab:032zk5CGPCuxyPA1XJVAe5 a brick:Thermostat ;
+    rdfs:label "T-1.06" ;
+    brick:hasLocation <https://example.org/harbour-lab#0$XXWdGJnFzQ3z5v4hxVXQ> ;
+    brick:hasPoint lab:032zk5CGPCuxyPA1XJVAe5.Occupancy_Count_Sensor,
+        lab:032zk5CGPCuxyPA1XJVAe5.Target_Zone_Air_Temperature_Setpoint,
+        lab:032zk5CGPCuxyPA1XJVAe5.Zone_Air_Temperature_Sensor,
+        lab:032zk5CGPCuxyPA1XJVAe5.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "032zk5CGPCuxyPA1XJVAe5" ;
+            ref:ifcName "T-1.06" ] .
+
+<https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf> a brick:Thermostat ;
+    rdfs:label "T-0.08" ;
+    brick:hasLocation lab:2QZLFFgNz5pQaYbRmsc3iW ;
+    brick:hasPoint <https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Occupancy_Count_Sensor>,
+        <https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Target_Zone_Air_Temperature_Setpoint>,
+        <https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Zone_Air_Temperature_Sensor>,
+        <https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Zone_CO2_Level_Sensor> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "05GMNqZxD0LBYMPpb9$jhf" ;
+            ref:ifcName "T-0.08" ] .
+
+lab:0P7Hot9InFTwqEuUThXbpb a brick:Thermostat ;
+    rdfs:label "T-0.07" ;
+    brick:hasLocation lab:3Gh7kuX_1CChvk3iN7ADGW ;
+    brick:hasPoint lab:0P7Hot9InFTwqEuUThXbpb.Occupancy_Count_Sensor,
+        lab:0P7Hot9InFTwqEuUThXbpb.Target_Zone_Air_Temperature_Setpoint,
+        lab:0P7Hot9InFTwqEuUThXbpb.Zone_Air_Temperature_Sensor,
+        lab:0P7Hot9InFTwqEuUThXbpb.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0P7Hot9InFTwqEuUThXbpb" ;
+            ref:ifcName "T-0.07" ] .
+
+lab:0fAohcpHr6q8JPDORKl8s1 a brick:Hot_Water_System ;
+    rdfs:label "Hot water" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0fAohcpHr6q8JPDORKl8s1" ;
+            ref:ifcName "Hot water" ] ;
+    rec:includes lab:090iUKz_L4CAUe2Lz_lmrL,
+        lab:0VcFl8amX52QyR0lZUE4P1,
+        lab:0_b2wDIlLBkem5gmj8rLkF,
+        lab:0dSK7c9I5BQhATetYH7Gmk,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M>,
+        lab:0n2vYMunLCVvweNQ5c6Esn,
+        lab:0scnBu5yD6KfiKYUyDb5AF,
+        lab:1S3hAcK7r3yOXBYCTVDkQz,
+        lab:20xe9Nmt90bwzAEd8K7MsG,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN>,
+        lab:2jUm1dExnEWxtIz37fw875,
+        lab:2mt5PMHTj8lxT_7TnGurhX,
+        lab:3FHj9y6hP8OQO7mIRPoXSQ,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO>,
+        lab:3vQHX4otzE8QurK3FdIhen .
+
+lab:0qS9wambvCIPiajfTLTeAg a brick:Air_System ;
+    rdfs:label "Supply air" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0qS9wambvCIPiajfTLTeAg" ;
+            ref:ifcName "Supply air" ] ;
+    rec:includes lab:090iUKz_L4CAUe2Lz_lmrL,
+        lab:0VcFl8amX52QyR0lZUE4P1,
+        lab:0_b2wDIlLBkem5gmj8rLkF,
+        lab:0dSK7c9I5BQhATetYH7Gmk,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M>,
+        lab:0n2vYMunLCVvweNQ5c6Esn,
+        lab:20xe9Nmt90bwzAEd8K7MsG,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN>,
+        lab:2jUm1dExnEWxtIz37fw875,
+        lab:2mt5PMHTj8lxT_7TnGurhX,
+        lab:3ARrO9yELELB6UyUsLvHBW,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO>,
+        lab:3vQHX4otzE8QurK3FdIhen .
+
+lab:2AlNelVjf58fiDM6ahIvyi a rec:Room ;
+    rdfs:label "Plant room" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2AlNelVjf58fiDM6ahIvyi" ;
+            ref:ifcName "0.05" ] .
+
+<https://example.org/harbour-lab#2KxLWS3DTBAwNKKu2$bBcX> a rec:Room ;
+    rdfs:label "Server room" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2KxLWS3DTBAwNKKu2$bBcX" ;
+            ref:ifcName "0.06" ] .
+
+lab:2aAEI3Qwn0zxl0Bz2HHQ5o a brick:Chilled_Water_System ;
+    rdfs:label "Chilled water" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2aAEI3Qwn0zxl0Bz2HHQ5o" ;
+            ref:ifcName "Chilled water" ] ;
+    rec:includes lab:1kyKwWPIT1SOevq6p_6qoc,
+        <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD>,
+        <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj> .
+
+lab:2bSIMuzyr7VflMQlUihPGN a brick:Thermostat ;
+    rdfs:label "T-1.03" ;
+    brick:hasLocation lab:185CRem712PAWkXlZ23esO ;
+    brick:hasPoint lab:2bSIMuzyr7VflMQlUihPGN.Occupancy_Count_Sensor,
+        lab:2bSIMuzyr7VflMQlUihPGN.Target_Zone_Air_Temperature_Setpoint,
+        lab:2bSIMuzyr7VflMQlUihPGN.Zone_Air_Temperature_Sensor,
+        lab:2bSIMuzyr7VflMQlUihPGN.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2bSIMuzyr7VflMQlUihPGN" ;
+            ref:ifcName "T-1.03" ] .
+
+lab:2cwNw7EoL0v8gzgRQhMou7 a brick:Electrical_System ;
+    rdfs:label "Electricity" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2cwNw7EoL0v8gzgRQhMou7" ;
+            ref:ifcName "Electricity" ] ;
+    rec:includes lab:0XzcQ0UPr4kvbgGgyCiNJp,
+        lab:1ezZ15rrP5sREDdkZitL56,
+        lab:1sBXXgjPT1lAZCk3mKkEpA,
+        lab:26LwVRUGXBaOFPBKvf2XPb,
+        lab:2dKicNZdHBDfMGpHd933NX,
+        lab:2pJVdngOf4q9f3cVc6RzNa,
+        lab:3pcIxLknbE4Bs61PGrdEoX .
+
+<https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1> a brick:Thermostat ;
+    rdfs:label "T-0.03" ;
+    brick:hasLocation lab:0tLm6_XvLCjRVbO36ZSfMP ;
+    brick:hasPoint <https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Occupancy_Count_Sensor>,
+        <https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Target_Zone_Air_Temperature_Setpoint>,
+        <https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Zone_Air_Temperature_Sensor>,
+        <https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Zone_CO2_Level_Sensor> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2w$GAfP1X61BuqaiKIfvJ1" ;
+            ref:ifcName "T-0.03" ] .
+
+lab:30Nft2kmb4rOCBaSOFiTmy a brick:Weather_Station ;
+    rdfs:label "WS-1" ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    brick:hasPoint lab:30Nft2kmb4rOCBaSOFiTmy.Outside_Air_Temperature_Sensor,
+        lab:30Nft2kmb4rOCBaSOFiTmy.Solar_Irradiance_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "30Nft2kmb4rOCBaSOFiTmy" ;
+            ref:ifcName "WS-1" ] .
+
+lab:33SGB2ocbE1wkYvGJcZHNR a brick:Thermostat ;
+    rdfs:label "T-1.05" ;
+    brick:hasLocation lab:15zkOFobrDe8kZQDcg8gmB ;
+    brick:hasPoint lab:33SGB2ocbE1wkYvGJcZHNR.Occupancy_Count_Sensor,
+        lab:33SGB2ocbE1wkYvGJcZHNR.Target_Zone_Air_Temperature_Setpoint,
+        lab:33SGB2ocbE1wkYvGJcZHNR.Zone_Air_Temperature_Sensor,
+        lab:33SGB2ocbE1wkYvGJcZHNR.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "33SGB2ocbE1wkYvGJcZHNR" ;
+            ref:ifcName "T-1.05" ] .
+
+lab:3ETFBqCO1FSOSnWKgTTESM a brick:Thermostat ;
+    rdfs:label "T-1.02" ;
+    brick:hasLocation <https://example.org/harbour-lab#2w6A7A0$9CYfz_hdvfWWeu> ;
+    brick:hasPoint lab:3ETFBqCO1FSOSnWKgTTESM.Occupancy_Count_Sensor,
+        lab:3ETFBqCO1FSOSnWKgTTESM.Target_Zone_Air_Temperature_Setpoint,
+        lab:3ETFBqCO1FSOSnWKgTTESM.Zone_Air_Temperature_Sensor,
+        lab:3ETFBqCO1FSOSnWKgTTESM.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3ETFBqCO1FSOSnWKgTTESM" ;
+            ref:ifcName "T-1.02" ] .
+
+lab:3IbRjMl8D5wAQqYIeiI_yQ a brick:Thermostat ;
+    rdfs:label "T-0.01" ;
+    brick:hasLocation lab:3kA3mUgFLAnPUlgwRdtLxj ;
+    brick:hasPoint lab:3IbRjMl8D5wAQqYIeiI_yQ.Occupancy_Count_Sensor,
+        lab:3IbRjMl8D5wAQqYIeiI_yQ.Target_Zone_Air_Temperature_Setpoint,
+        lab:3IbRjMl8D5wAQqYIeiI_yQ.Zone_Air_Temperature_Sensor,
+        lab:3IbRjMl8D5wAQqYIeiI_yQ.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3IbRjMl8D5wAQqYIeiI_yQ" ;
+            ref:ifcName "T-0.01" ] .
+
+lab:3NkF5XUKb9z85LGhFey7rK a brick:Thermostat ;
+    rdfs:label "T-1.07" ;
+    brick:hasLocation <https://example.org/harbour-lab#3otwFrNE586eR8Obom$AOg> ;
+    brick:hasPoint lab:3NkF5XUKb9z85LGhFey7rK.Occupancy_Count_Sensor,
+        lab:3NkF5XUKb9z85LGhFey7rK.Target_Zone_Air_Temperature_Setpoint,
+        lab:3NkF5XUKb9z85LGhFey7rK.Zone_Air_Temperature_Sensor,
+        lab:3NkF5XUKb9z85LGhFey7rK.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3NkF5XUKb9z85LGhFey7rK" ;
+            ref:ifcName "T-1.07" ] .
+
+lab:3y12FzzKD7owKSQ5bvFTFq a brick:Thermostat ;
+    rdfs:label "T-1.01" ;
+    brick:hasLocation lab:0_vuUB9MnBnQfYJGThemkN ;
+    brick:hasPoint lab:3y12FzzKD7owKSQ5bvFTFq.Occupancy_Count_Sensor,
+        lab:3y12FzzKD7owKSQ5bvFTFq.Target_Zone_Air_Temperature_Setpoint,
+        lab:3y12FzzKD7owKSQ5bvFTFq.Zone_Air_Temperature_Sensor,
+        lab:3y12FzzKD7owKSQ5bvFTFq.Zone_CO2_Level_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3y12FzzKD7owKSQ5bvFTFq" ;
+            ref:ifcName "T-1.01" ] .
+
+<https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Occupancy_Count_Sensor> a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.02/occupancy_count_sensor" ] .
+
+<https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Target_Zone_Air_Temperature_Setpoint> a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.02/target_zone_air_temperature_setpoint" ] .
+
+<https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Zone_Air_Temperature_Sensor> a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.02/zone_air_temperature_sensor" ] .
+
+<https://example.org/harbour-lab#00f4HhtwD9$81unQh93LAV.Zone_CO2_Level_Sensor> a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.02/zone_co2_level_sensor" ] .
+
+lab:01xtda3K1B3fzWA6b57Bn8.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.08/occupancy_count_sensor" ] .
+
+lab:01xtda3K1B3fzWA6b57Bn8.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.08/target_zone_air_temperature_setpoint" ] .
+
+lab:01xtda3K1B3fzWA6b57Bn8.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.08/zone_air_temperature_sensor" ] .
+
+lab:01xtda3K1B3fzWA6b57Bn8.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.08/zone_co2_level_sensor" ] .
+
+lab:032zk5CGPCuxyPA1XJVAe5.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.06/occupancy_count_sensor" ] .
+
+lab:032zk5CGPCuxyPA1XJVAe5.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.06/target_zone_air_temperature_setpoint" ] .
+
+lab:032zk5CGPCuxyPA1XJVAe5.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.06/zone_air_temperature_sensor" ] .
+
+lab:032zk5CGPCuxyPA1XJVAe5.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.06/zone_co2_level_sensor" ] .
+
+<https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Occupancy_Count_Sensor> a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.08/occupancy_count_sensor" ] .
+
+<https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Target_Zone_Air_Temperature_Setpoint> a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.08/target_zone_air_temperature_setpoint" ] .
+
+<https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Zone_Air_Temperature_Sensor> a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.08/zone_air_temperature_sensor" ] .
+
+<https://example.org/harbour-lab#05GMNqZxD0LBYMPpb9$jhf.Zone_CO2_Level_Sensor> a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.08/zone_co2_level_sensor" ] .
+
+lab:05e8UFJTrC79NkrfyUifjo a rec:HVACZone ;
+    rdfs:label "Workshop" ;
+    brick:hasPart lab:0tLm6_XvLCjRVbO36ZSfMP ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "05e8UFJTrC79NkrfyUifjo" ;
+            ref:ifcName "Zone 0.03" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.02/damper_position_command" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.02/damper_position_sensor" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.02/reheat_command" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.02/supply_air_flow_sensor" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.02/supply_air_flow_setpoint" ] .
+
+<https://example.org/harbour-lab#0EhyAD7EfC$x3Xoh1VHQsU> a rec:HVACZone ;
+    rdfs:label "Laboratory" ;
+    brick:hasPart lab:185CRem712PAWkXlZ23esO ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0EhyAD7EfC$x3Xoh1VHQsU" ;
+            ref:ifcName "Zone 1.03" ] .
+
+lab:0P7Hot9InFTwqEuUThXbpb.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.07/occupancy_count_sensor" ] .
+
+lab:0P7Hot9InFTwqEuUThXbpb.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.07/target_zone_air_temperature_setpoint" ] .
+
+lab:0P7Hot9InFTwqEuUThXbpb.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.07/zone_air_temperature_sensor" ] .
+
+lab:0P7Hot9InFTwqEuUThXbpb.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.07/zone_co2_level_sensor" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.07/damper_position_command" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.07/damper_position_sensor" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.07/reheat_command" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.07/supply_air_flow_sensor" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.07/supply_air_flow_setpoint" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.03/damper_position_command" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.03/damper_position_sensor" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.03/reheat_command" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.03/supply_air_flow_sensor" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.03/supply_air_flow_setpoint" ] .
+
+lab:0ans37MqXEOwgMkj9HBPmI a rec:HVACZone ;
+    rdfs:label "Reception" ;
+    brick:hasPart lab:1gQdhMWW1498fTOyECq9Iu,
+        lab:3kA3mUgFLAnPUlgwRdtLxj ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0ans37MqXEOwgMkj9HBPmI" ;
+            ref:ifcName "Zone 0.01" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.08/damper_position_command" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.08/damper_position_sensor" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.08/reheat_command" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.08/supply_air_flow_sensor" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.08/supply_air_flow_setpoint" ] .
+
+lab:0eGde7x6z9owjHcyKIqTQ5 a rec:HVACZone ;
+    rdfs:label "Finance" ;
+    brick:hasPart lab:15zkOFobrDe8kZQDcg8gmB ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0eGde7x6z9owjHcyKIqTQ5" ;
+            ref:ifcName "Zone 1.05" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Damper_Position_Command> a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.05/damper_position_command" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Damper_Position_Sensor> a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.05/damper_position_sensor" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Reheat_Command> a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.05/reheat_command" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Supply_Air_Flow_Sensor> a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.05/supply_air_flow_sensor" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Supply_Air_Flow_Setpoint> a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.05/supply_air_flow_setpoint" ] .
+
+lab:0fc0FP7Ej5iwnDupv4nudi a rec:HVACZone ;
+    rdfs:label "Meeting room Oak" ;
+    brick:hasPart lab:2QZLFFgNz5pQaYbRmsc3iW ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0fc0FP7Ej5iwnDupv4nudi" ;
+            ref:ifcName "Zone 0.08" ] .
+
+lab:0fcvWRXf57C8arj5DncMho a rec:HVACZone ;
+    rdfs:label "Training room" ;
+    brick:hasPart lab:1_BynGP7P4q9whtIPjVWNs ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0fcvWRXf57C8arj5DncMho" ;
+            ref:ifcName "Zone 1.08" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.07/damper_position_command" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.07/damper_position_sensor" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.07/reheat_command" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.07/supply_air_flow_sensor" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.07/supply_air_flow_setpoint" ] .
+
+lab:0scnBu5yD6KfiKYUyDb5AF.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-2/electric_power_sensor" ] .
+
+lab:0scnBu5yD6KfiKYUyDb5AF.Hot_Water_Flow_Sensor a brick:Hot_Water_Flow_Sensor ;
+    rdfs:label "Water" ;
+    brick:hasUnit unit:L-PER-SEC ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-2/hot_water_flow_sensor" ] .
+
+lab:0scnBu5yD6KfiKYUyDb5AF.On_Off_Command a brick:On_Off_Command ;
+    rdfs:label "Switched on" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-2/on_off_command" ] .
+
+lab:0scnBu5yD6KfiKYUyDb5AF.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-2/on_off_status" ] .
+
+lab:0x65CrEen67Rgjsc3Bi5oM a rec:HVACZone ;
+    rdfs:label "Café" ;
+    brick:hasPart lab:1ZvQ1RvcL5cxu6rr0scfhN ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0x65CrEen67Rgjsc3Bi5oM" ;
+            ref:ifcName "Zone 0.02" ] .
+
+<https://example.org/harbour-lab#15AtnT1ErA$w9fwePIsn0H.Filter_Differential_Pressure_Sensor> a brick:Filter_Differential_Pressure_Sensor ;
+    rdfs:label "Pressure drop" ;
+    brick:hasUnit unit:PA ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "air-filter/filter_differential_pressure_sensor" ] .
+
+<https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO.Heating_Command> a brick:Heating_Command ;
+    rdfs:label "Valve" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "heating-coil/heating_command" ] .
+
+lab:1PzMqXQY55HOWuqqPx_1er.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "heat-recovery-wheel/on_off_status" ] .
+
+lab:1QJguNIq54v8xtIM_37vo6 a brick:Fan ;
+    rdfs:label "Condenser fan 2" ;
+    brick:hasPoint lab:1QJguNIq54v8xtIM_37vo6.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1QJguNIq54v8xtIM_37vo6" ;
+            ref:ifcName "Condenser fan 2" ] .
+
+lab:1QJguNIq54v8xtIM_37vo6.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "condenser-fan-2/on_off_status" ] .
+
+lab:1S3hAcK7r3yOXBYCTVDkQz.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-1/electric_power_sensor" ] .
+
+lab:1S3hAcK7r3yOXBYCTVDkQz.Hot_Water_Flow_Sensor a brick:Hot_Water_Flow_Sensor ;
+    rdfs:label "Water" ;
+    brick:hasUnit unit:L-PER-SEC ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-1/hot_water_flow_sensor" ] .
+
+lab:1S3hAcK7r3yOXBYCTVDkQz.On_Off_Command a brick:On_Off_Command ;
+    rdfs:label "Switched on" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-1/on_off_command" ] .
+
+lab:1S3hAcK7r3yOXBYCTVDkQz.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "hwp-1/on_off_status" ] .
+
+lab:1ezZ15rrP5sREDdkZitL56 a brick:PV_Panel ;
+    rdfs:label "PV-3" ;
+    brick:feeds lab:26LwVRUGXBaOFPBKvf2XPb ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1ezZ15rrP5sREDdkZitL56" ;
+            ref:ifcName "PV-3" ] .
+
+lab:1gQdhMWW1498fTOyECq9Iu a rec:Room ;
+    rdfs:label "Corridor, ground floor" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1gQdhMWW1498fTOyECq9Iu" ;
+            ref:ifcName "0.04" ] .
+
+lab:1hdAFatfr72OOToo7cUdbg a rec:Room ;
+    rdfs:label "Corridor, first floor" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1hdAFatfr72OOToo7cUdbg" ;
+            ref:ifcName "1.04" ] .
+
+lab:1kyKwWPIT1SOevq6p_6qoc a brick:Chiller ;
+    rdfs:label "CH-1" ;
+    brick:feeds <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD>,
+        <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj> ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    brick:hasPart lab:1QJguNIq54v8xtIM_37vo6,
+        lab:3YJlHrngXEbRb85nYx6ei9 ;
+    brick:hasPoint lab:1kyKwWPIT1SOevq6p_6qoc.Electric_Power_Sensor,
+        lab:1kyKwWPIT1SOevq6p_6qoc.Leaving_Chilled_Water_Temperature_Sensor,
+        lab:1kyKwWPIT1SOevq6p_6qoc.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1kyKwWPIT1SOevq6p_6qoc" ;
+            ref:ifcName "CH-1" ] .
+
+lab:1kyKwWPIT1SOevq6p_6qoc.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ch-1/electric_power_sensor" ] .
+
+lab:1kyKwWPIT1SOevq6p_6qoc.Leaving_Chilled_Water_Temperature_Sensor a brick:Leaving_Chilled_Water_Temperature_Sensor ;
+    rdfs:label "Water out" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ch-1/leaving_chilled_water_temperature_sensor" ] .
+
+lab:1kyKwWPIT1SOevq6p_6qoc.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ch-1/on_off_status" ] .
+
+lab:1mDWadQyP36OGcwA08wmlm a rec:HVACZone ;
+    rdfs:label "Quiet room" ;
+    brick:hasPart <https://example.org/harbour-lab#0$XXWdGJnFzQ3z5v4hxVXQ> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1mDWadQyP36OGcwA08wmlm" ;
+            ref:ifcName "Zone 1.06" ] .
+
+<https://example.org/harbour-lab#1mL76tJoT6HP4$p7nVcIgK> a brick:Outside_Damper ;
+    rdfs:label "Outside air damper" ;
+    brick:feeds <https://example.org/harbour-lab#15AtnT1ErA$w9fwePIsn0H> ;
+    brick:hasPoint <https://example.org/harbour-lab#1mL76tJoT6HP4$p7nVcIgK.Damper_Position_Command> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1mL76tJoT6HP4$p7nVcIgK" ;
+            ref:ifcName "Outside air damper" ] .
+
+<https://example.org/harbour-lab#1mL76tJoT6HP4$p7nVcIgK.Damper_Position_Command> a brick:Damper_Position_Command ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "outside-air-damper/damper_position_command" ] .
+
+lab:1sBXXgjPT1lAZCk3mKkEpA a brick:Building_Electrical_Meter ;
+    rdfs:label "EM-1" ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:1sBXXgjPT1lAZCk3mKkEpA.Electric_Power_Sensor ;
+    brick:meters lab:0mdMjvbbvACfhaHL220UAz ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1sBXXgjPT1lAZCk3mKkEpA" ;
+            ref:ifcName "EM-1" ] .
+
+lab:1sBXXgjPT1lAZCk3mKkEpA.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "em-1/electric_power_sensor" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.01/damper_position_command" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.01/damper_position_sensor" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.01/reheat_command" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.01/supply_air_flow_sensor" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.01/supply_air_flow_setpoint" ] .
+
+lab:26LwVRUGXBaOFPBKvf2XPb.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "inv-1/electric_power_sensor" ] .
+
+lab:26R2F5Mt1F58SM5B8kzYvx.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "exhaust-air-damper/damper_position_command" ] .
+
+<https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.Chilled_Water_Flow_Sensor> a brick:Chilled_Water_Flow_Sensor ;
+    rdfs:label "Water" ;
+    brick:hasUnit unit:L-PER-SEC ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-1/chilled_water_flow_sensor" ] .
+
+<https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.Electric_Power_Sensor> a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-1/electric_power_sensor" ] .
+
+<https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.On_Off_Command> a brick:On_Off_Command ;
+    rdfs:label "Switched on" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-1/on_off_command" ] .
+
+<https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.On_Off_Status> a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-1/on_off_status" ] .
+
+lab:2BmagzJEP4Iu9Gz4OJIKgF a rec:HVACZone ;
+    rdfs:label "Meeting room Elm" ;
+    brick:hasPart lab:3Gh7kuX_1CChvk3iN7ADGW ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2BmagzJEP4Iu9Gz4OJIKgF" ;
+            ref:ifcName "Zone 0.07" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Damper_Position_Command> a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.08/damper_position_command" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Damper_Position_Sensor> a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.08/damper_position_sensor" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Reheat_Command> a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.08/reheat_command" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Supply_Air_Flow_Sensor> a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.08/supply_air_flow_sensor" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Supply_Air_Flow_Setpoint> a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.08/supply_air_flow_setpoint" ] .
+
+lab:2O7O25KbPD3AT04CVdjxZ8.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "supply-fan/electric_power_sensor" ] .
+
+lab:2O7O25KbPD3AT04CVdjxZ8.Fan_Speed_Command a brick:Fan_Speed_Command ;
+    rdfs:label "Speed" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "supply-fan/fan_speed_command" ] .
+
+lab:2O7O25KbPD3AT04CVdjxZ8.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "supply-fan/on_off_status" ] .
+
+lab:2bSIMuzyr7VflMQlUihPGN.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.03/occupancy_count_sensor" ] .
+
+lab:2bSIMuzyr7VflMQlUihPGN.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.03/target_zone_air_temperature_setpoint" ] .
+
+lab:2bSIMuzyr7VflMQlUihPGN.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.03/zone_air_temperature_sensor" ] .
+
+lab:2bSIMuzyr7VflMQlUihPGN.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.03/zone_co2_level_sensor" ] .
+
+lab:2dKicNZdHBDfMGpHd933NX a brick:CRAC ;
+    rdfs:label "CRAC-1" ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:2dKicNZdHBDfMGpHd933NX.Electric_Power_Sensor,
+        lab:2dKicNZdHBDfMGpHd933NX.On_Off_Status,
+        lab:2dKicNZdHBDfMGpHd933NX.Return_Air_Temperature_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2dKicNZdHBDfMGpHd933NX" ;
+            ref:ifcName "CRAC-1" ] .
+
+lab:2dKicNZdHBDfMGpHd933NX.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "crac-1/electric_power_sensor" ] .
+
+lab:2dKicNZdHBDfMGpHd933NX.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "crac-1/on_off_status" ] .
+
+lab:2dKicNZdHBDfMGpHd933NX.Return_Air_Temperature_Sensor a brick:Return_Air_Temperature_Sensor ;
+    rdfs:label "Room air" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "crac-1/return_air_temperature_sensor" ] .
+
+lab:2jUm1dExnEWxtIz37fw875.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.02/damper_position_command" ] .
+
+lab:2jUm1dExnEWxtIz37fw875.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.02/damper_position_sensor" ] .
+
+lab:2jUm1dExnEWxtIz37fw875.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.02/reheat_command" ] .
+
+lab:2jUm1dExnEWxtIz37fw875.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.02/supply_air_flow_sensor" ] .
+
+lab:2jUm1dExnEWxtIz37fw875.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.02/supply_air_flow_setpoint" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.03/damper_position_command" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.03/damper_position_sensor" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.03/reheat_command" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.03/supply_air_flow_sensor" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-0.03/supply_air_flow_setpoint" ] .
+
+lab:2pJVdngOf4q9f3cVc6RzNa a brick:PV_Panel ;
+    rdfs:label "PV-2" ;
+    brick:feeds lab:26LwVRUGXBaOFPBKvf2XPb ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2pJVdngOf4q9f3cVc6RzNa" ;
+            ref:ifcName "PV-2" ] .
+
+<https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Occupancy_Count_Sensor> a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.03/occupancy_count_sensor" ] .
+
+<https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Target_Zone_Air_Temperature_Setpoint> a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.03/target_zone_air_temperature_setpoint" ] .
+
+<https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Zone_Air_Temperature_Sensor> a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.03/zone_air_temperature_sensor" ] .
+
+<https://example.org/harbour-lab#2w$GAfP1X61BuqaiKIfvJ1.Zone_CO2_Level_Sensor> a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.03/zone_co2_level_sensor" ] .
+
+lab:30Nft2kmb4rOCBaSOFiTmy.Outside_Air_Temperature_Sensor a brick:Outside_Air_Temperature_Sensor ;
+    rdfs:label "Outside" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ws-1/outside_air_temperature_sensor" ] .
+
+lab:30Nft2kmb4rOCBaSOFiTmy.Solar_Irradiance_Sensor a brick:Solar_Irradiance_Sensor ;
+    rdfs:label "Sun" ;
+    brick:hasUnit unit:W-PER-M2 ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ws-1/solar_irradiance_sensor" ] .
+
+lab:32yHdgyyb2tfS19JU9WVp3 a brick:Return_Fan ;
+    rdfs:label "Return fan" ;
+    brick:feeds lab:1PzMqXQY55HOWuqqPx_1er ;
+    brick:hasPoint lab:32yHdgyyb2tfS19JU9WVp3.Electric_Power_Sensor,
+        lab:32yHdgyyb2tfS19JU9WVp3.Fan_Speed_Command,
+        lab:32yHdgyyb2tfS19JU9WVp3.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "32yHdgyyb2tfS19JU9WVp3" ;
+            ref:ifcName "Return fan" ] .
+
+lab:32yHdgyyb2tfS19JU9WVp3.Electric_Power_Sensor a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "return-fan/electric_power_sensor" ] .
+
+lab:32yHdgyyb2tfS19JU9WVp3.Fan_Speed_Command a brick:Fan_Speed_Command ;
+    rdfs:label "Speed" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "return-fan/fan_speed_command" ] .
+
+lab:32yHdgyyb2tfS19JU9WVp3.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "return-fan/on_off_status" ] .
+
+lab:33SGB2ocbE1wkYvGJcZHNR.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.05/occupancy_count_sensor" ] .
+
+lab:33SGB2ocbE1wkYvGJcZHNR.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.05/target_zone_air_temperature_setpoint" ] .
+
+lab:33SGB2ocbE1wkYvGJcZHNR.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.05/zone_air_temperature_sensor" ] .
+
+lab:33SGB2ocbE1wkYvGJcZHNR.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.05/zone_co2_level_sensor" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW a brick:AHU ;
+    rdfs:label "AHU-1" ;
+    brick:feeds lab:090iUKz_L4CAUe2Lz_lmrL,
+        lab:0VcFl8amX52QyR0lZUE4P1,
+        lab:0_b2wDIlLBkem5gmj8rLkF,
+        lab:0dSK7c9I5BQhATetYH7Gmk,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M>,
+        lab:0n2vYMunLCVvweNQ5c6Esn,
+        lab:20xe9Nmt90bwzAEd8K7MsG,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN>,
+        lab:2jUm1dExnEWxtIz37fw875,
+        lab:2mt5PMHTj8lxT_7TnGurhX,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO>,
+        lab:3vQHX4otzE8QurK3FdIhen ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    brick:hasPart <https://example.org/harbour-lab#15AtnT1ErA$w9fwePIsn0H>,
+        <https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO>,
+        lab:1PzMqXQY55HOWuqqPx_1er,
+        <https://example.org/harbour-lab#1mL76tJoT6HP4$p7nVcIgK>,
+        lab:26R2F5Mt1F58SM5B8kzYvx,
+        lab:2O7O25KbPD3AT04CVdjxZ8,
+        lab:32yHdgyyb2tfS19JU9WVp3,
+        <https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk> ;
+    brick:hasPoint lab:3ARrO9yELELB6UyUsLvHBW.Return_Air_Temperature_Sensor,
+        lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Flow_Sensor,
+        lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Static_Pressure_Sensor,
+        lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Temperature_Sensor,
+        lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Temperature_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3ARrO9yELELB6UyUsLvHBW" ;
+            ref:ifcName "AHU-1" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW.Return_Air_Temperature_Sensor a brick:Return_Air_Temperature_Sensor ;
+    rdfs:label "Return air" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ahu-1/return_air_temperature_sensor" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ahu-1/supply_air_flow_sensor" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Static_Pressure_Sensor a brick:Supply_Air_Static_Pressure_Sensor ;
+    rdfs:label "Duct pressure" ;
+    brick:hasUnit unit:PA ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ahu-1/supply_air_static_pressure_sensor" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Temperature_Sensor a brick:Supply_Air_Temperature_Sensor ;
+    rdfs:label "Supply air" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ahu-1/supply_air_temperature_sensor" ] .
+
+lab:3ARrO9yELELB6UyUsLvHBW.Supply_Air_Temperature_Setpoint a brick:Supply_Air_Temperature_Setpoint ;
+    rdfs:label "Supply air wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "ahu-1/supply_air_temperature_setpoint" ] .
+
+<https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.Chilled_Water_Flow_Sensor> a brick:Chilled_Water_Flow_Sensor ;
+    rdfs:label "Water" ;
+    brick:hasUnit unit:L-PER-SEC ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-2/chilled_water_flow_sensor" ] .
+
+<https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.Electric_Power_Sensor> a brick:Electric_Power_Sensor ;
+    rdfs:label "Power" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-2/electric_power_sensor" ] .
+
+<https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.On_Off_Command> a brick:On_Off_Command ;
+    rdfs:label "Switched on" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-2/on_off_command" ] .
+
+<https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.On_Off_Status> a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "chwp-2/on_off_status" ] .
+
+lab:3BDvn_NiH5LORnlP1tnr2l a rec:HVACZone ;
+    rdfs:label "Meeting room Ash" ;
+    brick:hasPart <https://example.org/harbour-lab#3otwFrNE586eR8Obom$AOg> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3BDvn_NiH5LORnlP1tnr2l" ;
+            ref:ifcName "Zone 1.07" ] .
+
+lab:3ETFBqCO1FSOSnWKgTTESM.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.02/occupancy_count_sensor" ] .
+
+lab:3ETFBqCO1FSOSnWKgTTESM.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.02/target_zone_air_temperature_setpoint" ] .
+
+lab:3ETFBqCO1FSOSnWKgTTESM.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.02/zone_air_temperature_sensor" ] .
+
+lab:3ETFBqCO1FSOSnWKgTTESM.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.02/zone_co2_level_sensor" ] .
+
+lab:3FHj9y6hP8OQO7mIRPoXSQ a brick:Condensing_Natural_Gas_Boiler ;
+    rdfs:label "B-1" ;
+    brick:feeds lab:0scnBu5yD6KfiKYUyDb5AF,
+        lab:1S3hAcK7r3yOXBYCTVDkQz ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:3FHj9y6hP8OQO7mIRPoXSQ.Leaving_Hot_Water_Temperature_Sensor,
+        lab:3FHj9y6hP8OQO7mIRPoXSQ.On_Off_Status,
+        lab:3FHj9y6hP8OQO7mIRPoXSQ.Thermal_Power_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3FHj9y6hP8OQO7mIRPoXSQ" ;
+            ref:ifcName "B-1" ] .
+
+lab:3FHj9y6hP8OQO7mIRPoXSQ.Leaving_Hot_Water_Temperature_Sensor a brick:Leaving_Hot_Water_Temperature_Sensor ;
+    rdfs:label "Water out" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "b-1/leaving_hot_water_temperature_sensor" ] .
+
+lab:3FHj9y6hP8OQO7mIRPoXSQ.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "b-1/on_off_status" ] .
+
+lab:3FHj9y6hP8OQO7mIRPoXSQ.Thermal_Power_Sensor a brick:Thermal_Power_Sensor ;
+    rdfs:label "Heat" ;
+    brick:hasUnit unit:KiloW ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "b-1/thermal_power_sensor" ] .
+
+lab:3IbRjMl8D5wAQqYIeiI_yQ.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.01/occupancy_count_sensor" ] .
+
+lab:3IbRjMl8D5wAQqYIeiI_yQ.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.01/target_zone_air_temperature_setpoint" ] .
+
+lab:3IbRjMl8D5wAQqYIeiI_yQ.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.01/zone_air_temperature_sensor" ] .
+
+lab:3IbRjMl8D5wAQqYIeiI_yQ.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-0.01/zone_co2_level_sensor" ] .
+
+lab:3NkF5XUKb9z85LGhFey7rK.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.07/occupancy_count_sensor" ] .
+
+lab:3NkF5XUKb9z85LGhFey7rK.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.07/target_zone_air_temperature_setpoint" ] .
+
+lab:3NkF5XUKb9z85LGhFey7rK.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.07/zone_air_temperature_sensor" ] .
+
+lab:3NkF5XUKb9z85LGhFey7rK.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.07/zone_co2_level_sensor" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Damper_Position_Command> a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.01/damper_position_command" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Damper_Position_Sensor> a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.01/damper_position_sensor" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Reheat_Command> a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.01/reheat_command" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Supply_Air_Flow_Sensor> a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.01/supply_air_flow_sensor" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Supply_Air_Flow_Setpoint> a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.01/supply_air_flow_setpoint" ] .
+
+lab:3X0l5pOW9Ek8tMYx_GB4zT a rec:HVACZone ;
+    rdfs:label "Open office" ;
+    brick:hasPart lab:0_vuUB9MnBnQfYJGThemkN,
+        lab:1hdAFatfr72OOToo7cUdbg ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3X0l5pOW9Ek8tMYx_GB4zT" ;
+            ref:ifcName "Zone 1.01" ] .
+
+lab:3XfLXMjKD7FepF17zYA3Yd a rec:HVACZone ;
+    rdfs:label "Studio" ;
+    brick:hasPart <https://example.org/harbour-lab#2w6A7A0$9CYfz_hdvfWWeu> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3XfLXMjKD7FepF17zYA3Yd" ;
+            ref:ifcName "Zone 1.02" ] .
+
+lab:3YJlHrngXEbRb85nYx6ei9 a brick:Fan ;
+    rdfs:label "Condenser fan 1" ;
+    brick:hasPoint lab:3YJlHrngXEbRb85nYx6ei9.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3YJlHrngXEbRb85nYx6ei9" ;
+            ref:ifcName "Condenser fan 1" ] .
+
+lab:3YJlHrngXEbRb85nYx6ei9.On_Off_Status a brick:On_Off_Status ;
+    rdfs:label "Runs" ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "condenser-fan-1/on_off_status" ] .
+
+<https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk.Cooling_Command> a brick:Cooling_Command ;
+    rdfs:label "Valve" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "cooling-coil/cooling_command" ] .
+
+lab:3pcIxLknbE4Bs61PGrdEoX a brick:PV_Panel ;
+    rdfs:label "PV-1" ;
+    brick:feeds lab:26LwVRUGXBaOFPBKvf2XPb ;
+    brick:hasLocation lab:0aJA_SJQj4WR9JxSOO67cJ ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3pcIxLknbE4Bs61PGrdEoX" ;
+            ref:ifcName "PV-1" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen.Damper_Position_Command a brick:Damper_Position_Command ;
+    rdfs:label "Damper wanted" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.06/damper_position_command" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen.Damper_Position_Sensor a brick:Damper_Position_Sensor ;
+    rdfs:label "Damper" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.06/damper_position_sensor" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen.Reheat_Command a brick:Reheat_Command ;
+    rdfs:label "Reheat" ;
+    brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.06/reheat_command" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen.Supply_Air_Flow_Sensor a brick:Supply_Air_Flow_Sensor ;
+    rdfs:label "Air" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.06/supply_air_flow_sensor" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen.Supply_Air_Flow_Setpoint a brick:Supply_Air_Flow_Setpoint ;
+    rdfs:label "Air wanted" ;
+    brick:hasUnit unit:M3-PER-HR ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "vav-1.06/supply_air_flow_setpoint" ] .
+
+lab:3y12FzzKD7owKSQ5bvFTFq.Occupancy_Count_Sensor a brick:Occupancy_Count_Sensor ;
+    rdfs:label "People" ;
+    brick:hasUnit unit:NUM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.01/occupancy_count_sensor" ] .
+
+lab:3y12FzzKD7owKSQ5bvFTFq.Target_Zone_Air_Temperature_Setpoint a brick:Target_Zone_Air_Temperature_Setpoint ;
+    rdfs:label "Temperature wanted" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.01/target_zone_air_temperature_setpoint" ] .
+
+lab:3y12FzzKD7owKSQ5bvFTFq.Zone_Air_Temperature_Sensor a brick:Zone_Air_Temperature_Sensor ;
+    rdfs:label "Temperature" ;
+    brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.01/zone_air_temperature_sensor" ] .
+
+lab:3y12FzzKD7owKSQ5bvFTFq.Zone_CO2_Level_Sensor a brick:Zone_CO2_Level_Sensor ;
+    rdfs:label "CO₂" ;
+    brick:hasUnit unit:PPM ;
+    ref:hasExternalReference [ a ref:TimeseriesReference ;
+            ref:hasTimeseriesId "t-1.01/zone_co2_level_sensor" ] .
+
+<https://example.org/harbour-lab#0$XXWdGJnFzQ3z5v4hxVXQ> a rec:Room ;
+    rdfs:label "Quiet room" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0$XXWdGJnFzQ3z5v4hxVXQ" ;
+            ref:ifcName "1.06" ] .
+
+lab:0XzcQ0UPr4kvbgGgyCiNJp a brick:Breaker_Panel ;
+    rdfs:label "MB-1" ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0XzcQ0UPr4kvbgGgyCiNJp" ;
+            ref:ifcName "MB-1" ] .
+
+lab:0_vuUB9MnBnQfYJGThemkN a rec:Room ;
+    rdfs:label "Open office" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0_vuUB9MnBnQfYJGThemkN" ;
+            ref:ifcName "1.01" ] .
+
+lab:0scnBu5yD6KfiKYUyDb5AF a brick:Hot_Water_Pump ;
+    rdfs:label "HWP-2" ;
+    brick:feeds lab:090iUKz_L4CAUe2Lz_lmrL,
+        lab:0VcFl8amX52QyR0lZUE4P1,
+        lab:0_b2wDIlLBkem5gmj8rLkF,
+        lab:0dSK7c9I5BQhATetYH7Gmk,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M>,
+        lab:0n2vYMunLCVvweNQ5c6Esn,
+        <https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO>,
+        lab:20xe9Nmt90bwzAEd8K7MsG,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN>,
+        lab:2jUm1dExnEWxtIz37fw875,
+        lab:2mt5PMHTj8lxT_7TnGurhX,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO>,
+        lab:3vQHX4otzE8QurK3FdIhen ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:0scnBu5yD6KfiKYUyDb5AF.Electric_Power_Sensor,
+        lab:0scnBu5yD6KfiKYUyDb5AF.Hot_Water_Flow_Sensor,
+        lab:0scnBu5yD6KfiKYUyDb5AF.On_Off_Command,
+        lab:0scnBu5yD6KfiKYUyDb5AF.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0scnBu5yD6KfiKYUyDb5AF" ;
+            ref:ifcName "HWP-2" ] .
+
+lab:0tLm6_XvLCjRVbO36ZSfMP a rec:Room ;
+    rdfs:label "Workshop" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0tLm6_XvLCjRVbO36ZSfMP" ;
+            ref:ifcName "0.03" ] .
+
+<https://example.org/harbour-lab#15AtnT1ErA$w9fwePIsn0H> a brick:Final_Filter ;
+    rdfs:label "Air filter" ;
+    brick:feeds lab:1PzMqXQY55HOWuqqPx_1er ;
+    brick:hasPoint <https://example.org/harbour-lab#15AtnT1ErA$w9fwePIsn0H.Filter_Differential_Pressure_Sensor> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "15AtnT1ErA$w9fwePIsn0H" ;
+            ref:ifcName "Air filter" ] .
+
+lab:15zkOFobrDe8kZQDcg8gmB a rec:Room ;
+    rdfs:label "Finance" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "15zkOFobrDe8kZQDcg8gmB" ;
+            ref:ifcName "1.05" ] .
+
+lab:185CRem712PAWkXlZ23esO a rec:Room ;
+    rdfs:label "Laboratory" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "185CRem712PAWkXlZ23esO" ;
+            ref:ifcName "1.03" ] .
+
+lab:1S3hAcK7r3yOXBYCTVDkQz a brick:Hot_Water_Pump ;
+    rdfs:label "HWP-1" ;
+    brick:feeds lab:090iUKz_L4CAUe2Lz_lmrL,
+        lab:0VcFl8amX52QyR0lZUE4P1,
+        lab:0_b2wDIlLBkem5gmj8rLkF,
+        lab:0dSK7c9I5BQhATetYH7Gmk,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M>,
+        lab:0n2vYMunLCVvweNQ5c6Esn,
+        <https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO>,
+        lab:20xe9Nmt90bwzAEd8K7MsG,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN>,
+        lab:2jUm1dExnEWxtIz37fw875,
+        lab:2mt5PMHTj8lxT_7TnGurhX,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO>,
+        lab:3vQHX4otzE8QurK3FdIhen ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:1S3hAcK7r3yOXBYCTVDkQz.Electric_Power_Sensor,
+        lab:1S3hAcK7r3yOXBYCTVDkQz.Hot_Water_Flow_Sensor,
+        lab:1S3hAcK7r3yOXBYCTVDkQz.On_Off_Command,
+        lab:1S3hAcK7r3yOXBYCTVDkQz.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1S3hAcK7r3yOXBYCTVDkQz" ;
+            ref:ifcName "HWP-1" ] .
+
+lab:1ZvQ1RvcL5cxu6rr0scfhN a rec:Room ;
+    rdfs:label "Café" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1ZvQ1RvcL5cxu6rr0scfhN" ;
+            ref:ifcName "0.02" ] .
+
+lab:1_BynGP7P4q9whtIPjVWNs a rec:Room ;
+    rdfs:label "Training room" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1_BynGP7P4q9whtIPjVWNs" ;
+            ref:ifcName "1.08" ] .
+
+lab:26R2F5Mt1F58SM5B8kzYvx a brick:Exhaust_Damper ;
+    rdfs:label "Exhaust air damper" ;
+    brick:hasPoint lab:26R2F5Mt1F58SM5B8kzYvx.Damper_Position_Command ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "26R2F5Mt1F58SM5B8kzYvx" ;
+            ref:ifcName "Exhaust air damper" ] .
+
+<https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD> a brick:Chilled_Water_Pump ;
+    rdfs:label "CHWP-1" ;
+    brick:feeds <https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk> ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.Chilled_Water_Flow_Sensor>,
+        <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.Electric_Power_Sensor>,
+        <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.On_Off_Command>,
+        <https://example.org/harbour-lab#2B3ZUxzrb0lwb_b$nC$cQD.On_Off_Status> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2B3ZUxzrb0lwb_b$nC$cQD" ;
+            ref:ifcName "CHWP-1" ] .
+
+lab:2O7O25KbPD3AT04CVdjxZ8 a brick:Supply_Fan ;
+    rdfs:label "Supply fan" ;
+    brick:hasPoint lab:2O7O25KbPD3AT04CVdjxZ8.Electric_Power_Sensor,
+        lab:2O7O25KbPD3AT04CVdjxZ8.Fan_Speed_Command,
+        lab:2O7O25KbPD3AT04CVdjxZ8.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2O7O25KbPD3AT04CVdjxZ8" ;
+            ref:ifcName "Supply fan" ] .
+
+lab:2QZLFFgNz5pQaYbRmsc3iW a rec:Room ;
+    rdfs:label "Meeting room Oak" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2QZLFFgNz5pQaYbRmsc3iW" ;
+            ref:ifcName "0.08" ] .
+
+<https://example.org/harbour-lab#2w6A7A0$9CYfz_hdvfWWeu> a rec:Room ;
+    rdfs:label "Studio" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2w6A7A0$9CYfz_hdvfWWeu" ;
+            ref:ifcName "1.02" ] .
+
+<https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj> a brick:Chilled_Water_Pump ;
+    rdfs:label "CHWP-2" ;
+    brick:feeds <https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk> ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.Chilled_Water_Flow_Sensor>,
+        <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.Electric_Power_Sensor>,
+        <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.On_Off_Command>,
+        <https://example.org/harbour-lab#3Ah8nPRUD0BfMUxwTUA$Gj.On_Off_Status> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3Ah8nPRUD0BfMUxwTUA$Gj" ;
+            ref:ifcName "CHWP-2" ] .
+
+lab:3Gh7kuX_1CChvk3iN7ADGW a rec:Room ;
+    rdfs:label "Meeting room Elm" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3Gh7kuX_1CChvk3iN7ADGW" ;
+            ref:ifcName "0.07" ] .
+
+lab:3kA3mUgFLAnPUlgwRdtLxj a rec:Room ;
+    rdfs:label "Reception" ;
+    brick:isPartOf lab:1vovw6Wmn1metCQIalHUPu ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3kA3mUgFLAnPUlgwRdtLxj" ;
+            ref:ifcName "0.01" ] .
+
+<https://example.org/harbour-lab#3otwFrNE586eR8Obom$AOg> a rec:Room ;
+    rdfs:label "Meeting room Ash" ;
+    brick:isPartOf <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3otwFrNE586eR8Obom$AOg" ;
+            ref:ifcName "1.07" ] .
+
+lab:1PzMqXQY55HOWuqqPx_1er a brick:Heat_Wheel ;
+    rdfs:label "Heat recovery wheel" ;
+    brick:feeds <https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO>,
+        lab:26R2F5Mt1F58SM5B8kzYvx ;
+    brick:hasPoint lab:1PzMqXQY55HOWuqqPx_1er.On_Off_Status ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1PzMqXQY55HOWuqqPx_1er" ;
+            ref:ifcName "Heat recovery wheel" ] .
+
+lab:0mdMjvbbvACfhaHL220UAz a rec:Building ;
+    rdfs:label "Harbour Lab" ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0mdMjvbbvACfhaHL220UAz" ;
+            ref:ifcName "Harbour Lab" ] .
+
+<https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO> a brick:Heating_Coil ;
+    rdfs:label "Heating coil" ;
+    brick:feeds <https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk> ;
+    brick:hasPoint <https://example.org/harbour-lab#15OUvd4nnAUgp1$puUQ1qO.Heating_Command> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "15OUvd4nnAUgp1$puUQ1qO" ;
+            ref:ifcName "Heating coil" ] .
+
+lab:26LwVRUGXBaOFPBKvf2XPb a brick:Inverter ;
+    rdfs:label "INV-1" ;
+    brick:feeds lab:0XzcQ0UPr4kvbgGgyCiNJp ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:26LwVRUGXBaOFPBKvf2XPb.Electric_Power_Sensor ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "26LwVRUGXBaOFPBKvf2XPb" ;
+            ref:ifcName "INV-1" ] .
+
+<https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk> a brick:Cooling_Coil ;
+    rdfs:label "Cooling coil" ;
+    brick:feeds lab:2O7O25KbPD3AT04CVdjxZ8 ;
+    brick:hasPoint <https://example.org/harbour-lab#3lfhKN6T16AuIPnT$yPgOk.Cooling_Command> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3lfhKN6T16AuIPnT$yPgOk" ;
+            ref:ifcName "Cooling coil" ] .
+
+lab:090iUKz_L4CAUe2Lz_lmrL a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.02" ;
+    brick:feeds lab:3XfLXMjKD7FepF17zYA3Yd ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint lab:090iUKz_L4CAUe2Lz_lmrL.Damper_Position_Command,
+        lab:090iUKz_L4CAUe2Lz_lmrL.Damper_Position_Sensor,
+        lab:090iUKz_L4CAUe2Lz_lmrL.Reheat_Command,
+        lab:090iUKz_L4CAUe2Lz_lmrL.Supply_Air_Flow_Sensor,
+        lab:090iUKz_L4CAUe2Lz_lmrL.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "090iUKz_L4CAUe2Lz_lmrL" ;
+            ref:ifcName "VAV-1.02" ] .
+
+lab:0VcFl8amX52QyR0lZUE4P1 a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.07" ;
+    brick:feeds lab:3BDvn_NiH5LORnlP1tnr2l ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint lab:0VcFl8amX52QyR0lZUE4P1.Damper_Position_Command,
+        lab:0VcFl8amX52QyR0lZUE4P1.Damper_Position_Sensor,
+        lab:0VcFl8amX52QyR0lZUE4P1.Reheat_Command,
+        lab:0VcFl8amX52QyR0lZUE4P1.Supply_Air_Flow_Sensor,
+        lab:0VcFl8amX52QyR0lZUE4P1.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0VcFl8amX52QyR0lZUE4P1" ;
+            ref:ifcName "VAV-1.07" ] .
+
+lab:0_b2wDIlLBkem5gmj8rLkF a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.03" ;
+    brick:feeds <https://example.org/harbour-lab#0EhyAD7EfC$x3Xoh1VHQsU> ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint lab:0_b2wDIlLBkem5gmj8rLkF.Damper_Position_Command,
+        lab:0_b2wDIlLBkem5gmj8rLkF.Damper_Position_Sensor,
+        lab:0_b2wDIlLBkem5gmj8rLkF.Reheat_Command,
+        lab:0_b2wDIlLBkem5gmj8rLkF.Supply_Air_Flow_Sensor,
+        lab:0_b2wDIlLBkem5gmj8rLkF.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0_b2wDIlLBkem5gmj8rLkF" ;
+            ref:ifcName "VAV-1.03" ] .
+
+lab:0dSK7c9I5BQhATetYH7Gmk a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.08" ;
+    brick:feeds lab:0fcvWRXf57C8arj5DncMho ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint lab:0dSK7c9I5BQhATetYH7Gmk.Damper_Position_Command,
+        lab:0dSK7c9I5BQhATetYH7Gmk.Damper_Position_Sensor,
+        lab:0dSK7c9I5BQhATetYH7Gmk.Reheat_Command,
+        lab:0dSK7c9I5BQhATetYH7Gmk.Supply_Air_Flow_Sensor,
+        lab:0dSK7c9I5BQhATetYH7Gmk.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0dSK7c9I5BQhATetYH7Gmk" ;
+            ref:ifcName "VAV-1.08" ] .
+
+<https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M> a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.05" ;
+    brick:feeds lab:0eGde7x6z9owjHcyKIqTQ5 ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Damper_Position_Command>,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Damper_Position_Sensor>,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Reheat_Command>,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Supply_Air_Flow_Sensor>,
+        <https://example.org/harbour-lab#0f1hLI45j49vfDPCCfN$0M.Supply_Air_Flow_Setpoint> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0f1hLI45j49vfDPCCfN$0M" ;
+            ref:ifcName "VAV-1.05" ] .
+
+lab:0n2vYMunLCVvweNQ5c6Esn a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-0.07" ;
+    brick:feeds lab:2BmagzJEP4Iu9Gz4OJIKgF ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:0n2vYMunLCVvweNQ5c6Esn.Damper_Position_Command,
+        lab:0n2vYMunLCVvweNQ5c6Esn.Damper_Position_Sensor,
+        lab:0n2vYMunLCVvweNQ5c6Esn.Reheat_Command,
+        lab:0n2vYMunLCVvweNQ5c6Esn.Supply_Air_Flow_Sensor,
+        lab:0n2vYMunLCVvweNQ5c6Esn.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0n2vYMunLCVvweNQ5c6Esn" ;
+            ref:ifcName "VAV-0.07" ] .
+
+lab:20xe9Nmt90bwzAEd8K7MsG a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-0.01" ;
+    brick:feeds lab:0ans37MqXEOwgMkj9HBPmI ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:20xe9Nmt90bwzAEd8K7MsG.Damper_Position_Command,
+        lab:20xe9Nmt90bwzAEd8K7MsG.Damper_Position_Sensor,
+        lab:20xe9Nmt90bwzAEd8K7MsG.Reheat_Command,
+        lab:20xe9Nmt90bwzAEd8K7MsG.Supply_Air_Flow_Sensor,
+        lab:20xe9Nmt90bwzAEd8K7MsG.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "20xe9Nmt90bwzAEd8K7MsG" ;
+            ref:ifcName "VAV-0.01" ] .
+
+<https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN> a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-0.08" ;
+    brick:feeds lab:0fc0FP7Ej5iwnDupv4nudi ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Damper_Position_Command>,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Damper_Position_Sensor>,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Reheat_Command>,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Supply_Air_Flow_Sensor>,
+        <https://example.org/harbour-lab#2K3SInMy5E5gL$5Rv639wN.Supply_Air_Flow_Setpoint> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2K3SInMy5E5gL$5Rv639wN" ;
+            ref:ifcName "VAV-0.08" ] .
+
+lab:2jUm1dExnEWxtIz37fw875 a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-0.02" ;
+    brick:feeds lab:0x65CrEen67Rgjsc3Bi5oM ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:2jUm1dExnEWxtIz37fw875.Damper_Position_Command,
+        lab:2jUm1dExnEWxtIz37fw875.Damper_Position_Sensor,
+        lab:2jUm1dExnEWxtIz37fw875.Reheat_Command,
+        lab:2jUm1dExnEWxtIz37fw875.Supply_Air_Flow_Sensor,
+        lab:2jUm1dExnEWxtIz37fw875.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2jUm1dExnEWxtIz37fw875" ;
+            ref:ifcName "VAV-0.02" ] .
+
+lab:2mt5PMHTj8lxT_7TnGurhX a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-0.03" ;
+    brick:feeds lab:05e8UFJTrC79NkrfyUifjo ;
+    brick:hasLocation lab:1vovw6Wmn1metCQIalHUPu ;
+    brick:hasPoint lab:2mt5PMHTj8lxT_7TnGurhX.Damper_Position_Command,
+        lab:2mt5PMHTj8lxT_7TnGurhX.Damper_Position_Sensor,
+        lab:2mt5PMHTj8lxT_7TnGurhX.Reheat_Command,
+        lab:2mt5PMHTj8lxT_7TnGurhX.Supply_Air_Flow_Sensor,
+        lab:2mt5PMHTj8lxT_7TnGurhX.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "2mt5PMHTj8lxT_7TnGurhX" ;
+            ref:ifcName "VAV-0.03" ] .
+
+<https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO> a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.01" ;
+    brick:feeds lab:3X0l5pOW9Ek8tMYx_GB4zT ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Damper_Position_Command>,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Damper_Position_Sensor>,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Reheat_Command>,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Supply_Air_Flow_Sensor>,
+        <https://example.org/harbour-lab#3VQapWmGb5Gw5PI$JZ60hO.Supply_Air_Flow_Setpoint> ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3VQapWmGb5Gw5PI$JZ60hO" ;
+            ref:ifcName "VAV-1.01" ] .
+
+lab:3vQHX4otzE8QurK3FdIhen a brick:Variable_Air_Volume_Box_With_Reheat ;
+    rdfs:label "VAV-1.06" ;
+    brick:feeds lab:1mDWadQyP36OGcwA08wmlm ;
+    brick:hasLocation <https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> ;
+    brick:hasPoint lab:3vQHX4otzE8QurK3FdIhen.Damper_Position_Command,
+        lab:3vQHX4otzE8QurK3FdIhen.Damper_Position_Sensor,
+        lab:3vQHX4otzE8QurK3FdIhen.Reheat_Command,
+        lab:3vQHX4otzE8QurK3FdIhen.Supply_Air_Flow_Sensor,
+        lab:3vQHX4otzE8QurK3FdIhen.Supply_Air_Flow_Setpoint ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "3vQHX4otzE8QurK3FdIhen" ;
+            ref:ifcName "VAV-1.06" ] .
+
+lab:0aJA_SJQj4WR9JxSOO67cJ a rec:Level ;
+    rdfs:label "Roof" ;
+    brick:isPartOf lab:0mdMjvbbvACfhaHL220UAz ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0aJA_SJQj4WR9JxSOO67cJ" ;
+            ref:ifcName "Roof" ] .
+
+<https://example.org/harbour-lab#0lgHGbom18KvqiP_sXF$vv> a rec:Level ;
+    rdfs:label "First floor" ;
+    brick:isPartOf lab:0mdMjvbbvACfhaHL220UAz ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "0lgHGbom18KvqiP_sXF$vv" ;
+            ref:ifcName "First floor" ] .
+
+lab:1vovw6Wmn1metCQIalHUPu a rec:Level ;
+    rdfs:label "Ground floor" ;
+    brick:isPartOf lab:0mdMjvbbvACfhaHL220UAz ;
+    ref:hasExternalReference [ a ref:IFCReference ;
+            ref:hasIfcProjectReference lab:3RMr_hZqrE9vsXIKnppoLj ;
+            ref:ifcGlobalID "1vovw6Wmn1metCQIalHUPu" ;
+            ref:ifcName "Ground floor" ] .
+
+lab:3RMr_hZqrE9vsXIKnppoLj a ref:ifcProject ;
+    ref:ifcFileLocation "facility.ifcdata" ;
+    ref:ifcProjectID "3RMr_hZqrE9vsXIKnppoLj" .
+

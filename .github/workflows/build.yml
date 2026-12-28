@@ -217,7 +217,7 @@ jobs:
           mkdir -p site/demo/packages/js
           cp docs/* site/
           cp -r whitepaper site/
-          cp -r index.html viewer site/demo/
+          cp -r index.html viewer bms site/demo/
           tar -xzf "$RUNNER_TEMP"/package/*.tgz -C site/demo/packages/js --strip-components=1 package/dist
 
       - uses: actions/upload-pages-artifact@v5.0.1

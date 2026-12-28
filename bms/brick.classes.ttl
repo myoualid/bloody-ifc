@@ -1,0 +1,247 @@
+# A part of Brick 1.5. Copyright (c) 2016-2026, Brick Consortium, Inc. All rights reserved. The license is in NOTICES.md.
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rec: <https://w3id.org/rec#> .
+
+brick:AHU rdfs:subClassOf brick:Air_Handling_Unit,
+        brick:HVAC_Equipment .
+
+brick:Air_System rdfs:subClassOf brick:Heating_Ventilation_Air_Conditioning_System .
+
+brick:Breaker_Panel rdfs:subClassOf brick:Electrical_Equipment .
+
+brick:Building_Electrical_Meter rdfs:subClassOf brick:Building_Meter,
+        brick:Electrical_Meter .
+
+brick:CRAC rdfs:subClassOf brick:Computer_Room_Air_Conditioning,
+        brick:HVAC_Equipment .
+
+brick:Chilled_Water_Flow_Sensor rdfs:subClassOf brick:Water_Flow_Sensor .
+
+brick:Chilled_Water_Pump rdfs:subClassOf brick:Water_Pump .
+
+brick:Chilled_Water_System rdfs:subClassOf brick:Water_System .
+
+brick:Chiller rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Condensing_Natural_Gas_Boiler rdfs:subClassOf brick:Natural_Gas_Boiler .
+
+brick:Cooling_Coil rdfs:subClassOf brick:Coil .
+
+brick:Cooling_Command rdfs:subClassOf brick:Command .
+
+brick:Damper_Position_Command rdfs:subClassOf brick:Damper_Command,
+        brick:Position_Command .
+
+brick:Damper_Position_Sensor rdfs:subClassOf brick:Position_Sensor .
+
+brick:Electric_Power_Sensor rdfs:subClassOf brick:Power_Sensor .
+
+brick:Electrical_System rdfs:subClassOf brick:System .
+
+brick:Exhaust_Damper rdfs:subClassOf brick:Damper .
+
+brick:Fan_Speed_Command rdfs:subClassOf brick:Fan_Command .
+
+brick:Filter_Differential_Pressure_Sensor rdfs:subClassOf brick:Differential_Pressure_Sensor .
+
+brick:Final_Filter rdfs:subClassOf brick:Filter .
+
+brick:Heat_Wheel rdfs:subClassOf brick:Heat_Exchanger .
+
+brick:Heating_Coil rdfs:subClassOf brick:Coil .
+
+brick:Heating_Command rdfs:subClassOf brick:Command .
+
+brick:Hot_Water_Flow_Sensor rdfs:subClassOf brick:Water_Flow_Sensor .
+
+brick:Hot_Water_Pump rdfs:subClassOf brick:Water_Pump .
+
+brick:Hot_Water_System rdfs:subClassOf brick:Water_System .
+
+brick:Inverter rdfs:subClassOf brick:Electrical_Equipment .
+
+brick:Leaving_Chilled_Water_Temperature_Sensor rdfs:subClassOf brick:Chilled_Water_Temperature_Sensor .
+
+brick:Leaving_Hot_Water_Temperature_Sensor rdfs:subClassOf brick:Water_Temperature_Sensor .
+
+brick:Occupancy_Count_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:On_Off_Command rdfs:subClassOf brick:Command .
+
+brick:On_Off_Status rdfs:subClassOf brick:Off_Status,
+        brick:On_Status,
+        brick:Status .
+
+brick:Outside_Air_Temperature_Sensor rdfs:subClassOf brick:Air_Temperature_Sensor .
+
+brick:Outside_Damper rdfs:subClassOf brick:Damper .
+
+brick:PV_Panel rdfs:subClassOf brick:Equipment .
+
+brick:Reheat_Command rdfs:subClassOf brick:Command .
+
+brick:Return_Air_Temperature_Sensor rdfs:subClassOf brick:Air_Temperature_Sensor .
+
+brick:Return_Fan rdfs:subClassOf brick:Fan .
+
+brick:Solar_Irradiance_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Supply_Air_Flow_Sensor rdfs:subClassOf brick:Air_Flow_Sensor .
+
+brick:Supply_Air_Flow_Setpoint rdfs:subClassOf brick:Air_Flow_Setpoint .
+
+brick:Supply_Air_Static_Pressure_Sensor rdfs:subClassOf brick:Air_Static_Pressure_Sensor .
+
+brick:Supply_Air_Temperature_Sensor rdfs:subClassOf brick:Air_Temperature_Sensor .
+
+brick:Supply_Air_Temperature_Setpoint rdfs:subClassOf brick:Air_Temperature_Setpoint .
+
+brick:Supply_Fan rdfs:subClassOf brick:Fan .
+
+brick:Target_Zone_Air_Temperature_Setpoint rdfs:subClassOf brick:Air_Temperature_Setpoint .
+
+brick:Thermal_Power_Sensor rdfs:subClassOf brick:Power_Sensor .
+
+brick:Thermostat rdfs:subClassOf brick:HVAC_Equipment,
+        brick:Sensor_Equipment .
+
+brick:Variable_Air_Volume_Box_With_Reheat rdfs:subClassOf brick:Variable_Air_Volume_Box .
+
+brick:Weather_Station rdfs:subClassOf brick:Equipment .
+
+brick:Zone_Air_Temperature_Sensor rdfs:subClassOf brick:Air_Temperature_Sensor .
+
+brick:Zone_CO2_Level_Sensor rdfs:subClassOf brick:CO2_Level_Sensor .
+
+rec:Building rdfs:subClassOf rec:Architecture .
+
+rec:HVACZone rdfs:subClassOf rec:Zone .
+
+rec:Level rdfs:subClassOf rec:Architecture .
+
+rec:Room rdfs:subClassOf rec:Architecture .
+
+brick:Air_Flow_Sensor rdfs:subClassOf brick:Flow_Sensor .
+
+brick:Air_Flow_Setpoint rdfs:subClassOf brick:Flow_Setpoint .
+
+brick:Air_Handling_Unit rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Air_Quality_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Air_Static_Pressure_Sensor rdfs:subClassOf brick:Static_Pressure_Sensor .
+
+brick:Boiler rdfs:subClassOf brick:HVAC_Equipment,
+        brick:Water_Heater .
+
+brick:Building_Meter rdfs:subClassOf brick:Meter .
+
+brick:CO2_Level_Sensor rdfs:subClassOf brick:CO2_Sensor .
+
+brick:CO2_Sensor rdfs:subClassOf brick:Air_Quality_Sensor .
+
+brick:Chilled_Water_Temperature_Sensor rdfs:subClassOf brick:Water_Temperature_Sensor .
+
+brick:Collection rdfs:subClassOf brick:Entity,
+        rec:Collection .
+
+brick:Computer_Room_Air_Conditioning rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Damper_Command rdfs:subClassOf brick:Command .
+
+brick:Differential_Pressure_Sensor rdfs:subClassOf brick:Pressure_Sensor .
+
+brick:Electrical_Meter rdfs:subClassOf brick:Meter .
+
+brick:Fan_Command rdfs:subClassOf brick:Command .
+
+brick:Filter rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Flow_Setpoint rdfs:subClassOf brick:Setpoint .
+
+brick:ICT_Equipment rdfs:subClassOf brick:Equipment .
+
+brick:Natural_Gas_Boiler rdfs:subClassOf brick:Boiler .
+
+brick:Off_Status rdfs:subClassOf brick:Status .
+
+brick:On_Status rdfs:subClassOf brick:Status .
+
+brick:Position_Command rdfs:subClassOf brick:Command .
+
+brick:Position_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Pump rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Sensor_Equipment rdfs:subClassOf brick:ICT_Equipment .
+
+brick:Static_Pressure_Sensor rdfs:subClassOf brick:Pressure_Sensor .
+
+brick:Temperature_Setpoint rdfs:subClassOf brick:Setpoint .
+
+brick:Terminal_Unit rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Variable_Air_Volume_Box rdfs:subClassOf brick:Terminal_Unit .
+
+brick:Water_Heater rdfs:subClassOf brick:Equipment .
+
+rec:Zone rdfs:subClassOf rec:Architecture .
+
+brick:Air_Temperature_Setpoint rdfs:subClassOf brick:Temperature_Setpoint .
+
+brick:Class rdfs:subClassOf brick:Entity .
+
+brick:Coil rdfs:subClassOf brick:Heat_Exchanger .
+
+brick:Damper rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Electrical_Equipment rdfs:subClassOf brick:Equipment .
+
+brick:Fan rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Flow_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Heat_Exchanger rdfs:subClassOf brick:HVAC_Equipment .
+
+brick:Heating_Ventilation_Air_Conditioning_System rdfs:subClassOf brick:System .
+
+brick:Meter rdfs:subClassOf brick:Equipment .
+
+brick:Power_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Pressure_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Setpoint rdfs:subClassOf brick:Point .
+
+brick:System rdfs:subClassOf brick:Collection .
+
+brick:Temperature_Sensor rdfs:subClassOf brick:Sensor .
+
+brick:Water_Flow_Sensor rdfs:subClassOf brick:Flow_Sensor .
+
+brick:Water_Pump rdfs:subClassOf brick:Pump .
+
+brick:Water_System rdfs:subClassOf brick:Heating_Ventilation_Air_Conditioning_System .
+
+brick:Water_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor .
+
+brick:Status rdfs:subClassOf brick:Point .
+
+brick:Air_Temperature_Sensor rdfs:subClassOf brick:Temperature_Sensor .
+
+brick:Point rdfs:subClassOf brick:Class,
+        brick:Entity .
+
+rec:Architecture rdfs:subClassOf rec:Space .
+
+brick:Command rdfs:subClassOf brick:Point .
+
+brick:Equipment rdfs:subClassOf brick:Class,
+        brick:Entity,
+        rec:Asset .
+
+brick:Sensor rdfs:subClassOf brick:Point .
+
+brick:HVAC_Equipment rdfs:subClassOf brick:Equipment .
+
