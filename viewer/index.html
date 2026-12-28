@@ -8,13 +8,15 @@ is loaded only where it is needed. The docs show this page in a frame. Only the 
 parts of IfcOpenShell are in ifcopenshell/: "node viewer/ifcopenshell.mjs" makes them.
 models/company.ifcfed names all files. Sites, machines and dates are invented. Before the format gets a new version, make each
 .ifc from its .ifcdata, and each .ifcdata from that.
+
+With "?own" at the end of its address, the page starts without the company: ../index.html shows it so.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>120 building sites at work</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 5'%3E%3Cpath fill='%23007a5a' d='M0 0h2v2H0zM3 3h2v2H3z'/%3E%3Cpath fill='%23b5c5c0' d='M0 3h2v2H0z'/%3E%3Cpath fill='%23d98c00' d='M3 0h2v2H3z'/%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: light dark;
@@ -47,6 +49,8 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   .row { display: flex; flex-wrap: wrap; gap: .4rem; }
   #ways { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
   #docs { margin-left: auto; }
+  #brand { align-self: center; }
+  #brand svg { display: block; width: 2.6rem; height: 2.6rem; }
   #ways h2 { font-size: 1rem; font-weight: 600; margin-bottom: .3rem; }
 
   #stage { position: relative; min-height: 0; background: var(--sky); container-type: size; }
@@ -78,6 +82,10 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
   #bar .now { background: var(--now); animation: blink 1s steps(2, jump-none) infinite; }
   @keyframes blink { to { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { #bar .now { animation: none; } }
+  .empty #news { inset: 0; max-width: none; padding: 1rem; place-content: center; justify-items: center; }
+  .empty #choose { padding: .45rem 1.1rem; }
+  .empty :is(#mini, #showMap, #home, #panel) { display: none; }
+  .empty #stage { grid-column: 1 / -1; }
   #state { padding: .3rem .65rem; background: var(--paper); border-radius: 3px; }
   #state:empty { display: none; }
   #state { white-space: pre-line; }
@@ -127,14 +135,15 @@ models/company.ifcfed names all files. Sites, machines and dates are invented. B
 <body>
 <header>
   <nav id="ways" aria-label="What to do">
+    <a id="brand" href="https://myoualid.github.io/bloody-ifc/" target="_top" aria-label="Bloody IFC" title="Bloody IFC"><svg viewBox="0 0 5 5" aria-hidden="true"><path fill="#007a5a" d="M0 0h2v2H0zM3 3h2v2H3z"/><path fill="#b5c5c0" d="M0 3h2v2H0z"/><path fill="#d98c00" d="M3 0h2v2H3z"/></svg></a>
     <div><h2>1. Once</h2><div class="row"><button data-way="make">Make the files</button></div></div>
     <div><h2>2. Each time you work</h2><div class="row"><button data-way="look" aria-pressed="true">Look</button><button data-way="ask">Ask</button><button data-way="play">Follow the work</button><button data-way="change">Change</button></div></div>
     <div><h2>3. When you share it</h2><div class="row"><button data-way="share">Write the .ifc</button></div></div>
     <div><h2>Your own models</h2><div class="row"><label class="pick">Open files<input type="file" id="own" accept=".ifc,.ifcview,.ifcdata" multiple></label><button id="back" hidden></button></div></div>
-    <a id="docs" class="save" href="https://myoualid.github.io/bloody-ifc/" hidden>How an .ifcdata works</a>
+    <a id="docs" class="save" target="_top" href="https://myoualid.github.io/bloody-ifc/" hidden>How an .ifcdata works</a>
   </nav>
 </header>
-<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are"></canvas><div><button id="close" aria-label="Minimise the map" title="Minimise the map"><svg viewBox="0 0 14 14"><path d="M2 11.5H12"/></svg></button><button id="full" aria-label="Maximise the map" title="Maximise the map"><svg viewBox="0 0 14 14"><path d="M2 5V2H5M9 2H12V5M12 9V12H9M5 12H2V9"/></svg><svg viewBox="0 0 14 14"><path d="M5 2V5H2M12 5H9V2M9 12V9H12M2 9H5V12"/></svg></button></div><div><button id="zoomOut" aria-label="Zoom out of the map" title="Zoom out">&minus;</button><button id="zoomIn" aria-label="Zoom into the map" title="Zoom in">+</button></div></figure><button id="showMap" hidden>Map</button><button id="home">See all</button><div id="news"><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
+<div id="stage"><canvas id="canvas"></canvas><canvas id="moves"></canvas><figure id="mini"><canvas id="map" role="img" aria-label="Where the models are, and where you are"></canvas><div><button id="close" aria-label="Minimise the map" title="Minimise the map"><svg viewBox="0 0 14 14"><path d="M2 11.5H12"/></svg></button><button id="full" aria-label="Maximise the map" title="Maximise the map"><svg viewBox="0 0 14 14"><path d="M2 5V2H5M9 2H12V5M12 9V12H9M5 12H2V9"/></svg><svg viewBox="0 0 14 14"><path d="M5 2V5H2M12 5H9V2M9 12V9H12M2 9H5V12"/></svg></button></div><div><button id="zoomOut" aria-label="Zoom out of the map" title="Zoom out">&minus;</button><button id="zoomIn" aria-label="Zoom into the map" title="Zoom in">+</button></div></figure><button id="showMap" hidden>Map</button><button id="home">See all</button><div id="news"><button id="choose" class="main" hidden>Open files</button><section id="jobs" aria-label="What is on its way" hidden><div id="bar" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="100"></div><ul></ul></section><p id="state" role="status"></p></div></div>
 <section id="panel" aria-live="polite"></section>
 <footer>
   <div><h2>.ifcview</h2><canvas id="viewMap"></canvas><p id="viewUse"></p></div>
@@ -377,14 +386,14 @@ const DO = {
     const start = performance.now();
     const ifc = file.toIfc();
     const took = performance.now() - start;
-    const end = file.save();
+    now.saves = new Blob([now.saves ?? '', file.save()]); // each one has only what is new since the one before
     const before = await ifcdata.open(sourceOf(now.input, now.size));
     const lines = bytes => new TextDecoder().decode(bytes).split('\n');
     const [old, next] = [lines(before.toIfc()), lines(ifc)];
     before.destroy();
     const [had, has] = [new Set(old), new Set(next)];
-    const ifcdataNow = new Blob([typeof now.input === 'string' ? await (await fetch(now.input)).blob() : now.input, end]);
-    return { ifc: new Blob([ifc]), ifcdata: ifcdataNow, took, end: end.length, lines: next.length, removed: old.filter(line => !has.has(line)), added: next.filter(line => !had.has(line)) };
+    const ifcdataNow = new Blob([typeof now.input === 'string' ? await (await fetch(now.input)).blob() : now.input, now.saves]);
+    return { ifc: new Blob([ifc]), ifcdata: ifcdataNow, took, end: now.saves.size, lines: next.length, removed: old.filter(line => !has.has(line)), added: next.filter(line => !had.has(line)) };
   },
 
   /** The .ifc with all changes. */
@@ -509,7 +518,8 @@ const inParts = (address, size) => ({ size, slice: (from, to) => ({ arrayBuffer:
   const bytes = await answer.arrayBuffer();
   return answer.status === 206 ? bytes : bytes.slice(from, to); // the whole file comes when the browser still has parts of an older one
 } }) });
-const { models, coast, free } = await (await fetch('models/company.ifcfed')).json();
+const OWN = new URLSearchParams(location.search).has('own'); // only the files of a person, without the company
+const { models, coast, free } = OWN ? { models: [], coast: [], free: [0, 0] } : await (await fetch('models/company.ifcfed')).json();
 const company = models.map(({ display_name: name, source, ifcdata, place }) => ({
   id: source.path.replace('.ifcview', ''), name, own: false, view: inParts(new URL(`models/${source.path}`, location.href).href, source.size), input: new URL(`models/${ifcdata.path}`, location.href).href, size: ifcdata.size, key: ++keys, middle: [...place, 0], objects: new Map(), out: 0, reads: [],
 }));
@@ -708,12 +718,13 @@ const viewerReady = (async () => {
   });
   const [{ sidecarFormatVersion }, wasmBinary] = await Promise.all([fetch(`${VIEWER}/build.json`).then(answer => answer.json()), fetch(`${VIEWER}/IfcViewerWeb.wasm`).then(answer => answer.arrayBuffer()), script('IfcViewerWeb.js'), script('ifcviewer.js')]);
   let inside;
-  const one = await IfcViewer.create({ canvas: $('canvas'), sidecarFormatVersion, navPreset: 'map', moduleFactory: async options => (inside = await createIfcViewer({ ...options, wasmBinary })) });
+  const one = await IfcViewer.create({ canvas: $('canvas'), sidecarFormatVersion, navPreset: 'map', ...(OWN && { grid: true, fog: { enabled: true, mode: 'linear', near: 0.3, far: 2.4 } }), moduleFactory: async options => (inside = await createIfcViewer({ ...options, wasmBinary })) });
   await one.ready;
   // After each file, this version of the viewer lists all elements of all files again. With 121 files that takes seconds, so
   // here it only says that the file is there, and readObjects gets the list once.
   inside.__ifcvOnModelLoaded = sourceId => arrives.get(sourceId)?.();
   viewer = one;
+  if (OWN) placeGrid([0, 0, 0]);
   paint();
   viewer.setAmbientOcclusion({ enabled: true, intensity: 1 });
   viewer.setDetail({ ...viewer.getDetail(), minRadius: 1, movingMinRadius: 3 }); // in pixels: a machine is small when the whole depot is in view
@@ -740,7 +751,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
 // All places on this page are places on the map, in metres.
 let zero;
 const setZero = place => viewer.setFalseOrigin({ xyz: zero = place });
-let seen = { target: [0, 0, 0], distance: 1, yaw: 270, pitch: 60 }; // what the camera sees, also when there is no viewer yet
+let seen = OWN ? { target: [0, 0, 0], distance: 40, yaw: 305, pitch: 14 } : { target: [0, 0, 0], distance: 1, yaw: 270, pitch: 60 }; // what the camera sees, also when there is no viewer yet
 const angles = ({ yaw, pitch }) => [yaw, pitch].flatMap(angle => [Math.sin(angle * Math.PI / 180), Math.cos(angle * Math.PI / 180)]);
 const camera = () => {
   if (viewer) {
@@ -758,6 +769,7 @@ const aim = to => {
 let known = ''; // what the last frame has
 let drawn = ''; // where the camera was then
 function everyFrame() {
+  if (posing) return;
   const now = camera();
   if (now.distance < 2e4 && Math.hypot(...now.target.map((value, i) => value - zero[i])) > 2e4) { // too far to see it happen
     setZero(now.target.map(Math.round));
@@ -803,8 +815,40 @@ function fit() {
   if (!points.length) return;
   const middle = [0, 1].map(axis => (Math.min(...points.map(point => point[axis])) + Math.max(...points.map(point => point[axis]))) / 2);
   const reach = Math.max(...points.map(point => Math.hypot(point[0] - middle[0], point[1] - middle[1])));
-  ground = { middle, reach };
+  ground = { middle, reach: OWN ? 0.7 * reach : reach };
   home = land().length ? { target: [middle[0], middle[1] - 0.13 * reach, 0], distance: 1.9 * reach, yaw: 270, pitch: 60 } : { ...frame([...shapes.values()]), yaw: 305, pitch: 32 };
+}
+const placeGrid = origin => viewer.upsertGrid({ id: 'base', plane: 'xy', origin, spacing: 1, divisions: 500, colorU: [0.45, 0.5, 0.56], colorV: [0.45, 0.5, 0.56], opacity: 0.4 });
+/** Puts the grid at the zero of the first file, or under what it has when that is far from its zero. */
+function moveGrid() {
+  const [{ sourceId, placed, middle: [x, y, z] }] = sites;
+  const zero = placed ? viewer.getModelGeoref(sourceId).matrix.slice(12, 15) : [...free, 0];
+  placeGrid(Math.hypot(x - zero[0], y - zero[1]) < 5000 ? zero : [Math.round(x), Math.round(y), z]);
+}
+
+let plan = null; // the own files from above, for the minimap: { middle, reach, picture }
+let posing = false; // the camera is above them only for the picture
+/** Takes a picture from above. Without the country, the minimap has nothing else to show. */
+async function drawPlan() {
+  plan = null;
+  if (!OWN || !sites.length) return;
+  const next = plan = { ...ground };
+  moveGrid();
+  viewer.setGridVisible(false); // it is not for the picture
+  const before = camera();
+  const target = [...next.middle, sites[0].middle[2]];
+  posing = true;
+  setZero(target.map(Math.round));
+  aim({ target, distance: next.reach / Math.tan(Math.PI / 8), yaw: 270, pitch: 89.9 }); // the view is 45 degrees high
+  viewer.setCamera({ ortho: true });
+  viewer.snapshot({ width: 1024, height: 1024, transparent: true }).then(createImageBitmap).then(picture => {
+    next.picture = picture;
+    draw();
+  }).catch(console.error).finally(() => viewer.setGridVisible(true)); // without a picture, the minimap still has the marks
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); // the viewer takes the camera with its next frame, and draws the picture later
+  viewer.setCamera({ ortho: false });
+  aim(before);
+  posing = false;
 }
 const homeView = () => ({ ...home, distance: home.distance * narrow() });
 function goHome() {
@@ -912,7 +956,7 @@ function clear(canvas) {
 }
 
 /** Draws the land, and a mark for each site: the more machines are there, the larger it is. Gives back where the marks are. */
-function drawCountry(context, land, at, large, names) {
+function drawCountry(context, land, at, large, names, onPlan) {
   const [paper, line, ink, never, read] = ['--paper', '--faint', '--ink', '--never', '--read'].map(name => getComputedStyle(document.documentElement).getPropertyValue(name));
   context.beginPath();
   for (const { x, y } of land) context.lineTo(x, y);
@@ -923,7 +967,7 @@ function drawCountry(context, land, at, large, names) {
   context.stroke();
   const marks = [];
   for (const site of sites.toSorted((a, b) => a.own - b.own || (a === depot) - (b === depot))) { // the depot and own files are on top
-    if (!site.middle) continue; // it has just come into the view
+    if (!site.middle || (onPlan && sites.length === 1)) continue; // it has just come into the view, or the plan shows only it
     const spot = at(site.middle);
     if (!spot) continue; // behind the camera
     const { x, y } = spot;
@@ -1024,7 +1068,15 @@ function draw() {
     const [east, north] = [(x - mapView.middle[0]) * scale, (y - mapView.middle[1]) * scale];
     return { x: wide / 2 - east * sin + north * cos, y: high / 2 + east * cos + north * sin };
   };
-  marks.map = drawCountry(map, land().map(at), at, Math.min(1, half / 210), half > 140);
+  if (plan?.picture) {
+    const { x, y } = at(plan.middle);
+    const r = plan.reach * scale;
+    map.save();
+    map.transform(-sin, cos, -cos, -sin, x, y);
+    map.drawImage(plan.picture, -r, -r, 2 * r, 2 * r);
+    map.restore();
+  }
+  marks.map = drawCountry(map, land().map(at), at, Math.min(1, half / 210), half > 140, plan?.picture);
   const you = at(eye);
   const put = (shape, x, y, turn) => {
     map.save();
@@ -1143,8 +1195,10 @@ async function takeOut(some) {
   const gone = some.includes(here);
   if (gone) here = null;
   fit();
+  await drawPlan();
   showReads();
   showBack();
+  if (!opening) showStart();
   if (gone || !land().length) goHome();
   const { scrollTop } = $('panel');
   await go(way);
@@ -1156,10 +1210,23 @@ function showBack() {
   $('back').textContent = `Bring back ${counted(count, 'site')}`;
 }
 
+let opening = 0; // how many times files are on their way
+/** Asks for a file as long as there is nothing to look at. */
+function showStart() {
+  const empty = OWN && !sites.length;
+  document.body.classList.toggle('empty', empty);
+  $('choose').hidden = !empty || opening > 0;
+  if (empty && !opening) {
+    $('viewUse').textContent = $('dataUse').textContent = $('codeUse').textContent = known = '';
+    drawMap('viewMap', Array(80).fill(0));
+  }
+  for (const button of document.querySelectorAll('[data-way]')) button.disabled = empty;
+}
+
 async function visit(site) {
   here = site;
   chosen = null;
-  if (site) fly({ target: site.middle, distance: site.far * 0.75 * narrow(), yaw: 305, pitch: 32 });
+  if (site) fly({ target: site.middle, distance: site.far * (site.own ? 0.95 : 0.75) * narrow(), yaw: 305, pitch: 32 });
   else goHome();
   only(null);
   if (way !== 'play') await WAYS[way]();
@@ -1200,7 +1267,7 @@ const WAYS = {
     if (here.own) return panel(
       head,
       title(here.name, counted(here.objects.size, 'shape')),
-      here.placed ? null : make('p', { className: 'faint' }, 'This .ifc does not say where it is on the map. So it stands on free land in this country, and the other files that do not say it stand there too.'),
+      here.placed ? null : make('p', { className: 'faint' }, `This .ifc does not say where it is on the map. So it stands ${OWN ? 'at zero' : 'on free land in this country'}, and the other files that do not say it stand there too.`),
       list([...Map.groupBy(here.objects.values(), one => one.type)].sort(([, a], [, b]) => b.length - a.length).map(([name, members]) => ({ name, members, value: thousands(members.length) }))),
       end,
     );
@@ -1461,6 +1528,8 @@ async function openFiles(files) {
   const byName = Map.groupBy(files.filter(({ name }) => /\.(ifc|ifcview|ifcdata)$/i.test(name)), ({ name }) => name.replace(/\.\w+$/, ''));
   if (!byName.size) return fail('This page opens .ifc, .ifcview and .ifcdata files');
   const opened = [], made = [], failed = [];
+  opening++;
+  showStart();
   await Promise.all([...byName].map(async ([id, some]) => {
     const [ifc, ifcview, ifcdata] = ['ifc', 'ifcview', 'ifcdata'].map(type => some.find(({ name }) => name.toLowerCase().endsWith(`.${type}`)));
     const site = { id, name: id, own: true, file: ifcview, input: ifcdata, size: ifcdata?.size, key: ++keys, worker: workers[keys % MOST], objects: new Map(), out: 0, reads: [] };
@@ -1484,16 +1553,20 @@ async function openFiles(files) {
       await readObjects();
       for (const site of opened) putOnMap(site);
       fit();
+      await drawPlan();
+      showStart();
       readWork(opened);
       here = opened.length === 1 ? opened[0] : null;
       chosen = null;
       const { target, distance } = frame(opened.flatMap(site => [...site.objects.values()]));
-      fly({ target, distance: distance * 0.75 * narrow(), yaw: 305, pitch: 32 });
+      fly({ target, distance: distance * 0.95 * narrow(), yaw: 305, pitch: 32 });
       await go(made.length ? 'make' : 'look');
       if (made.length) await showMade(made);
     }
     if (failed.length) fail(failed.join('\n'));
   })();
+  opening--;
+  showStart();
 }
 
 async function go(next) {
@@ -1514,8 +1587,10 @@ $('own').onchange = () => {
 };
 $('own').parentElement.onpointerenter = () => warm(2);
 $('own').onfocus = () => warm(2);
+$('choose').onclick = () => $('own').click();
+$('choose').onpointerenter = () => warm(2);
 $('back').onclick = run(openCompany);
-$('docs').hidden = self !== top; // the docs show this page in a frame
+$('docs').hidden = self !== top && !OWN; // the docs show this page in a frame
 addEventListener('dragenter', ({ dataTransfer }) => {
   if (!dataTransfer.types.includes('Files')) return;
   document.body.classList.add('over');
@@ -1585,8 +1660,15 @@ async function openCompany() {
 $('dataUse').textContent = 'Not opened yet.';
 $('codeUse').textContent = 'Nothing of it is loaded.';
 drawMap('viewMap', Array(80).fill(0));
+drawMap('dataMap', Array(CELLS).fill(0));
 drawMap('codeMap', Array(36).fill(0));
+if (OWN) {
+  document.title = 'See it with your own model';
+  showStart();
+  WAYS.look();
+}
 await run(async () => {
+  if (OWN) return viewerReady; // to say it at once when this browser cannot draw
   // The .ifcdata of the depot knows where all machines go. So the country and its numbers are there before the viewer
   machines = new Map((await ask(depot, 'hires')).map(one => [one.number, one]));
   for (const site of company) {
