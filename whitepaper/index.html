@@ -198,6 +198,24 @@
   .ask .why { display: none; margin: .7rem 0 0; padding-top: .7rem; border-top: 1px solid var(--line); max-width: none; }
   .ask .why b { font-weight: 600; }
   .ask:has(label:nth-of-type(1) :checked) .why:nth-of-type(1), .ask:has(label:nth-of-type(2) :checked) .why:nth-of-type(2), .ask:has(label:nth-of-type(3) :checked) .why:nth-of-type(3) { display: block; }
+  .stack { table-layout: fixed; border-collapse: separate; border-spacing: 0 2px; line-height: 1.3; }
+  figure > .stack { max-width: 46rem; }
+  .stack th, .stack td { border: 0; padding: .4rem .3rem; vertical-align: middle; background: var(--tint); }
+  .stack thead th { background: none; vertical-align: bottom; padding-block: 0 .2rem; } .stack thead th:first-child, .stack tbody th { width: 27%; padding-left: .8rem; }
+  .stack thead th:first-child { color: transparent; }
+  .stack tbody th { font-weight: 400; } .stack tbody th b { display: block; font-weight: 600; font-size: 1.12rem; }
+  .stack i { display: block; font-style: normal; font-weight: 600; padding: .28rem .5rem; min-width: 0; overflow-wrap: anywhere; color: var(--on); background: var(--data); border: 2px solid var(--data); }
+  .stack small { display: block; font-size: .92em; font-weight: 400; }
+  .stack .covered { color: var(--ink); font-weight: 400; background: color-mix(in srgb, var(--data) 26%, var(--paper)); border-color: transparent; }
+  .stack .gone, .stack .off { color: var(--ink); font-weight: 400; background: none; border: 2px dashed var(--soft); }
+  .stack .newer { border-color: var(--now); }
+  .stack .model th, .stack .model td { background: none; border-top: 2px solid var(--ink); font-weight: 600; } .stack .model td { padding-left: calc(.8rem + 2px); }
+  .lab .two { display: flex; flex-wrap: wrap; gap: 1.4rem; align-items: start; } .lab .two > * { flex: 1.75 1 34rem; min-width: 0; }
+  .lab .two section { flex: 1 1 15rem; background: var(--tint); padding: .9rem 1rem 1.1rem; } .lab .two .house, .lab .two .facts, .lab .new-ones { max-width: 24rem; } .lab .new-ones { display: grid; gap: .35rem; }
+  .stack label { display: flex; gap: .5rem; align-items: center; cursor: pointer; } .stack input { accent-color: var(--data); width: 1.15rem; height: 1.15rem; margin: 0; flex: none; }
+  .stack .moves { display: flex; gap: .35rem; margin-top: .3rem; } .lab .moves button { padding: .12rem .6rem; }
+  .lab .stack + .said { margin-top: .8rem; }
+
   .able { max-width: 46rem; margin: 2rem 0 0; padding: 1.1rem 1.25rem 1.2rem; background: var(--tint); font: 1rem/1.45 var(--plain); }
   .able h3 { margin: 0 0 .5rem; } .able ul { margin-bottom: .7rem; } .able p:last-child { margin: 0; }
 
@@ -225,6 +243,11 @@
     .graph text { font-size: 50px; }
     .ends { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; } .ends li { grid-row: auto; grid-template-rows: none; }
     .copies { grid-template-columns: minmax(0, 1fr); } .lab .do, .lab .said { min-height: 0; } .house { max-width: 20rem; }
+    .stack { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .stack thead, .stack tbody, .stack tr { display: contents; }
+    .stack thead th { align-self: end; padding-inline: .3rem; font-size: .92rem; line-height: 1.2; hyphens: auto; } .stack thead th:first-child { display: none; }
+    .stack tbody th { grid-column: 1 / -1; width: auto; margin-top: .5rem; padding: .45rem .5rem .1rem; } .stack tbody th b { display: inline; margin-right: .5rem; }
+    .stack td, .stack .model td { padding: .25rem .2rem .45rem; } .stack i { padding: .25rem .3rem; } .stack td::before { content: none; } .stack .model td { border: 0; padding-left: .55rem; }
+    .stack tbody th:has(input) { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; } .stack .moves { margin: 0 0 0 auto; }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   @page { size: A4; margin: 17mm 15mm; }
@@ -236,7 +259,7 @@
     h2, h3 { break-after: avoid; } figure, tr, .table, li, pre { break-inside: avoid; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .lit-with pre { max-height: none; font-size: 6.2pt; white-space: pre-wrap; } pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
     .lab, .ask input { display: none !important; } .lab-note { display: block !important; } .ask legend, .ends b { font-size: 10pt; } .ask legend b { font-size: 9pt; } .tasks.live li:not(.done) .found { display: block; } .ask { break-inside: avoid; } .ask .why { display: none !important; } .ask .why.right { display: block !important; }
-    table, figcaption, .ask, .able, .ends, .tasks, .loop, .layers, .recipe, .written, .talk, .scale, .bars { font-size: 9pt; } .loop em { font-size: 11pt; }
+    table, figcaption, .ask, .able, .ends, .tasks, .loop, .layers, .stack, .recipe, .written, .talk, .scale, .bars { font-size: 9pt; } .loop em { font-size: 11pt; }
   }
 </style>
 </head>
@@ -277,13 +300,14 @@
 <li><a href="#history">7. Keeping versions in .ifcdata</a></li>
 <li><a href="#together">8. Working together on one .ifcdata</a></li>
 <li><a href="#draft">9. Drafts in .ifcdata</a></li>
-<li><a href="#usd">10. Using .ifcdata with USD</a></li>
-<li><a href="#other-data">11. Linking .ifcdata to other data</a></li>
-<li><a href="#ai">12. Using .ifcdata with AI</a></li>
-<li><a href="#measured">13. What was measured</a></li>
-<li><a href="#why-step">14. Why IFC began with STEP</a></li>
-<li><a href="#others">15. Related work</a></li>
-<li><a href="#open">16. What is not solved yet</a></li>
+<li><a href="#layers">10. Layers in .ifcdata</a></li>
+<li><a href="#usd">11. Using .ifcdata with USD</a></li>
+<li><a href="#other-data">12. Linking .ifcdata to other data</a></li>
+<li><a href="#ai">13. Using .ifcdata with AI</a></li>
+<li><a href="#measured">14. What was measured</a></li>
+<li><a href="#why-step">15. Why IFC began with STEP</a></li>
+<li><a href="#others">16. Related work</a></li>
+<li><a href="#open">17. What is not solved yet</a></li>
 <li><a href="#words">Words in this paper</a></li>
 <li><a href="#sources">Sources</a></li>
 </ol></nav>
@@ -296,8 +320,8 @@
 <li><b class="of-view">.ifcview</b> has the shapes as triangles, ready to draw, and is read part by part.</li>
 <li><b class="of-ifc">.ifc</b> comes out of the <code>.ifcdata</code> on demand: the whole file, the same byte by byte, or only the part that somebody needs.</li>
 </ul>
-<p>In a model of 164 MB, the eight properties of one wall take 0.15 MB of reading and not 164 MB. Both formats also plug into USD: a scene shows the shapes, and the GlobalId links each element to its data (<a href="#usd">section 10</a>).</p>
-<p>A change only goes to the end of an <code>.ifcdata</code>, and never over something that is there. This one rule is enough for many people to work on one model, without a server. Each has a copy with its whole history, and a sync brings it together with the shared file. Nobody is asked anything, except when two people changed the same thing. <a href="#try">Section 8 lets you try this</a> with the real library.</p>
+<p>In a model of 164 MB, the eight properties of one wall take 0.15 MB of reading and not 164 MB. Both formats also plug into USD: a scene shows the shapes, and the GlobalId links each element to its data (<a href="#usd">section 11</a>).</p>
+<p>A change only goes to the end of an <code>.ifcdata</code>, and never over something that is there. This one rule is enough for many people to work on one model, without a server. Each has a copy with its whole history, and a sync brings it together with the shared file. Nobody is asked anything, except when two people changed the same thing. Each discipline can also have a layer of its own in the file, which says who is responsible for what, and which can be switched off and on (<a href="#layers">section 10</a>). <a href="#try">Section 8 lets you try this</a> with the real library.</p>
 <p>The same two formats help in two more places. The GlobalId links the model to other data, such as the sensors of the building. And an AI gets short and exact facts in place of a long text. In our test this did not make its answers better, but a small AI model waited 9 seconds for its programs. With the <code>.ifc</code> and IfcOpenShell, it waited 99.</p>
 <p>The two formats exist, are open source, and work today. Several people on one model work too, but this is new, and no real project has used it. The link to USD was only tried for this paper. We say everywhere which is which.</p>
 
@@ -346,7 +370,7 @@
 <ul>
 <li><b>The form of the file.</b> In a STEP file, the objects can be in any order, and there is no index. So a program builds an index each time it opens the file. This is the subject of sections 2, 3 and 6.</li>
 <li><b>STEP has it, but it is rare in IFC programs.</b> Since 2016, a STEP file can have a digital signature, and it can refer to objects in other files.<sup><a href="#source-31">31</a></sup> IfcOpenShell 0.9 does not read files with such references yet. STEP also has a standard for a binary file, ISO 10303-26.<sup><a href="#source-33">33</a></sup></li>
-<li><b>The IFC standard does not cover it.</b> It defines what a building model can contain. It does not define how a file keeps older versions, how two changed copies are joined, or how a draft is stored. Sections 7, 8 and 9 are about these.</li>
+<li><b>The IFC standard does not cover it.</b> It defines what a building model can contain. It does not define how a file keeps older versions, how two changed copies are joined, how a draft is stored, or who decides if two people give one value. Sections 7 to 10 are about these.</li>
 </ul>
 <p>Each of these sections first describes what exists today.</p>
 
@@ -360,7 +384,7 @@
 <p>To answer a question about a model, a program has to know two things: where an object is in the file, and what refers to it. With an <code>.ifc</code>, the program finds this out when it opens the file. An <code>.ifcdata</code> has it stored. Our example is this question about the house: which door is in the south wall?</p>
 
 <h3 id="file">In an .ifc</h3>
-<p>The usual <code>.ifc</code> is a STEP file, ISO 10303-21.<sup><a href="#source-24">24</a></sup> <a href="#why-step">Section 14</a> says why IFC uses it. It is a text with one line for each object. Each object has a number, and the others refer to it by this number. These five objects have the answer:</p>
+<p>The usual <code>.ifc</code> is a STEP file, ISO 10303-21.<sup><a href="#source-24">24</a></sup> <a href="#why-step">Section 15</a> says why IFC uses it. It is a text with one line for each object. Each object has a number, and the others refer to it by this number. These five objects have the answer:</p>
 <pre tabindex="0">#117=IFCWALL('2kbxgKqEr8Buzj1LXE_Aeu',$,'South wall',$,$,#130,#119,$,$);
 #256=IFCOPENINGELEMENT('0$cE9tJBr7hPoGgLXq0_Gm',$,'Opening of Front door',$,$,#269,#258,$,.OPENING.);
 #264=IFCRELVOIDSELEMENT('37ekeWil5CbAu5CPhBN7Gd',$,$,$,<mark>#117</mark>,<mark>#256</mark>);
@@ -479,7 +503,7 @@
 
 <h3>The whole model</h3>
 <p>The <code>.ifc</code> is the same as the original, byte by byte, also with its spaces, its comments and its errors. After a change, only the text of that change is different. When 1,000 things in the model of 164 MB got a new name, exactly 1,000 of its 767,029 lines were different.</p>
-<p>STEP does not require that a program writes the same bytes again. The same number can be written in more than one way, and a program that saves the model can choose another one. The model is still correct. But when somebody compares the two files, all of these lines are different too. In our test in <a href="#ai">section 12</a>, there were 22,907 of them.</p>
+<p>STEP does not require that a program writes the same bytes again. The same number can be written in more than one way, and a program that saves the model can choose another one. The model is still correct. But when somebody compares the two files, all of these lines are different too. In our test in <a href="#ai">section 13</a>, there were 22,907 of them.</p>
 
 <h3>Only a part</h3>
 <p>Sometimes a program needs only one element, for example to calculate its shape. IfcPatch, a tool of IfcOpenShell, can take it out of an <code>.ifc</code>: it opens the whole model, and then collects what the element needs. An <code>.ifcdata</code> has these links stored, so a program reads only this part. It writes a small and complete <code>.ifc</code> with the element, its own shape, and what it is in: its floor, the building, the site and the project. The other elements of the floor are not in it.</p>
@@ -610,10 +634,10 @@
 <ul>
 <li><b>Somebody took away what you changed</b>, or what you put something into.</li>
 <li><b>Somebody changed what you took away.</b></li>
-<li><b>Both of you changed the same.</b> You gave the same attribute another value, or moved the same thing.</li>
+<li><b>Both of you changed the same.</b> You gave the same attribute or the same property another value, or moved the same thing. Two properties of one wall are two different things.</li>
 </ul>
-<p>You never get a question about the work of two other people, because one of them has answered it already.</p>
-<p>A sync does not find mistakes in the building itself. If Ann moves a wall, and Ben puts a cabinet where the wall is now, the two changes are about different objects, so nobody is asked. Somebody still has to check the model for this.</p>
+<p>You never get a question about the work of two other people, because one of them has answered it already. If the two of you work in different layers, nobody gets a question either (<a href="#layers">section 10</a>).</p>
+<p>Try it first. The exact rules come <a href="#sync-rules">after that</a>, with what a sync cannot see.</p>
 
 <h3 id="try">Try it yourself</h3>
 <p>Here are the two copies and the shared file. The page runs the library on <a href="house/house.ifcdata">the <code>.ifcdata</code> of the house</a>, and nothing leaves your computer. For each task, first say what you expect, and then do it.</p>
@@ -629,11 +653,100 @@
 <figcaption><b>Figure 11.</b> The house from the south, in three files. Orange is what is different from the house as it came. The numbers are the real bytes of each save, with the name of the person and what was done.</figcaption>
 </figure>
 
+<h3 id="sync-rules">How a sync decides about one change</h3>
+<p>From here to the end of this section are the exact rules. They are in the library, so all programs that use it sync in the same way. We tried each example on the house.</p>
+<p>A sync starts from the last save that both files have. The saves behind it in the shared file are the work of others. The saves behind it in your copy are yours. The library reads these saves, and does not compare the two models. Each save is a list of changes: an object was added, removed or brought back, an attribute got a value, or something came into a list or left it.</p>
+<p>The library then goes through your changes, in the order in which you made them, and checks each one like this:</p>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">Check</th><th role="columnheader">If yes</th><th role="columnheader">If no</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">1. Did others remove what you changed, or what your change refers to?</th><td role="cell" data-head="If yes">You get a question. If you removed it too, there is none</td><td role="cell" data-head="If no">Check 2</td></tr>
+<tr role="row"><th role="rowheader">2. Did you remove something that others changed, or put something into?</th><td role="cell" data-head="If yes">You get a question</td><td role="cell" data-head="If no">Check 3</td></tr>
+<tr role="row"><th role="rowheader">3. Did others change the same thing?</th><td role="cell" data-head="If yes">Check 4</td><td role="cell" data-head="If no">Your change is done</td></tr>
+<tr role="row"><th role="rowheader">4. Do both have the same value now, or did others change the value and then change it back?</th><td role="cell" data-head="If yes">Your change is done</td><td role="cell" data-head="If no">You get a question</td></tr>
+</tbody></table></div>
+
+<h3>What counts as the same thing</h3>
+<p>Check 3 depends on this. The same thing is what a person would decide about at once. That can be several objects of IFC, or less than one attribute:</p>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">What</th><th role="columnheader">This is one thing</th><th role="columnheader">Two changes without a question</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">Name, description and other attributes</th><td role="cell" data-head="This is one thing">Each attribute of each object</td><td role="cell" data-head="Two changes without a question">One person names the wall, and another one moves it</td></tr>
+<tr role="row"><th role="rowheader">Place</th><td role="cell" data-head="This is one thing">The placement, with its point and its directions</td><td role="cell" data-head="Two changes without a question">One person moves the wall, and another one moves an opening in it</td></tr>
+<tr role="row"><th role="rowheader">Shape</th><td role="cell" data-head="This is one thing">The whole shape of an object</td><td role="cell" data-head="Two changes without a question">One person makes the chimney higher, and another one moves it</td></tr>
+<tr role="row"><th role="rowheader">Property</th><td role="cell" data-head="This is one thing">Each property in a property set. Two new ones with the same name are the same property</td><td role="cell" data-head="Two changes without a question">One person changes the fire rating of the wall, and another one says that it is not load-bearing</td></tr>
+<tr role="row"><th role="rowheader">Floor, type, and all else that an object can have only one of</th><td role="cell" data-head="This is one thing">The relation that the object is in</td><td role="cell" data-head="Two changes without a question">Both put the wall on the same floor</td></tr>
+<tr role="row"><th role="rowheader">List, such as what is on a floor</th><td role="cell" data-head="This is one thing">Each entry. The order does not count</td><td role="cell" data-head="Two changes without a question">Both put furniture on the same floor</td></tr>
+</tbody></table></div>
+<p>An object without a GlobalId, such as a point or a direction, is a part of the object that uses it. If several objects use it, it is a thing of its own. The schema of IFC says what an object can have only one of, so the library does not need a list for this.</p>
+
+<h3>Ten examples</h3>
+<p>Ann syncs first, and then Ben syncs. For each row, decide if Ben gets a question before you read the last column.</p>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">Ann</th><th role="columnheader">Ben</th><th role="columnheader">The sync of Ben</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">Names the wall</th><td role="cell" data-head="Ben">Moves the wall</td><td role="cell" data-head="The sync of Ben">No question. The wall has the new name and the new place</td></tr>
+<tr role="row"><th role="rowheader">Moves the wall</th><td role="cell" data-head="Ben">Turns the wall</td><td role="cell" data-head="The sync of Ben">Question. The place is one thing, and a mix of both would put the wall where nobody wanted it</td></tr>
+<tr role="row"><th role="rowheader">Gives the wall a new name</th><td role="cell" data-head="Ben">Gives it the same new name</td><td role="cell" data-head="The sync of Ben">No question. Both want the same</td></tr>
+<tr role="row"><th role="rowheader">Changes the name of the wall, and later changes it back</th><td role="cell" data-head="Ben">Gives it another name</td><td role="cell" data-head="The sync of Ben">No question. The name of Ben counts</td></tr>
+<tr role="row"><th role="rowheader">Puts the wall on the attic floor</th><td role="cell" data-head="Ben">Puts it on a third floor</td><td role="cell" data-head="The sync of Ben">Question. A wall can be on one floor only</td></tr>
+<tr role="row"><th role="rowheader">Removes the wall</th><td role="cell" data-head="Ben">Moves the wall</td><td role="cell" data-head="The sync of Ben">Question. There is nothing left to move</td></tr>
+<tr role="row"><th role="rowheader">Adds a property “Status” to the wall, with the value NEW</th><td role="cell" data-head="Ben">Adds “Status” too, with the value EXISTING</td><td role="cell" data-head="The sync of Ben">Question. The wall should have one status. If both values are NEW, there is no question, and the wall has it once</td></tr>
+<tr role="row"><th role="rowheader">Changes the fire rating of the wall</th><td role="cell" data-head="Ben">Removes the fire rating</td><td role="cell" data-head="The sync of Ben">Question. The new value of Ann would be gone</td></tr>
+<tr role="row"><th role="rowheader">Removes a floor</th><td role="cell" data-head="Ben">Puts a bench on it</td><td role="cell" data-head="The sync of Ben">Question, about the floor</td></tr>
+<tr role="row"><th role="rowheader">Removes the wall</th><td role="cell" data-head="Ben">Removes it too</td><td role="cell" data-head="The sync of Ben">No question</td></tr>
+</tbody></table></div>
+
+<h3>What your answer does</h3>
+<p>You get all questions at once. Until each of them has an answer, the shared file and your copy stay as they are. The answer to a question is “mine” or “theirs”:</p>
+<ul>
+<li><b>Mine.</b> Your change is done. If others removed the object, it comes back, with all that they removed in the same step. With a wall, that can be its openings, its windows and its properties.</li>
+<li><b>Theirs.</b> Your change is left out, with what only this change needed, such as a new point. If you changed more of this object in the same step, that is left out too. What the step did to other objects is done. If you removed something that others changed, it stays, with all that you removed together with it.</li>
+<li><b>One answer is for one object.</b> It also counts for its other attributes, and for later saves in which you changed the same thing again.</li>
+<li><b>Others are not asked again.</b> Your answer is in your save. They get it with their next sync, as they get any other change.</li>
+<li><b>A save never disappears.</b> If nothing is left of one, it stays in the history without a change.</li>
+</ul>
+
+<h3>What a sync repairs without a question</h3>
+<p>Two changes can each be right, and still not fit together. The objects that link others are <a href="#store">relations</a>, and a sync corrects these by itself:</p>
+<ul>
+<li><b>A relation with nothing on one side goes.</b> If a wall is gone, the relation that puts an opening into it goes too. If the wall comes back, the relation comes back.</li>
+<li><b>A relation that somebody needs comes back.</b> Ann takes the material brick away from all four walls that have it. At the same time, Ben gives it to a fifth wall. After the sync, only the fifth wall has it.</li>
+<li><b>What is new stays.</b> Ben puts a bench on a floor that Ann removed, and he answers “theirs”. The floor is gone. The bench is still in the model, but it is on no floor, so somebody has to put it on another one.</li>
+<li><b>The same object, made twice, is one object.</b> This happens if two people take the same draft, or copy the same door from another file. Both objects have the same GlobalId, so the sync makes one of them. If only one of you changed a value after that, this value counts. If both gave it another value, or put the object on different floors, you get a question.</li>
+<li><b>The same property set, made twice, is one set.</b> Ann and Ben each give the wall a new property set with the same name. After the sync, the wall has one set, with the properties of both. If both have a property with the same name and another value, you get a question.</li>
+<li><b>What was wrong before stays as it was.</b> A sync does not clean up the model.</li>
+</ul>
+
+<h3>What happens to your saves</h3>
+<ul>
+<li><b>Each one is done again by itself,</b> in its order, with its author, its time and its title. Three saves stay three saves, and you can open each of these versions.</li>
+<li><b>The hash changes.</b> The hash of a save includes the save before it, and that is another one now. A version with a name, such as “Tender”, keeps its name.</li>
+<li><b>New objects can get another number.</b> In our test, Ann and Ben each made a new object, and both got the number #1245. After the sync, the one of Ben was #1246, and all that refers to it had the new number. A GlobalId never changes, so other data should link to that.</li>
+<li><b>Drafts are not compared.</b> A draft moves along with your saves. If it does not fit any more, whoever takes it gets the question then (<a href="#draft">section 9</a>).</li>
+</ul>
+
+<h3>How your saves get into the shared file</h3>
+<p>No program has to lock the file. Each one does this:</p>
+<ol>
+<li>It looks how long the shared file is, and prepares your saves for the end of it.</li>
+<li>It writes them to the end, and reads this place again.</li>
+<li>If your saves are there, they count. If the save of somebody else is there, that one counts. Then the program starts again, on top of the new save. Each save has the hash of the one before it, so every reader sees which of the two does not count.</li>
+<li>Only now it changes your copy. The first write to the copy has all that will change in it, so a sync that stops can be finished later.</li>
+</ol>
+<p>Between two tries, a program waits for a short random time. After 50 tries it gives an error, and your copy still has your work. In a test, four programs each made ten saves and synced after each one, all at the same time. All 40 saves were in the shared file at the end.</p>
+
 <h3>When something goes wrong</h3>
 <ul>
-<li><b>If a computer stops in the middle of a sync,</b> all that was there is still there. The next sync does the rest.</li>
-<li><b>If two people send at the same moment,</b> the part that is first in the file counts, for everybody. The other one syncs again, and nothing is lost.</li>
+<li><b>If a computer stops in the middle of a sync,</b> all that was there is still there. The next sync does the rest. If your saves were already in the shared file, it finds them there and does not send them again.</li>
+<li><b>If two people send at the same moment,</b> the save that is first in the file counts, for everybody. The other program syncs again, and nothing is lost.</li>
 <li><b>If somebody deletes the shared file,</b> the format cannot prevent this. But each copy has all of it until the last sync of that person.</li>
+</ul>
+
+<h3>What a sync does not see</h3>
+<ul>
+<li><b>Mistakes in the building.</b> If Ann moves a wall, and Ben puts a cabinet where the wall is now, the two changes are about different objects, so nobody is asked. Somebody still has to check the model for this.</li>
+<li><b>Two new property sets with the same name, on different objects.</b> Ann gives one wall a new set, and Ben gives a set with the same name to this wall and to another one. The library does not join these two, so the first wall has both.</li>
 </ul>
 
 <h3>Why this needs no server</h3>
@@ -653,6 +766,12 @@
 <label><input type="radio" name="q-together">Your name and the windows stay</label>
 <div aria-live="polite"><p class="why"><b>Not quite.</b> You get a question only if you changed the same thing, or if one took away what the other one changed. The name of the wall and its windows are different things.</p><p class="why"><b>Not quite.</b> What others saved comes first, as they saved it. A sync never takes it out.</p><p class="why right"><b>Right.</b> You changed the name, and your colleague added windows. These are two different things, so nobody is asked. We tried exactly this with the south wall of the house.</p></div></fieldset>
 
+<fieldset class="ask"><legend><b>Check yourself</b>Ann removed the wall and synced. In one step, Ben gave the wall and the chimney a new name. He gets a question about the wall, and answers “theirs”. What does the model have?</legend>
+<label><input type="radio" name="q-rules">The wall and the chimney, both with their old names</label>
+<label><input type="radio" name="q-rules">No wall, and the chimney with its old name</label>
+<label><input type="radio" name="q-rules">No wall, and the chimney with its new name</label>
+<div aria-live="polite"><p class="why"><b>Not quite.</b> “Theirs” means what Ann did, and she removed the wall.</p><p class="why"><b>Not quite.</b> Only the change of the wall is left out. The chimney was in the same step, but nobody else changed it.</p><p class="why right"><b>Right.</b> The answer is about one object. What Ben did with the chimney is done, although it was in the same step.</p></div></fieldset>
+
 <h2 id="draft">9. Drafts in .ifcdata</h2>
 <p>A <b>draft</b> is a set of changes that is in the file, but not part of the model yet. It is for a proposal that nobody has decided on, for example a living room that is one metre longer.</p>
 
@@ -667,6 +786,7 @@
 <li><b>It only has what is different in the end.</b> If you move a chair away and back again, there is no draft.</li>
 <li><b>It can have a text.</b> A program keeps there what IFC has no word for, such as a comment.</li>
 <li><b>It can wait.</b> If the model changed in the meantime, you can get the same questions as in a sync when you take it.</li>
+<li><b>It keeps its author.</b> If Ann takes a draft that Ben made, the save is from Ann. The save also has the title of the draft, and says that it is from Ben, and from when.</li>
 </ul>
 
 <fieldset class="ask"><legend><b>Check yourself</b>Ben has a draft in his copy, and he syncs. What does Ann see at her next sync?</legend>
@@ -675,7 +795,139 @@
 <label><input type="radio" name="q-draft">The draft, with his name on</label>
 <div aria-live="polite"><p class="why right"><b>Right.</b> A draft is private until its owner shares it. Ben’s other saves come to her as usual.</p><p class="why"><b>Not quite.</b> A draft is not part of the model. It becomes a part only when somebody takes it.</p><p class="why"><b>Not quite.</b> She would see the draft only if Ben had shared it.</p></div></fieldset>
 
-<h2 id="usd">10. Using .ifcdata with USD</h2>
+<h2 id="layers">10. Layers in .ifcdata</h2>
+<p>A <b>layer</b> has the changes that one person or one team is responsible for. The architect, the engineer and the fire consultant can each have a layer in the same <code>.ifcdata</code>, above the model as it came. A layer can be switched off and on, and moved above or below another one. What is below it stays in the file as it is.</p>
+
+<h3>What exists today</h3>
+<p>An <code>.ifc</code> in IFC 2x3, 4 or 4.3 has the current state of the model. If the engineer writes REI 90 for a wall, and then the fire consultant writes REI 120, the file only has REI 120. The standard does not cover how to keep both values, or which of the two people decides. IFC uses the word layer for something else: an <code>IfcPresentationLayerAssignment</code> groups shapes, so that a program can show or hide them.<sup><a href="#source-38">38</a></sup></p>
+<p>There are several ways to keep the work of different people apart:</p>
+<ul>
+<li><b>A model for each discipline.</b> A program shows the models together. Revit, for example, can link the models of the architect, the structural engineer and the building services.<sup><a href="#source-39">39</a></sup> This works as long as each element belongs to one discipline. If two models describe the same wall, a person has to decide which one is right.</li>
+<li><b>Parts of one model.</b> Revit can divide a model into worksets. Only one person at a time can have a workset to edit, which prevents conflicts,<sup><a href="#source-40">40</a></sup> and a view can hide a workset.<sup><a href="#source-41">41</a></sup> A workset is a collection of elements, and not of single values.</li>
+<li><b>Layers in USD.</b> A scene in USD is a stack of files, called layers. Several layers can say something about the same object. For each attribute, the strongest layer that says something counts. So each department can work in a layer of its own.<sup><a href="#source-5">5</a></sup></li>
+<li><b>Layers in IFC 5.</b> The work on IFC 5 uses layers in this way too. In one of its examples, another author gives a wall a new fire rating in a separate file, and the first value stays in the first file.<sup><a href="#source-3">3</a></sup> The layer that has a value says where it comes from.<sup><a href="#source-42">42</a></sup> This is for models in IFC 5, and the examples are preliminary.</li>
+</ul>
+
+<h3>With .ifcdata</h3>
+<p>An <code>.ifcdata</code> can have layers for models in IFC 2x3, 4 and 4.3. The model as it came is the <b>base</b>. The layers are above it, in an order, and a higher layer is stronger than a lower one. Each save belongs to one layer or to the base, so a layer has only what was changed in it.</p>
+<p>This is our house with three layers. Ann is the architect, Ben is the engineer, and Cleo is the fire consultant:</p>
+<figure id="figure-12">
+<table role="table" class="stack">
+<thead><tr role="row"><th role="columnheader">Layer</th><th role="columnheader">Chimney, height</th><th role="columnheader">South wall, fire rating</th><th role="columnheader">Garden wall</th><th role="columnheader">Door in the garden wall</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader"><b>Fire</b>Cleo</th><td role="cell"></td><td role="cell"><i>REI 120</i></td><td role="cell"></td><td role="cell"><i>added</i></td></tr>
+<tr role="row"><th role="rowheader"><b>Structure</b>Ben</th><td role="cell"><i>2.8 m</i></td><td role="cell"><i class="covered">REI 90<small>covered</small></i></td><td role="cell"></td><td role="cell"></td></tr>
+<tr role="row"><th role="rowheader"><b>Architecture</b>Ann</th><td role="cell"><i class="covered">3.4 m<small>covered</small></i></td><td role="cell"></td><td role="cell"><i>added</i></td><td role="cell"></td></tr>
+<tr role="row"><th role="rowheader"><b>Base</b>as it came</th><td role="cell"><i class="covered">2.2 m<small>covered</small></i></td><td role="cell"><i class="covered">REI 60<small>covered</small></i></td><td role="cell"></td><td role="cell"></td></tr>
+<tr role="row" class="model"><th role="rowheader"><b>The model</b></th><td role="cell">2.8 m</td><td role="cell">REI 120</td><td role="cell">there</td><td role="cell">there</td></tr>
+</tbody></table>
+<figcaption><b>Figure 12.</b> Read each column from the top. The first layer that says something decides, and the last row has the result. What is covered is still in the file, but the model does not show it.</figcaption>
+</figure>
+
+<h3>When two layers say something about the same thing</h3>
+<ul>
+<li><b>The stronger layer decides.</b> Nobody gets a question. Ben can save REI 90, and the model still has REI 120.</li>
+<li><b>Nothing is lost.</b> What is covered stays in the file, with who said it and when, and a program can list all of it. If the layer above is switched off, the covered value is in the model again.</li>
+<li><b>What is newer has a mark.</b> If Ben saves another value after Cleo saved hers, Cleo may not know about it. It is marked in the list, so that she can look at it.</li>
+<li><b>A layer can confirm a value.</b> If Cleo finds that a value of somebody else is right, she can confirm it. Then it is in her layer too, and a weaker layer does not change it any more.</li>
+</ul>
+<p>A layer always decides about something that a person would decide about: if a wall is there, its name, one of its properties, its position, its shape, or the floor that it is on. In IFC, the position of the south wall is five objects: two for the placement, one for a point and two for directions. One layer decides about all five together. If the point came from one layer and a direction from another one, the wall would be where nobody put it.</p>
+
+<h3>When a layer is off</h3>
+<p>The model does not have what this layer says, and what it covered is there again. Other things can go with it. In our house, the garden wall is in the layer of Ann, and the door in this wall is in the layer of Cleo. If the layer of Ann is off, there is no garden wall, so its door cannot be there either. The door goes too. The list calls it “gone”, and says which layer is the reason. When the layer of Ann is on again, the model is exactly as it was.</p>
+<p>The library finds this with the relations of IFC: a door needs its opening, and an opening needs its wall. A thing goes in the same way if it is only on a floor of this layer, or if it is a part of something in this layer.</p>
+<p>A switch is one more save, so everybody has the switch after the next sync. For a look at the model with other layers, nobody has to switch anything: a program can open it with only some of them.</p>
+
+<h3 id="try-layers">Try it yourself</h3>
+<p>This is the house of figure 12, with a file that has the same three layers. The page runs the library, as in <a href="#try">section 8</a>. For each task, first say what you expect, and then do it.</p>
+<figure id="figure-13">
+<ol class="tasks" id="layer-tasks">
+<li data-task="off"><b>Switch the layer Fire off.</b> Which fire rating does the south wall have now?<p class="found">REI 90, from Structure. Ben had saved it before, and it was covered. The door is not there any more either, because it is in the layer Fire.</p></li>
+<li data-task="order"><b>Switch Fire on again, and move Structure above it.</b> Who decides about the fire rating now, and who gets a question?<p class="found">Ben decides, and nobody gets a question. The REI 120 of Cleo is still in the file. It has the mark “newer”, because she saved it after Ben saved his REI 90. So Ben should look at it.</p></li>
+<li data-task="gone"><b>Switch Architecture off.</b> What happens to the door that Cleo put into the garden wall?<p class="found">It goes with the wall. The layer Fire still says that there is a door, and the table calls it “gone”. Switch Architecture on again, and both are back.</p></li>
+<li data-task="newer"><b>With all layers on, and Structure above Architecture, let Ann save another height for the chimney.</b> How high is the chimney in the model?<p class="found">As high as Ben says. The new height is in the layer of Ann. It is covered, and it has the mark “newer”, so that Ben can look at it.</p></li>
+</ol>
+<div class="lab" id="layer-lab" hidden></div>
+<p class="lab-note" id="layer-note">This part needs JavaScript and a web server. <a href="https://myoualid.github.io/bloody-ifc/whitepaper/#try-layers">Open it on the website.</a></p>
+<figcaption><b>Figure 13.</b> The house from the south, and what each layer says. Orange is what is different from the house as it came. Each click is a real save, with its real bytes.</figcaption>
+</figure>
+
+<h3 id="layer-rules">How the model is calculated from the layers</h3>
+<p>These are the exact rules. Each save of a layer has a list of the things that it says something about. What counts as one thing is the same as <a href="#sync-rules">in a sync</a>. Whether an object is there at all is one more thing. From these lists and the base, the library calculates the model:</p>
+<ol>
+<li><b>Strongest first.</b> For each thing, the strongest layer counts that is on and says something about it. If no layer says anything, the base counts.</li>
+<li><b>Only if it is possible.</b> Suppose that the strongest layer puts a wall on a floor, and this floor is in a layer that is off. Then the next weaker layer counts, or the base.</li>
+<li><b>What cannot be there goes.</b> An opening needs its wall, and a door in an opening needs this opening. An object goes too if it is only on a floor, or only a part of something, that a switched off layer added. So does a property set that is on nothing, a relation with nothing on one side, and a point that nobody uses.</li>
+<li><b>Again, until nothing changes.</b> The wall goes, then its opening, and then the door in it.</li>
+</ol>
+<p>Three details follow from this:</p>
+<ul>
+<li><b>To remove is not the same as to switch off.</b> If a layer removes a floor, somebody decided that. What was on the floor stays in the model, on no floor. If the layer that added the floor is off, what is only on this floor goes with it, and comes back with it.</li>
+<li><b>Only layers have this effect.</b> If the file had an opening without a wall before it had layers, the opening stays.</li>
+<li><b>A layer can take back what it said.</b> Then it says nothing about this thing any more, and the next weaker layer counts.</li>
+</ul>
+<p>If Ben saves something that a stronger layer covers, the file gets two new parts. The first is the save of Ben, as he made it. The second one puts back what the stronger layer says, and is marked as calculated. So a program that knows nothing about layers and only reads the saves has the right model too.</p>
+
+<h3>How a sync works with layers</h3>
+<p>The steps are the same as in <a href="#together">section 8</a>: the saves of others first, then yours on top. These rules are added:</p>
+<ul>
+<li><b>Only the same layer is compared.</b> The four checks are done with what others saved in the same layer. The base counts as one layer.</li>
+<li><b>Your save stays in its layer.</b> There it says exactly what you said. After each of your saves, the library calculates the model again. So the result is the same, whoever syncs first.</li>
+<li><b>What was calculated is not sent again.</b> Others can have changed the layers, so the library calculates it new, on top of their saves.</li>
+<li><b>To confirm a value is to say something.</b> If Ann confirms the name of a wall, and Ben changes it in the same layer, there is a question.</li>
+<li><b>A layer itself gives no question.</b> Its title, its owner, its place in the order, and if it is on are separate. If two people change the same one of these, the later sync counts.</li>
+<li><b>Nobody loses work in a removed layer.</b> If Ann removes a layer in which Ben still worked, the layer is not removed. It is off, and has all the work of both.</li>
+<li><b>“Newer” does not depend on the clock.</b> A covered value is newer if the person who covers it could not know about it. Either it was saved later, or it was not in their copy yet. For this, a sync notes with each save which saves of others its author had not seen.</li>
+<li><b>The same GlobalId in two layers is one object.</b> Each layer has its own values for it, and the stronger one counts. It is the same with a property: if two people each add “Status” to the same property set, in two layers, the wall has it once, with the value from the stronger layer.</li>
+<li><b>“Theirs” leaves out less.</b> If you changed more of the same object in this step, the rest of it is done.</li>
+</ul>
+<p>In these examples, Structure is weaker than Fire, as in figure 12:</p>
+<div class="table"><table role="table">
+<thead><tr role="row"><th role="columnheader">One person</th><th role="columnheader">Another person</th><th role="columnheader">The sync</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader">REI 90 in Structure</th><td role="cell" data-head="Another person">REI 120 in Fire</td><td role="cell" data-head="The sync">No question. The model has REI 120, and REI 90 is covered</td></tr>
+<tr role="row"><th role="rowheader">REI 90 in Structure</th><td role="cell" data-head="Another person">REI 60 in Structure</td><td role="cell" data-head="The sync">Question. It is the same layer</td></tr>
+<tr role="row"><th role="rowheader">REI 90 in the base</th><td role="cell" data-head="Another person">REI 120 in Fire</td><td role="cell" data-head="The sync">No question. The model has REI 120</td></tr>
+<tr role="row"><th role="rowheader">Names the wall in Structure</th><td role="cell" data-head="Another person">Removes the wall in Fire</td><td role="cell" data-head="The sync">No question. The wall is not there, and the name is in the list as “gone”</td></tr>
+<tr role="row"><th role="rowheader">Switches Fire off</th><td role="cell" data-head="Another person">Gives Fire another title</td><td role="cell" data-head="The sync">No question. Fire is off, and has the new title</td></tr>
+<tr role="row"><th role="rowheader">Removes the layer Fire</th><td role="cell" data-head="Another person">Saves REI 120 in Fire</td><td role="cell" data-head="The sync">No question. Fire is still there, but off</td></tr>
+</tbody></table></div>
+
+<h3>Layer, draft or version</h3>
+<p>All three are in the same file, and each is for something else:</p>
+<ul>
+<li><b>A layer is for responsibility.</b> It is a part of the model, everybody gets it, and it can be switched. Use it for the work of a discipline or of a supplier.</li>
+<li><b>A draft is for a proposal.</b> It is not in the model yet, and it is private until you share it. Use it for what nobody has decided on. When somebody takes it, its changes go into the layer that it was made in.</li>
+<li><b>A version is for a moment.</b> It is the model after one save, and it never changes. Use it for what was handed over, such as “Tender”. It also has the layers of that moment: which there were, in which order, and which of them were on.</li>
+</ul>
+
+<h3>What is different from USD</h3>
+<p>The stack of layers, and the rule that the stronger one counts, come from USD. The layers of an <code>.ifcdata</code> can also be shown as layers of a USD scene (<a href="#usd-layers">section 11</a>). Three things are different:</p>
+<ul>
+<li><b>How much one layer decides about.</b> In USD, the strongest layer counts for each attribute.<sup><a href="#source-5">5</a></sup> In an <code>.ifcdata</code>, it counts for each thing that a person would decide about. That can be several objects of IFC, such as the position of a wall. It can also be less than one attribute: a property set has its properties in one list, and two layers can each decide about another property in it.</li>
+<li><b>What goes with a layer.</b> USD has no definition of an opening in a wall, so a door would stay without its wall. An <code>.ifcdata</code> has the relations of IFC, so the door goes too.</li>
+<li><b>Where the switch is.</b> In USD, a program can mute a layer for the stage that it has open.<sup><a href="#source-43">43</a></sup> In an <code>.ifcdata</code>, a switch is a save. It says who did it and when, and each older version keeps the switches that it had.</li>
+</ul>
+
+<fieldset class="ask"><legend><b>Check yourself</b>Ann’s layer moves a wall 1 m to the east. Ben’s layer is stronger, and moves the same wall from its first place 2 m to the north. Where is the wall?</legend>
+<label><input type="radio" name="q-layers">2 m to the north</label>
+<label><input type="radio" name="q-layers">1 m to the east and 2 m to the north</label>
+<label><input type="radio" name="q-layers">In its first place, until one of them decides</label>
+<div aria-live="polite"><p class="why right"><b>Right.</b> A position is one thing to decide about, and the layer of Ben is the stronger one. The position of Ann is covered. If the layer of Ben is switched off, the wall is 1 m to the east.</p><p class="why"><b>Not quite.</b> Neither of them put the wall there. A position is not mixed from two layers, so the wall is where the stronger layer says.</p><p class="why"><b>Not quite.</b> Between two layers there is no question. The stronger one decides, and what the other one says is in the list of what is covered.</p></div></fieldset>
+
+<fieldset class="ask"><legend><b>Check yourself</b>Ben removes a wall in the layer Structure. Fire is stronger, and in it, Cleo gives the same wall a new name. Both sync. Is the wall in the model?</legend>
+<label><input type="radio" name="q-layer-rules">Yes, because Fire is the stronger layer</label>
+<label><input type="radio" name="q-layer-rules">No, because only Structure says something about that</label>
+<label><input type="radio" name="q-layer-rules">It depends on who gets the question</label>
+<div aria-live="polite"><p class="why"><b>Not quite.</b> Fire says something about the name, and nothing about the wall being there. If Cleo wants to keep the wall, she can confirm in her layer that it is there.</p><p class="why right"><b>Right.</b> The strongest layer that says something counts, for each thing. Whether the wall is there is one thing, and its name is another one. The name that Cleo gave is in the list as “gone”, and the list says that Structure is the reason.</p><p class="why"><b>Not quite.</b> Two layers never give a question. The rules decide, and the result is the same whoever syncs first.</p></div></fieldset>
+
+<fieldset class="ask"><legend><b>Check yourself</b>You want to try another kitchen, and nobody else should see it yet. What do you use?</legend>
+<label><input type="radio" name="q-which">A layer that is off</label>
+<label><input type="radio" name="q-which">A draft</label>
+<label><input type="radio" name="q-which">A version with a name</label>
+<div aria-live="polite"><p class="why"><b>Not quite.</b> The model does not show a layer that is off. But everybody gets the layer with the next sync, and can switch it on.</p><p class="why right"><b>Right.</b> A draft is private until you share it. If you take it later, its changes go into the layer that it was made in, and everybody gets them.</p><p class="why"><b>Not quite.</b> A version is the model after a save, so the kitchen would already be in the model. Everybody gets the saves with the next sync.</p></div></fieldset>
+
+<h2 id="usd">11. Using .ifcdata with USD</h2>
 <p>USD, Universal Scene Description, is a format for 3D scenes. It comes from film, and many programs can read it. With USD, a building can be in one scene with other models. The shapes come from the <code>.ifcview</code>, and their data comes from the <code>.ifcdata</code>. What somebody moves in the scene can come back into the model as a draft.</p>
 
 <h3>What USD does, and what stays in IFC</h3>
@@ -688,9 +940,9 @@
 
 <h3>Who does what</h3>
 <p>So we do not translate IFC into USD. We give USD the shapes, and a link to the <code>.ifcdata</code> for the rest. The <code>.ifcdata</code> can answer at once when somebody clicks on one element. With an <code>.ifc</code>, a program would open the whole model first.</p>
-<figure id="figure-12">
+<figure id="figure-14">
 <svg class="flow row" viewBox="0 0 960 420" role="img" aria-label="The .ifcview gives triangles to a USD stage as payloads. Any program that reads USD shows the stage. With the GlobalId of an element it asks the .ifcdata. When a shape changes, the .ifcdata gives a small .ifc to the engine of IfcOpenShell, and the new shape comes back as a USD layer."><g class="sheet view"><path d="M0 30H180l16 16V126H0z"/><path class="fold" d="M180 30v16h16z"/><text x="13" y="57" class="name">.ifcview</text><text x="13" y="79" text-anchor="start">triangles, each</text><text x="13" y="98" text-anchor="start">mesh only once</text></g><g class="stage"><rect x="348" y="0" width="264" height="156"/><text x="362" y="28" class="name">USD stage</text><rect class="layer" x="362" y="42" width="236" height="28"/><rect class="layer" x="362" y="75" width="236" height="28"/><rect class="layer" x="362" y="108" width="236" height="34"/><text x="372" y="61" text-anchor="start">colors, cameras, other models</text><text x="372" y="94" text-anchor="start">shapes that were changed</text><text x="372" y="130" text-anchor="start">one prim for each element</text></g><g class="box "><rect x="770" y="30" width="190" height="96"/><text x="783" y="57" class="name">Any USD program</text><text x="783" y="79" text-anchor="start">shows the scene,</text><text x="783" y="98" text-anchor="start">and you click on a wall</text></g><g class="sheet data"><path d="M0 270H180l16 16V366H0z"/><path class="fold" d="M180 270v16h16z"/><text x="13" y="297" class="name">.ifcdata</text><text x="13" y="319" text-anchor="start">properties, relations,</text><text x="13" y="338" text-anchor="start">recipes of the shapes</text></g><g class="sheet ifc"><path d="M348 270H450l16 16V366H348z"/><path class="fold" d="M450 270v16h16z"/><text x="361" y="297" class="name">.ifc</text><text x="361" y="319" text-anchor="start">only the</text><text x="361" y="338" text-anchor="start">changed part</text></g><g class="box "><rect x="542" y="270" width="160" height="96"/><text x="555" y="297" class="name">IfcOpenShell</text><text x="555" y="319" text-anchor="start">its engine makes</text><text x="555" y="338" text-anchor="start">the new shape</text></g><path class="arrow" d="M196 78H344" marker-end="url(#to)"/><text x="270" y="66" text-anchor="middle" class="soft">payload</text><path class="arrow" d="M612 78H766" marker-end="url(#to)"/><path class="arrow" d="M196 318H344" marker-end="url(#to)"/><text x="270" y="306" text-anchor="middle" class="soft">on demand</text><path class="arrow" d="M466 318H538" marker-end="url(#to)"/><path class="arrow" d="M622 270V200H480V160" marker-end="url(#to)"/><text x="552" y="192" text-anchor="middle" class="soft">a new layer</text><path class="arrow" d="M865 126V410H98V370" marker-end="url(#to)" marker-start="url(#from)"/><text x="500" y="402" text-anchor="middle" class="soft">question with a GlobalId, and its answer</text><path class="same" d="M98 126V270"/><text x="110" y="203" text-anchor="start" class="soft">the same GlobalIds</text></svg><svg class="flow tall" viewBox="0 0 340 630" role="img" aria-label="The .ifcview gives triangles to a USD stage as payloads. Any program that reads USD shows the stage. With the GlobalId of an element it asks the .ifcdata. When a shape changes, the .ifcdata gives a small .ifc to the engine of IfcOpenShell, and the new shape comes back as a USD layer."><g class="box "><rect x="60" y="0" width="220" height="58"/><text x="73" y="27" class="name">Any USD program</text></g><g class="stage"><rect x="0" y="100" width="286" height="132"/><text x="13" y="126" class="name">USD stage</text><rect class="layer" x="13" y="137" width="260" height="25"/><rect class="layer" x="13" y="166" width="260" height="25"/><rect class="layer" x="13" y="195" width="260" height="28"/><text x="22" y="155" text-anchor="start">colors, cameras, other models</text><text x="22" y="184" text-anchor="start">shapes that were changed</text><text x="22" y="214" text-anchor="start">one prim for each element</text></g><g class="sheet view"><path d="M0 288H130l16 16V380H0z"/><path class="fold" d="M130 288v16h16z"/><text x="13" y="315" class="name">.ifcview</text><text x="13" y="337" text-anchor="start">triangles, each</text><text x="13" y="356" text-anchor="start">mesh only once</text></g><g class="sheet data"><path d="M176 288H310l16 16V380H176z"/><path class="fold" d="M310 288v16h16z"/><text x="189" y="315" class="name">.ifcdata</text><text x="189" y="337" text-anchor="start">properties,</text><text x="189" y="356" text-anchor="start">relations, recipes</text></g><g class="sheet ifc"><path d="M176 432H310l16 16V504H176z"/><path class="fold" d="M310 432v16h16z"/><text x="189" y="459" class="name">.ifc</text><text x="189" y="481" text-anchor="start">the changed part</text></g><g class="box "><rect x="176" y="556" width="150" height="72"/><text x="189" y="583" class="name">IfcOpenShell</text><text x="189" y="605" text-anchor="start">makes the shape</text></g><path class="arrow" d="M170 100V62" marker-end="url(#to)"/><path class="arrow" d="M72 288V236" marker-end="url(#to)"/><text x="82" y="268" text-anchor="start" class="soft">payload</text><path class="arrow" d="M306 288V29H284" marker-end="url(#to)" marker-start="url(#from)"/><text x="300" y="268" text-anchor="end" class="soft">answers</text><path class="arrow" d="M250 380V428" marker-end="url(#to)"/><path class="arrow" d="M250 504V552" marker-end="url(#to)"/><path class="arrow" d="M176 592H161V236" marker-end="url(#to)"/><text x="4" y="560" text-anchor="start" class="soft">a new layer</text><text x="4" y="579" text-anchor="start" class="soft">with the shape</text></svg>
-<figcaption><b>Figure 12.</b> The USD stage has the shapes and the GlobalIds, and no properties. All other data is in the .ifcdata. A new shape comes back as a layer, so the files below it stay as they are.</figcaption>
+<figcaption><b>Figure 14.</b> The USD stage has the shapes and the GlobalIds, and no properties. All other data is in the .ifcdata. A new shape comes back as a layer, so the files below it stay as they are.</figcaption>
 </figure>
 <p>This is the chimney of the house, as it is in the USD scene:</p>
 <pre tabindex="0">def Xform "Model" (
@@ -720,16 +972,16 @@
 
 <h3>The model stays as it is, and layers go on top</h3>
 <p>We made a stage from the <code>.ifcview</code> of the house and opened it in Blender with its own importer for USD. The files of the house are the same in all three pictures. The second and the third have one small layer on top.</p>
-<figure id="figure-13">
+<figure id="figure-15">
 <div class="layers"><div><img src="house.webp" alt="The house in its own colors" width="1440" height="1080"><b>The stage</b>13 KB, and 34 KB of shapes. Nothing but the model.</div>
 <div><img src="rating.webp" alt="The same house. The south wall is green, and the east wall is orange" width="1440" height="1080"><b>With an answer as a layer</b>1.1 KB. A program asked the .ifcdata for the fire rating of each wall and door. Green is REI 60, and orange is less.</div>
 <div><img src="change.webp" alt="The same house with a higher chimney, in orange" width="1440" height="1080"><b>With a change as a layer</b>0.7 KB. The chimney is 1.2 m higher. Its new shape is in the layer.</div></div>
-<figcaption><b>Figure 13.</b> Rendered with Blender 5.2 from the USD files. The script only added light, a camera, and materials with the colors of the stage.</figcaption>
+<figcaption><b>Figure 15.</b> Rendered with Blender 5.2 from the USD files. The script only added light, a camera, and materials with the colors of the stage.</figcaption>
 </figure>
 
 <h3>When somebody changes the model</h3>
 <p>A change of the model goes to the scene as a new layer. These are the steps for that chimney, with the real numbers:</p>
-<figure id="figure-14">
+<figure id="figure-16">
 <ol class="loop">
 <li style="--c:var(--data)"><b>Change the recipe</b>In the .ifcdata, one depth goes from 2.2 to 3.4 m.<em>1 number</em></li>
 <li style="--c:var(--ifc)"><b>Take the part out</b>A small .ifc with only what the chimney needs.<em>2.2 KB</em></li>
@@ -737,7 +989,7 @@
 <li style="--c:var(--usd)"><b>Show it</b>The new triangles become a layer on the stage.<em>746 bytes</em></li>
 <li style="--c:var(--ifc)"><b>Share it</b>The whole .ifc is written. One line is different.<em>1 line</em></li>
 </ol>
-<figcaption><b>Figure 14.</b> A person does the first step. A program can do the others.</figcaption>
+<figcaption><b>Figure 16.</b> A person does the first step. A program can do the others.</figcaption>
 </figure>
 <pre tabindex="0">  #1047=IFCEXTRUDEDAREASOLID(#1041,#1045,#1046,<mark>2.2</mark>);     <span class="soft">the .ifc that we got</span>
   #1047=IFCEXTRUDEDAREASOLID(#1041,#1045,#1046,<mark>3.4</mark>);     <span class="soft">the .ifc that we share</span></pre>
@@ -745,7 +997,7 @@
 
 <h3 id="usd-draft">When somebody moves something in the scene</h3>
 <p>If somebody moves a wall in a USD program, that makes a layer with another place for its mesh. The layer does not move the opening and the window in this wall, because these are other objects. So a program has to make the change in the <code>.ifcdata</code>, where the relations are. It does this as a draft (<a href="#draft">section 9</a>), so that a person can check it first. This is one move of a wall in the house, with the real numbers:</p>
-<figure id="figure-15">
+<figure id="figure-17">
 <ol class="loop">
 <li style="--c:var(--usd)"><b>Move it</b>Ben moves the east wall by 1 m, and writes a comment: “Ask the engineer first”.<em>1 place</em></li>
 <li style="--c:var(--data)"><b>Understand it</b>Two windows fill openings in this wall. The relations say so, and they come along.<em>3 moves</em></li>
@@ -753,7 +1005,7 @@
 <li style="--c:var(--soft)"><b>Sync</b>Ben gets what is new. The draft is still private, so nobody gets it.<em>0 bytes sent</em></li>
 <li style="--c:var(--data)"><b>Take it</b>Ben decides. The draft is now a save, and the next sync sends it.<em>211 bytes sent</em></li>
 </ol>
-<figcaption><b>Figure 15.</b> The layer only had a new place for one mesh. What follows from it comes from the relations of IFC. <span class="state tried">Tried</span> with the USD library itself, and not yet in Blender or Omniverse.</figcaption>
+<figcaption><b>Figure 17.</b> The layer only had a new place for one mesh. What follows from it comes from the relations of IFC. <span class="state tried">Tried</span> with the USD library itself, and not yet in Blender or Omniverse.</figcaption>
 </figure>
 <p>The package for Python does this. It shows an <code>.ifcdata</code> as a folder with USD layers, and one of these is yours. What you do there becomes one of two things:</p>
 <ul>
@@ -764,17 +1016,42 @@
 <p>The <code>.ifcdata</code> stays the source. The folder is made from it, so you can delete it and make it again. For a model of 7 MB with 4,153 elements, this took 6 seconds the first time, and 0.7 seconds after a sync.</p>
 <p>The program follows only the relations in the model. In our house, the walls beside the east wall do not get longer, because no relation asks for that. A person sees that in the draft, before it is part of the model.</p>
 
+<h3 id="usd-layers">The layers of the file are layers of the scene</h3>
+<p>If the <code>.ifcdata</code> has layers (<a href="#layers">section 10</a>), the package for Python makes a USD layer for each of them, in the same order. These are the files of the scene for the house of figure 12, the strongest first:</p>
+<pre tabindex="0">subLayers = [
+    @./mine.usda@,                  <span class="soft"># what you do, for a draft</span>
+    @./follows.usdc@,               <span class="soft"># what follows from it</span>
+    @./marks.usdc@,                 <span class="soft"># the color for what others changed</span>
+    @./layers/Fire.usda@,
+    @./layers/Structure.usda@,
+    @./layers/Architecture.usda@,
+    @./model.usdc@                  <span class="soft"># the base</span>
+]</pre>
+<p style="margin-top:1.05rem">In <code>layers/Fire.usda</code>, this is what Cleo says about the south wall:</p>
+<pre tabindex="0">over "_ae97ba94d0ed482f8f6d05584ef8aa38"
+{
+    custom string ifc:Pset_WallCommon:FireRating = "REI 120"
+}</pre>
+<ul style="margin-top:1.05rem">
+<li><b>It goes in both directions.</b> Somebody can write another value into <code>layers/Fire.usda</code> with a USD program. When the stage is saved, this value is in the layer Fire of the <code>.ifcdata</code>.</li>
+<li><b>What is covered is there too.</b> <code>layers/Structure.usda</code> still says REI 90, and the scene has REI 120.</li>
+<li><b>What follows from a layer belongs to it.</b> If a layer moves a wall, the new places of the windows in it are in a file next to the layer, such as <code>layers/Fire.follows.usdc</code>. Both are switched together.</li>
+<li><b>The list of files is the switch.</b> A layer that is off is not in the list. If somebody takes a layer out of the list and saves the stage, it is off in the <code>.ifcdata</code> too. If a program only mutes a layer, the <code>.ifcdata</code> stays as it is.</li>
+</ul>
+<p><span class="state tried">Tried</span> with the USD library itself, and not yet in Blender or Omniverse.</p>
+
 <h3>What works today, and what can follow</h3>
 <ul>
 <li><b>A scene from the model.</b> A small program writes a USD stage from the <code>.ifcview</code>, and Blender opens it with its own importer. It works, but the shapes are there twice, and in USD they are large: for the model of 164 MB, 157 MB in place of 18.7 MB. <span class="state tried">Tried for this paper</span></li>
 <li><b>A way back to the model.</b> What somebody does in a USD program becomes a draft, as explained above. <span class="state tried">Tried for this paper</span></li>
+<li><b>The same layers in both.</b> Each layer of the <code>.ifcdata</code> is a layer of the scene, as explained above. <span class="state tried">Tried for this paper</span></li>
 <li><b>No second copy of the shapes.</b> USD can learn other file formats with a plugin.<sup><a href="#source-7">7</a></sup> With one for <code>.ifcview</code>, the payload is that file itself: <code>@house.ifcview@</code>. The parts are then read one by one. <span class="state idea">Proposed</span></li>
 <li><b>With IFC&nbsp;5.</b> Its examples have layers and meshes in the way of USD by themselves. If this stays so, the stage and the model come close to each other. <span class="state idea">Outlook</span></li>
 </ul>
 
 <h3>What this means for IFC 5</h3>
 <p>buildingSMART works on IFC 5, also called IFCX, and it uses some of the same ideas. In its first examples a model is JSON in layers. An object has a UUID as its path, a property is called <code>bsi::ifc::prop::IsExternal</code>, and a mesh is called <code>usd::usdgeom::mesh</code>. buildingSMART says that these examples are preliminary and not for production.<sup><a href="#source-3">3</a></sup> Its plan expects the ISO standard at the end of 2029 if nothing is delayed, says that IFC 4.3 stays valid beside it, and gives “binary or streaming formats” as an example of an optional later part.<sup><a href="#source-2">2</a></sup></p>
-<p>So people will use IFC 2x3, 4 and 4.3, and the many files that exist, for many years. Our proposal is for these. It also uses the UUID as the path, so a layer that is made today could later fit an IFC 5 model. The ideas in section 2 do not depend on STEP. They work with any format that has classes, objects, and references between them.</p>
+<p>So people will use IFC 2x3, 4 and 4.3, and the many files that exist, for many years. Our proposal is for these. It also uses the UUID as the path, so a layer that is made today could later fit an IFC 5 model. With the layers of section 10, each discipline can work in a layer of its own today, in a model in IFC 2x3, 4 or 4.3. A program that translates such a layer to IFC 5 would still have to change the names of the classes and properties. It would also have to solve one difference: in the code for the examples, the last layer counts for each attribute on its own,<sup><a href="#source-44">44</a></sup> and not for each thing that a person would decide about. The ideas in section 2 do not depend on STEP. They work with any format that has classes, objects, and references between them.</p>
 
 <fieldset class="ask"><legend><b>Check yourself</b>Somebody moves a wall in a USD program. What does the new layer say about the window in it?</legend>
 <label><input type="radio" name="q-usd">That it moves with the wall</label>
@@ -782,14 +1059,14 @@
 <label><input type="radio" name="q-usd">That the opening is now empty</label>
 <div aria-live="polite"><p class="why"><b>Not quite.</b> The layer has a new place for one mesh, the wall. The window stays where it was.</p><p class="why right"><b>Right.</b> That the window fills an opening in this wall is a relation of IFC, and it is in the <code>.ifcdata</code>. With a draft, the window comes along after all.</p><p class="why"><b>Not quite.</b> USD has no definition for an opening. It has meshes and places.</p></div></fieldset>
 
-<h2 id="other-data">11. Linking .ifcdata to other data</h2>
+<h2 id="other-data">12. Linking .ifcdata to other data</h2>
 <p>A building is described in more than one place. The IFC model says what was built. Brick, a schema for the devices of a building, says which sensor belongs to which device.<sup><a href="#source-12">12</a></sup> A database has the measured values. We link these sources and do not copy them, so each one stays where it is kept up to date.</p>
 <p>These links are a part of IFC, so an <code>.ifc</code> can have them too. With an <code>.ifcdata</code>, a program reads only what it needs to follow one, and adds a new one at the end of the file.</p>
 <h3>One name, in both directions</h3>
 <p>For such a link, two graphs need one name for the same thing. IFC has it already: the GlobalId. Bonsai, the IfcOpenShell add-on for Blender, links IFC and Brick in this way today,<sup><a href="#source-13">13</a></sup> and we did the same with the <code>.ifcdata</code> of the house.</p>
-<figure id="figure-16">
+<figure id="figure-18">
 <svg class="flow row" viewBox="0 0 960 290" role="img" aria-label="Three sources about the same house. The .ifcdata knows the thermostat, the floor and the walls. A Brick graph points to them with the GlobalId, and the .ifcdata points back with a library reference. The Brick graph points to a time series with its id. One question goes through all three."><g class="sheet data"><path d="M0 0H246l16 16V118H0z"/><path class="fold" d="M246 0v16h16z"/><text x="13" y="27" class="name">.ifcdata</text><text x="13" y="49" text-anchor="start">what was built:</text><text x="13" y="68" text-anchor="start">a thermostat on the ground floor,</text><text x="13" y="87" text-anchor="start">walls, a door and windows</text></g><g class="box "><rect x="400" y="0" width="262" height="118"/><text x="413" y="27" class="name">Brick graph</text><text x="413" y="49" text-anchor="start">what the devices do:</text><text x="413" y="68" text-anchor="start">a sensor for the temperature</text><text x="413" y="87" text-anchor="start">belongs to the thermostat</text></g><g class="box "><rect x="790" y="0" width="168" height="118"/><text x="803" y="27" class="name">Time series</text><text x="803" y="49" text-anchor="start">the values that</text><text x="803" y="68" text-anchor="start">were measured</text></g><path class="arrow" d="M396 42H266" marker-end="url(#to)"/><text x="331" y="32" text-anchor="middle" class="soft">GlobalId</text><path class="arrow" d="M262 84H396" marker-end="url(#to)"/><text x="331" y="106" text-anchor="middle" class="soft">library reference</text><path class="arrow" d="M662 60H786" marker-end="url(#to)"/><text x="724" y="50" text-anchor="middle" class="soft">series id</text><path class="same" d="M875 118V176H525M525 118V206M525 176H131V118"/><g class="box "><rect x="262" y="206" width="436" height="82"/><text x="275" y="233" class="name">One question for all three</text><text x="275" y="255" text-anchor="start">“It is too cold here. What is this floor made of to the outside?”</text></g></svg><svg class="flow tall" viewBox="0 0 340 494" role="img" aria-label="Three sources about the same house. The .ifcdata knows the thermostat, the floor and the walls. A Brick graph points to them with the GlobalId, and the .ifcdata points back with a library reference. The Brick graph points to a time series with its id. One question goes through all three."><g class="box "><rect x="0" y="0" width="326" height="92"/><text x="13" y="27" class="name">Time series</text><text x="13" y="49" text-anchor="start">the values that were measured</text></g><path class="arrow" d="M60 184V96" marker-end="url(#to)"/><text x="72" y="144" text-anchor="start" class="soft">series id</text><g class="box "><rect x="0" y="184" width="326" height="110"/><text x="13" y="211" class="name">Brick graph</text><text x="13" y="233" text-anchor="start">what the devices do: a sensor for the</text><text x="13" y="252" text-anchor="start">temperature belongs to the thermostat</text></g><path class="arrow" d="M60 294V378" marker-end="url(#to)"/><text x="72" y="342" text-anchor="start" class="soft">GlobalId</text><path class="arrow" d="M306 382V298" marker-end="url(#to)"/><text x="296" y="342" text-anchor="end" class="soft">library reference</text><g class="sheet data"><path d="M0 382H310l16 16V492H0z"/><path class="fold" d="M310 382v16h16z"/><text x="13" y="409" class="name">.ifcdata</text><text x="13" y="431" text-anchor="start">what was built: a thermostat on the</text><text x="13" y="450" text-anchor="start">ground floor, walls, a door and windows</text></g></svg>
-<figcaption><b>Figure 16.</b> The house, with a thermostat that we added to its .ifcdata, and an invented sensor that is only in the Brick graph. The values themselves are not a part of the trial.</figcaption>
+<figcaption><b>Figure 18.</b> The house, with a thermostat that we added to its .ifcdata, and an invented sensor that is only in the Brick graph. The values themselves are not a part of the trial.</figcaption>
 </figure>
 <ul>
 <li><b>From Brick to the model.</b> Brick has a class for this, <code>ref:IFCReference</code>, with the GlobalId in it.</li>
@@ -809,7 +1086,7 @@
 <li><b>The functions of IfcOpenShell worked without a change.</b> Its Python functions for Brick and for libraries ran on the <code>.ifcdata</code> as if it were an open <code>.ifc</code>.</li>
 <li><b>The result is correct.</b> The Brick graph of the house breaks no rule of Brick 1.4. When we took out the GlobalIds, the same check found all three mistakes. The <code>.ifc</code> with the links is valid too: 9 lines are new, and all others are the same.</li>
 <li><b>It is quick.</b> In the model of 164 MB, 925 devices, 356 systems and 8 floors became a Brick graph with 9,704 statements in 0.6 seconds.</li>
-<li><b>The classes do not always fit.</b> Of these 925 devices, 196 became valves. The other 729 became only “equipment”, because their class in the <code>.ifc</code> does not say more. Section 12 has an idea for this.</li>
+<li><b>The classes do not always fit.</b> Of these 925 devices, 196 became valves. The other 729 became only “equipment”, because their class in the <code>.ifc</code> does not say more. Section 13 has an idea for this.</li>
 </ul>
 <h3>The same way for other schemas</h3>
 <div class="table"><table role="table">
@@ -818,7 +1095,7 @@
 <tr role="row"><th role="rowheader">Brick</th><td role="cell" data-head="What it has">Devices, sensors, and what feeds what<sup><a href="#source-13">13</a></sup></td><td role="cell" data-head="The link">GlobalId in Brick, library reference in IFC</td><td role="cell" data-head="State"><span class="state tried">Tried for this paper</span></td></tr>
 <tr role="row"><th role="rowheader">Digital Buildings</th><td role="cell" data-head="What it has">Google’s schema for devices and their data. Each has a UUID and a readable code<sup><a href="#source-14">14</a></sup></td><td role="cell" data-head="The link">A GlobalId is a UUID, only written shorter. All 925 in the large model were usable ones</td><td role="cell" data-head="State"><span class="state idea">Proposed</span></td></tr>
 <tr role="row"><th role="rowheader">bSDD</th><td role="cell" data-head="What it has">The dictionary of buildingSMART. Each class and property has an address<sup><a href="#source-15">15</a></sup></td><td role="cell" data-head="The link">A classification reference in IFC, with that address</td><td role="cell" data-head="State"><span class="state idea">Proposed</span></td></tr>
-<tr role="row"><th role="rowheader">USD</th><td role="cell" data-head="What it has">The scene, from section 10</td><td role="cell" data-head="The link">The same UUID, as the path in the scene</td><td role="cell" data-head="State"><span class="state tried">Tried for this paper</span></td></tr>
+<tr role="row"><th role="rowheader">USD</th><td role="cell" data-head="What it has">The scene, from section 11</td><td role="cell" data-head="The link">The same UUID, as the path in the scene</td><td role="cell" data-head="State"><span class="state tried">Tried for this paper</span></td></tr>
 </tbody></table></div>
 <p>All of this needs GlobalIds that stay the same. If a program gives a wall a new GlobalId at each export, each link to it is lost, and a file format cannot repair that.</p>
 
@@ -828,12 +1105,12 @@
 <label><input type="radio" name="q-other">The layers on the USD stage</label>
 <div aria-live="polite"><p class="why"><b>Not quite.</b> Brick has the old GlobalIds, and nothing in the new file has them.</p><p class="why right"><b>Right.</b> The <code>.ifc</code> still comes back byte by byte. But layers in USD and links from Brick do not find their elements any more, and a program cannot match the walls of two exports.</p><p class="why"><b>Not quite.</b> The path of an element is its GlobalId. With a new one, the layer changes something that is not there.</p></div></fieldset>
 
-<h2 id="ai">12. Using .ifcdata with AI</h2>
+<h2 id="ai">13. Using .ifcdata with AI</h2>
 <p>An AI that works with a model asks many small questions, one after the other. Often each question is a new program, which opens the model again. An <code>.ifcdata</code> is open at once, and gives short and exact facts.</p>
 <p>We looked at two kinds of AI: a language model and a decision model.</p>
-<figure id="figure-17">
+<figure id="figure-19">
 <svg class="flow row" viewBox="0 0 960 368" role="img" aria-label="A language model gets a question, writes a small program, and asks the .ifcdata again and again until it has the answer. A decision model gets the facts about one element from the .ifcdata, and picks one of the given answers. If it is sure, the answer goes into the .ifcdata. If not, a person looks."><text x="0" y="18" class="step">A language model</text><text x="0" y="39" class="soft">plans, and writes small programs</text><g class="box "><rect x="0" y="58" width="190" height="92"/><text x="13" y="85" class="name">Your question</text><text x="13" y="107" text-anchor="start">“How many doors</text><text x="13" y="126" text-anchor="start">have a fire rating?”</text></g><path class="arrow" d="M190 104H316" marker-end="url(#to)" marker-start="url(#from)"/><g class="box "><rect x="320" y="58" width="230" height="92"/><text x="333" y="85" class="name">Language model</text><text x="333" y="107" text-anchor="start">writes a small program,</text><text x="333" y="126" text-anchor="start">reads what comes back</text></g><path class="arrow" d="M550 104H706" marker-end="url(#to)" marker-start="url(#from)"/><text x="628" y="92" text-anchor="middle" class="soft">again and again</text><g class="sheet data"><path d="M710 58H944l16 16V150H710z"/><path class="fold" d="M944 58v16h16z"/><text x="723" y="85" class="name">.ifcdata</text><text x="723" y="107" text-anchor="start">counts, follows relations,</text><text x="723" y="126" text-anchor="start">gives back a few lines</text></g><text x="0" y="224" class="step">A decision model</text><text x="0" y="245" class="soft">picks one of the answers that you give it</text><g class="sheet data"><path d="M0 264H174l16 16V356H0z"/><path class="fold" d="M174 264v16h16z"/><text x="13" y="291" class="name">.ifcdata</text><text x="13" y="313" text-anchor="start">the facts about one</text><text x="13" y="332" text-anchor="start">element, 300 letters</text></g><path class="arrow" d="M190 310H316" marker-end="url(#to)"/><g class="box "><rect x="320" y="264" width="230" height="92"/><text x="333" y="291" class="name">Decision model</text><text x="333" y="313" text-anchor="start">“Which class is it?” One of</text><text x="333" y="332" text-anchor="start">20 answers, and how sure</text></g><path class="arrow" d="M550 310H630V276H706" marker-end="url(#to)"/><path class="arrow" d="M630 310V344H706" marker-end="url(#to)"/><text x="638" y="266" text-anchor="start" class="soft">sure</text><text x="638" y="334" text-anchor="start" class="soft">not sure</text><g class="box "><rect x="710" y="254" width="248" height="44"/><text x="723" y="281" class="name">Goes into the .ifcdata</text></g><g class="box "><rect x="710" y="322" width="248" height="44"/><text x="723" y="349" class="name">A person looks</text></g></svg><svg class="flow tall" viewBox="0 0 340 740" role="img" aria-label="A language model gets a question, writes a small program, and asks the .ifcdata again and again until it has the answer. A decision model gets the facts about one element from the .ifcdata, and picks one of the given answers. If it is sure, the answer goes into the .ifcdata. If not, a person looks."><text x="0" y="18" class="step">A language model</text><text x="0" y="39" class="soft">plans, and writes small programs</text><g class="box "><rect x="0" y="54" width="250" height="72"/><text x="13" y="81" class="name">Your question</text><text x="13" y="103" text-anchor="start">“How many fire doors?”</text></g><path class="arrow" d="M60 126V160" marker-end="url(#to)" marker-start="url(#from)"/><g class="box "><rect x="0" y="164" width="250" height="72"/><text x="13" y="191" class="name">Language model</text><text x="13" y="213" text-anchor="start">writes a small program</text></g><path class="arrow" d="M60 236V282" marker-end="url(#to)" marker-start="url(#from)"/><text x="74" y="264" text-anchor="start" class="soft">again and again</text><g class="sheet data"><path d="M0 286H234l16 16V358H0z"/><path class="fold" d="M234 286v16h16z"/><text x="13" y="313" class="name">.ifcdata</text><text x="13" y="335" text-anchor="start">counts, follows relations</text></g><text x="0" y="424" class="step">A decision model</text><text x="0" y="445" class="soft">picks one of the answers that you give it</text><g class="sheet data"><path d="M0 460H234l16 16V532H0z"/><path class="fold" d="M234 460v16h16z"/><text x="13" y="487" class="name">.ifcdata</text><text x="13" y="509" text-anchor="start">facts about one element</text></g><path class="arrow" d="M60 532V566" marker-end="url(#to)"/><g class="box "><rect x="0" y="570" width="250" height="72"/><text x="13" y="597" class="name">Decision model</text><text x="13" y="619" text-anchor="start">one of 20 answers</text></g><path class="arrow" d="M60 642V690" marker-end="url(#to)"/><text x="72" y="672" text-anchor="start" class="soft">sure</text><path class="arrow" d="M240 642V690" marker-end="url(#to)"/><text x="230" y="672" text-anchor="end" class="soft">not sure</text><g class="box "><rect x="0" y="694" width="156" height="44"/><text x="13" y="721" class="name">To the .ifcdata</text></g><g class="box "><rect x="172" y="694" width="156" height="44"/><text x="185" y="721" class="name">To a person</text></g></svg>
-<figcaption><b>Figure 17.</b> In both cases the .ifcdata does the counting and follows the relations. The AI does what needs judgement.</figcaption>
+<figcaption><b>Figure 19.</b> In both cases the .ifcdata does the counting and follows the relations. The AI does what needs judgement.</figcaption>
 </figure>
 <h3>A language model</h3>
 <p>We gave the same nine tasks about the model of 164 MB to a large and to a small language model, Claude Opus 5.6 and Claude Haiku 5.5. The tasks were to count the doors of a floor, find the doors in a wall, sum up areas, name the system of a pipe, notice that a value is missing, and set a fire rating for five doors. Each model did this once in each of four ways:</p>
@@ -862,7 +1139,7 @@
 <li><b>It can make the decision better.</b> We hid the class of 40 elements and let the small language model choose from 20 classes. From the name alone, 31 were right. With the facts from the graph, 35 were right. Not all of the last five are clear mistakes: the file itself calls a washbasin only a “flow terminal”.</li>
 </ul>
 <p>This was a language model in the place of a decision model. We could not try Jev itself, because it needs an account. For 10,000 such questions with 300 tokens each, its list price would be about 13 US cents. That is calculated, not measured.</p>
-<p>The 729 devices from section 11 would be a good first job: for each one, pick the class in Brick. What the model is sure of goes into the <code>.ifcdata</code> as a classification reference, where the function for Brick already looks first. A person looks at the rest. <span class="state idea">Proposed</span></p>
+<p>The 729 devices from section 12 would be a good first job: for each one, pick the class in Brick. What the model is sure of goes into the <code>.ifcdata</code> as a classification reference, where the function for Brick already looks first. A person looks at the rest. <span class="state idea">Proposed</span></p>
 
 <fieldset class="ask"><legend><b>Check yourself</b>What did the .ifcdata change for the AI in this test?</legend>
 <label><input type="radio" name="q-ai">It took most waiting time away</label>
@@ -870,8 +1147,8 @@
 <label><input type="radio" name="q-ai">It gave the AI more tokens</label>
 <div aria-live="polite"><p class="why right"><b>Right.</b> Each small step of an AI opens the model again, so opening at once counts many times. For the small model, the waiting went from 99 to 9 seconds.</p><p class="why"><b>Not quite.</b> All answers were right with each of the four ways, also with the plain text.</p><p class="why"><b>Not quite.</b> It was the other way round: the plain text cost the small model the most tokens.</p></div></fieldset>
 
-<h2 id="measured">13. What was measured</h2>
-<p>The numbers for sections 1 to 7, and for the stage in section 10, come mostly from two models: the small house, which is invented, and a real building with 766,998 objects in IFC4. They were measured on one Windows computer, in Node for the <code>.ifcdata</code> and in Python for USD. The two ways of IfcOpenShell to open the <code>.ifc</code> in Python, in section 3, were each measured twice, with version 0.9.0.</p>
+<h2 id="measured">14. What was measured</h2>
+<p>The numbers for sections 1 to 7, and for the stage in section 11, come mostly from two models: the small house, which is invented, and a real building with 766,998 objects in IFC4. They were measured on one Windows computer, in Node for the <code>.ifcdata</code> and in Python for USD. The two ways of IfcOpenShell to open the <code>.ifc</code> in Python, in section 3, were each measured twice, with version 0.9.0.</p>
 <div class="table"><table role="table">
 <thead><tr role="row"><th role="columnheader"></th><th role="columnheader" class="number">Small house</th><th role="columnheader" class="number">Large model</th></tr></thead>
 <tbody>
@@ -902,7 +1179,7 @@
 <li><b>Payloads.</b> With its shapes not loaded, the USD library had only opened the stage. It opened the file with the shapes when the first element asked for one.</li>
 <li><b>Another program.</b> Blender 5.2 read the stage and both layers with its own importer.</li>
 </ul>
-<p>For sections 8 and 9, and for the draft in section 10, the numbers of the house come from its real files. The rest comes from tests with other models, on the same computer:</p>
+<p>For sections 8 to 10, and for the draft in section 11, the numbers of the house come from its real files. The rest comes from tests with other models, on the same computer. These tests were made before the layers of section 10 were added:</p>
 <ul>
 <li><b>Invented stories.</b> A program plays three people who change a model at random, make drafts, answer questions and sync. After each step, a second and very simple program checks the result. Such stories found many rare mistakes. The last 11,900 found none.</li>
 <li><b>Many programs at once.</b> For two minutes, several programs saved into one shared file, and in one half of the time some of them were killed in the middle. Of about 4,800 saves, none was lost.</li>
@@ -910,7 +1187,7 @@
 </ul>
 <p>The files of the house, and the scripts that made them, are <a href="https://github.com/myoualid/bloody-ifc/tree/main/whitepaper/house">in the repository</a>, so everybody can repeat this. How the <code>.ifcdata</code> itself is tested, with models that are made from the schema, is in its documentation.<sup><a href="#source-10">10</a></sup></p>
 
-<h2 id="why-step">14. Why IFC began with STEP</h2>
+<h2 id="why-step">15. Why IFC began with STEP</h2>
 <p>IFC uses two parts of STEP. They were chosen in the middle of the 1990s, for the reasons in this section. One of these reasons, that the schema is separate from the file, also makes an <code>.ifcdata</code> possible.</p>
 
 <h3>What IFC took from STEP</h3>
@@ -946,7 +1223,7 @@ END_ENTITY;</pre>
 <p>The <code>.ifc</code> stays the standard file, to exchange a model and to work in it directly.</p>
 <p class="soft">We found no document in which the alliance compares STEP with other ways. These reasons come from papers by people who took part, and from later studies.</p>
 
-<h2 id="others">15. Related work</h2>
+<h2 id="others">16. Related work</h2>
 <p>Others have solved parts of this before, and we learned from all of these.</p>
 <div class="table"><table role="table">
 <thead><tr role="row"><th role="columnheader">Work</th><th role="columnheader">What it is</th><th role="columnheader">What is different here</th></tr></thead>
@@ -955,21 +1232,23 @@ END_ENTITY;</pre>
 <tr role="row"><th role="rowheader">IFC in RocksDB</th><td role="cell" data-head="What it is">IfcOpenShell can keep a model in a database on the disk, and read only the parts that it needs.<sup><a href="#source-32">32</a></sup></td><td role="cell" data-head="What is different here">One file, which a web page can read in parts from a web server. It also has the older versions and the drafts</td></tr>
 <tr role="row"><th role="rowheader">BIMserver</th><td role="cell" data-head="What it is">An open source server that keeps IFC models in a database, with versions and merging.<sup><a href="#source-34">34</a></sup></td><td role="cell" data-head="What is different here">A shared file is enough, so nobody has to run a server</td></tr>
 <tr role="row"><th role="rowheader">Fragments</th><td role="cell" data-head="What it is">An open format by That Open for viewers in a browser. One file has the shapes, the properties and the relations.<sup><a href="#source-9">9</a></sup></td><td role="cell" data-head="What is different here">Shapes and data are two files, because they are read in a different order. The way back to the same <code>.ifc</code> is a part of the format</td></tr>
-<tr role="row"><th role="rowheader">IFC 5</th><td role="cell" data-head="What it is">The next generation of the standard, in JSON and layers.<sup><a href="#source-3">3</a></sup></td><td role="cell" data-head="What is different here">An <code>.ifcdata</code> is not a standard, and has no schema of its own. It stores models in IFC 2x3, 4 and 4.3</td></tr>
+<tr role="row"><th role="rowheader">IFC 5</th><td role="cell" data-head="What it is">The next generation of the standard, in JSON and layers.<sup><a href="#source-3">3</a></sup></td><td role="cell" data-head="What is different here">An <code>.ifcdata</code> is not a standard, and has no schema of its own. It stores models in IFC 2x3, 4 and 4.3, with layers for them</td></tr>
 <tr role="row"><th role="rowheader">IFC in git</th><td role="cell" data-head="What it is">Bonsai can keep an <code>.ifc</code> and its versions in git.<sup><a href="#source-21">21</a></sup> The tool ifcmerge joins the changes of two people object by object. It needs programs that keep the numbers of the objects.<sup><a href="#source-20">20</a></sup></td><td role="cell" data-head="What is different here">The history and the drafts are in the file of the model, so nobody has to know git. The names of the saves, and the link from each save to the one before it, are taken from git</td></tr>
 <tr role="row"><th role="rowheader">IFC for AI</th><td role="cell" data-head="What it is">IfcLLM puts a model into a table database and a graph database, and lets a language model write the questions.<sup><a href="#source-19">19</a></sup> IFC-Copilot gives it tools and lets it write code.<sup><a href="#source-16">16</a></sup></td><td role="cell" data-head="What is different here">Viewers, programs and AI use the same file. The model is not translated, so a change goes back into the <code>.ifc</code></td></tr>
 <tr role="row"><th role="rowheader">IFC as USD only</th><td role="cell" data-head="What it is">Programs that translate a model into USD, often with its properties as custom data</td><td role="cell" data-head="What is different here">The recipe and the relations are not translated. They stay in the <code>.ifcdata</code>, where a program can read and change them</td></tr>
 </tbody></table></div>
 
-<h2 id="open">16. What is not solved yet</h2>
+<h2 id="open">17. What is not solved yet</h2>
 <p>These are the limits that we know:</p>
 <ul>
-<li><b>No USD program reads an <code>.ifcdata</code> today.</b> The link is on the stage, but each program needs a small addition that follows it. In a desktop program this is a plugin. The draft in section 10 needs no plugin, but it was only tried with the USD library itself, and not in Blender or Omniverse.</li>
+<li><b>No USD program reads an <code>.ifcdata</code> today.</b> The link is on the stage, but each program needs a small addition that follows it. In a desktop program this is a plugin. The draft and the layers in section 11 need no plugin, but they were only tried with the USD library itself, and not in Blender or Omniverse.</li>
 <li><b>Only color.</b> Textures, materials with a surface, and lights were not tried. Nor was the place of a model on the map, which an <code>.ifcview</code> does have.</li>
 <li><b>Working together is new.</b> It was tested with invented stories and with many programs on one computer. A shared disk in an office and a real project still have to follow.</li>
 <li><b>The shared file needs one disk that all write to.</b> OneDrive and Dropbox give each computer a copy of its own. So the saves have no single order there, and section 8 needs one.</li>
-<li><b>There are no access rights.</b> Everybody who can write to the shared file can add anything to it, under any name.</li>
-<li><b>No live building.</b> The sensor in section 11 is invented. No real control system, and none of Google’s tools, was a part of the trial.</li>
+<li><b>There are no access rights.</b> Everybody who can write to the shared file can add anything to it, under any name and in any layer. The owner of a layer says who is responsible, but nothing stops another person from writing into it.</li>
+<li><b>Layers are new.</b> They were tested with invented changes, and no real project has used them. A layer cannot become a part of the base yet. If two layers each give a wall a new property set with the same name, the wall has both sets. It can also have a property twice, if one layer replaces it by a new one and a stronger layer changes the old one.</li>
+<li><b>Older programs do not know layers.</b> A program with version 0.0.5 of our library shows the right model, but all that it saves is a part of the base.</li>
+<li><b>No live building.</b> The sensor in section 12 is invented. No real control system, and none of Google’s tools, was a part of the trial.</li>
 <li><b>A small test with AI.</b> It was one model of a building, nine tasks, and one run for each way. No decision model was tried.</li>
 <li><b>It is not a standard.</b> Only programs that use our library, or that follow our description of the format, can read an <code>.ifcdata</code>.</li>
 <li><b>Three schemas.</b> IFC 2x3, IFC 4 and IFC 4.3 work. Others give an error.</li>
@@ -994,10 +1273,12 @@ END_ENTITY;</pre>
 <tr role="row"><th role="rowheader">Shared file and copy</th><td role="cell" data-head="What it means here">The one file that all sync with, and the complete file that each person works in.</td><td role="cell" data-head="Section"><a href="#together">8</a></td></tr>
 <tr role="row"><th role="rowheader">Sync</th><td role="cell" data-head="What it means here">To get the saves of others, put yours on top, and send yours to the shared file.</td><td role="cell" data-head="Section"><a href="#together">8</a></td></tr>
 <tr role="row"><th role="rowheader">Draft</th><td role="cell" data-head="What it means here">Changes that are in the file, but not part of the model yet. It is private until somebody shares it.</td><td role="cell" data-head="Section"><a href="#draft">9</a></td></tr>
-<tr role="row"><th role="rowheader">Stage</th><td role="cell" data-head="What it means here">A USD scene, put together from all of its layers.</td><td role="cell" data-head="Section"><a href="#usd">10</a></td></tr>
-<tr role="row"><th role="rowheader">Layer</th><td role="cell" data-head="What it means here">A USD file that changes what the files below it say, without touching them.</td><td role="cell" data-head="Section"><a href="#usd">10</a></td></tr>
-<tr role="row"><th role="rowheader">Payload</th><td role="cell" data-head="What it means here">A part of a USD scene that is only read when somebody asks for it.</td><td role="cell" data-head="Section"><a href="#usd">10</a></td></tr>
-<tr role="row"><th role="rowheader">EXPRESS</th><td role="cell" data-head="What it means here">The language in which the schema of IFC is written, ISO 10303-11.</td><td role="cell" data-head="Section"><a href="#why-step">14</a></td></tr>
+<tr role="row"><th role="rowheader">Layer</th><td role="cell" data-head="What it means here">In an <code>.ifcdata</code>: the changes that one person or team is responsible for, above the base. In USD: a file that changes what the files below it say, without touching them.</td><td role="cell" data-head="Section"><a href="#layers">10</a>, <a href="#usd">11</a></td></tr>
+<tr role="row"><th role="rowheader">Base</th><td role="cell" data-head="What it means here">The model without its layers.</td><td role="cell" data-head="Section"><a href="#layers">10</a></td></tr>
+<tr role="row"><th role="rowheader">Covered</th><td role="cell" data-head="What it means here">What a layer or the base says, but the model does not have, because a stronger layer says something else.</td><td role="cell" data-head="Section"><a href="#layers">10</a></td></tr>
+<tr role="row"><th role="rowheader">Stage</th><td role="cell" data-head="What it means here">A USD scene, put together from all of its layers.</td><td role="cell" data-head="Section"><a href="#usd">11</a></td></tr>
+<tr role="row"><th role="rowheader">Payload</th><td role="cell" data-head="What it means here">A part of a USD scene that is only read when somebody asks for it.</td><td role="cell" data-head="Section"><a href="#usd">11</a></td></tr>
+<tr role="row"><th role="rowheader">EXPRESS</th><td role="cell" data-head="What it means here">The language in which the schema of IFC is written, ISO 10303-11.</td><td role="cell" data-head="Section"><a href="#why-step">15</a></td></tr>
 </tbody></table></div>
 
 <h2 id="sources">Sources</h2>
@@ -1006,7 +1287,7 @@ END_ENTITY;</pre>
 <li id="source-2"><a href="https://community.osarch.org/uploads/editor/ld/vxr1j7936mvy.pdf">buildingSMART, IFCX Core &amp; Modularisation, final project plan, 2026 (PDF)</a></li>
 <li id="source-3"><a href="https://github.com/buildingSMART/IFC5-development">buildingSMART, IFC 5 development, with the examples and their questions and answers</a></li>
 <li id="source-4"><a href="https://aousd.org/news/core-spec-announcement/">Alliance for OpenUSD, Core Specification 1.0, 17 December 2025</a></li>
-<li id="source-5"><a href="https://openusd.org/release/glossary.html">OpenUSD glossary: payload, layer, crate file format, assetInfo</a></li>
+<li id="source-5"><a href="https://openusd.org/release/glossary.html">OpenUSD glossary: payload, layer, layer stack, opinions, crate file format, assetInfo</a></li>
 <li id="source-6"><a href="https://openusd.org/release/intro.html">OpenUSD introduction: what USD does not do, and why it has no GUIDs</a></li>
 <li id="source-7"><a href="https://openusd.org/release/api/_sdf__page__file_format_plugin.html">OpenUSD, plugins for other file formats</a></li>
 <li id="source-8"><a href="https://research.tue.nl/en/publications/an-efficient-binary-storage-format-for-ifc-building-models-using-/">T. Krijnen and J. Beetz, An efficient binary storage format for IFC building models using HDF5 hierarchical data format, 2016</a></li>
@@ -1039,6 +1320,13 @@ END_ENTITY;</pre>
 <li id="source-35"><a href="https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/HTML/lexical/IfcApproval.htm">buildingSMART, IFC 4.3, IfcApproval: who approved what</a></li>
 <li id="source-36"><a href="https://github.com/buildingSMART/BCF-XML">buildingSMART, BCF, a format for comments about a model</a></li>
 <li id="source-37"><a href="https://docs.bonsaibim.org/">Bonsai, native IFC authoring in Blender</a></li>
+<li id="source-38"><a href="https://ifc43-docs.standards.buildingsmart.org/IFC/RELEASE/IFC4x3/HTML/lexical/IfcPresentationLayerAssignment.htm">buildingSMART, IFC 4.3, IfcPresentationLayerAssignment: the layer of a CAD drawing</a></li>
+<li id="source-39"><a href="https://help.autodesk.com/cloudhelp/2026/ENU/Revit-Collaborate/files/GUID-2F5D69C7-A934-481F-A0EF-D1324577F5E1.htm">Autodesk, Revit 2026, about linked models</a></li>
+<li id="source-40"><a href="https://help.autodesk.com/cloudhelp/2026/ENU/Revit-Collaborate/files/GUID-86810293-6510-4F5A-8009-27B4767CA136.htm">Autodesk, Revit 2026, about worksets</a></li>
+<li id="source-41"><a href="https://help.autodesk.com/cloudhelp/2026/ENU/Revit-Collaborate/files/GUID-B1479874-DFD1-4027-B312-45C0BAEC9E8D.htm">Autodesk, Revit 2026, about the visibility of worksets</a></li>
+<li id="source-42"><a href="https://ec-3.org/wp-content/uploads/2026/08/EC32026_316.pdf">T. Wang and T. Krijnen, IFC5 for collaborative and traceable circularity in construction, 2026 (PDF)</a></li>
+<li id="source-43"><a href="https://openusd.org/release/api/class_usd_stage.html">OpenUSD, UsdStage: what a program can do with a stage, such as mute a layer</a></li>
+<li id="source-44"><a href="https://github.com/buildingSMART/IFC5-development/blob/main/src/ifcx-core/composition/compose.ts">buildingSMART, IFC 5 development, the code that puts the layers together</a></li>
 </ol>
 <p class="soft">The pictures and numbers without a source were made for this paper. This page was made with the help of an AI tool. License: LGPL-3.0-or-later.</p>
 </main>
@@ -1081,14 +1369,17 @@ const CHANGES = [
   } },
 ];
 
+/** The house itself, from the south. */
+const front = height => `${height === null ? '' : `<path class="${height === START ? 'wall' : 'new'}" d="M6.6-3.6h.7v${-height}h-.7z"/>`}
+    <path class="wall" d="M0 0h9v-2.7h-9z"/><path class="roof" d="M-.45-2.25h9.9v-3.2h-9.9z"/>
+    <path class="wood" d="M1.1 0h1v-2.15h-1zM4 0h3.8v-2.2h-3.8z"/><path class="glass" d="M4.1-.1h1.13v-2h-1.13zM5.33-.1h1.14v-2h-1.14zM6.57-.1h1.13v-2h-1.13z"/>
+    <path class="wood" d="M3.6 0h.12v-2.4h-.12zM5.95 0h.12v-2.4h-.12zM8.3 0h.12v-2.4h-.12z"/><path class="roof" d="M3.3-2.4h5.4v-.16h-5.4z"/>`;
+
 function picture({ height, wall, benches }) {
   const says = `The house from the south. ${height === null ? 'It has no chimney.' : `Its chimney is ${height} m high.`} The wall is called ${wall}. ${benches.length ? `There is a bench of ${benches.join(' and one of ')}.` : ''}`;
   return `<svg class="house" viewBox="-2.1 -7.3 13.2 7.65" role="img" aria-label="${html(says)}">
     <path class="lawn" d="M-2.1 0h13.2v.3h-13.2z"/>
-    ${height === null ? '' : `<path class="${height === START ? 'wall' : 'new'}" d="M6.6-3.6h.7v${-height}h-.7z"/>`}
-    <path class="wall" d="M0 0h9v-2.7h-9z"/><path class="roof" d="M-.45-2.25h9.9v-3.2h-9.9z"/>
-    <path class="wood" d="M1.1 0h1v-2.15h-1zM4 0h3.8v-2.2h-3.8z"/><path class="glass" d="M4.1-.1h1.13v-2h-1.13zM5.33-.1h1.14v-2h-1.14zM6.57-.1h1.13v-2h-1.13z"/>
-    <path class="wood" d="M3.6 0h.12v-2.4h-.12zM5.95 0h.12v-2.4h-.12zM8.3 0h.12v-2.4h-.12z"/><path class="roof" d="M3.3-2.4h5.4v-.16h-5.4z"/>
+    ${front(height)}
     ${benches.map(who => `<path class="new" transform="translate(${BENCH[who]} 0)" d="M0-.5h.95v.1h-.1v.4h-.1v-.4h-.55v.4h-.1v-.4h-.1z"/>`).join('')}
   </svg>`;
 }
@@ -1212,7 +1503,156 @@ async function start() {
   }
 }
 
-async function load() {
+// The lab of section 10: one file with three layers. Each click is a real save again.
+const layerLab = document.getElementById('layer-lab');
+const JOBS = { Ann: 'architect', Ben: 'engineer', Cleo: 'fire consultant' };
+// what the owner of a layer can say next: again two of each
+const SAYS = {
+  Architecture: { who: 'Ann', key: 'height', wishes: [3.1, 3.4] },
+  Structure: { who: 'Ben', key: 'height', wishes: [2.6, 2.8] },
+  Fire: { who: 'Cleo', key: 'rating', wishes: ['REI 180', 'REI 120'] },
+};
+const GARDEN = { wall: newGuid(), opening: newGuid(), door: newGuid() };
+
+const setOf = file => file.byGuid(WALL).IsDefinedBy.map(one => one.RelatingPropertyDefinition).find(one => one.Name === 'Pset_WallCommon');
+const ratingOf = file => setOf(file).HasProperties.find(one => one.Name === 'FireRating');
+const has = (file, type, guid) => file.byType(type).some(one => one.GlobalId === guid);
+const COLUMNS = [
+  { key: 'height', head: 'Chimney, height', of: file => solidOf(file).Depth, show: height => `${height} m`, tell: (now, from) => `The chimney has ${now} m, from ${from}.` },
+  { key: 'rating', head: 'South wall, fire rating', of: file => ratingOf(file).NominalValue.wrappedValue, show: rating => rating, tell: (now, from) => `The south wall has ${now}, from ${from}.` },
+  { key: 'wall', head: 'Garden wall', of: file => has(file, 'IfcWall', GARDEN.wall), show: () => 'added', tell: now => now ? 'The garden wall is there again.' : 'The garden wall is not there any more.' },
+  { key: 'door', head: 'Door in the garden wall', of: file => has(file, 'IfcDoor', GARDEN.door), show: () => 'added', tell: now => now ? 'The door is there again.' : 'The door is not there any more.' },
+];
+const valuesOf = file => Object.fromEntries(COLUMNS.map(({ key, of }) => [key, of(file)]));
+
+let layered;
+
+/** What each layer says, from the strongest to the weakest, what the base says, and the model that they make. */
+function stackOf({ file, about }) {
+  const covered = file.covered;
+  const alone = layers => {
+    const one = file.look(layers), values = valuesOf(one);
+    one.destroy();
+    return values;
+  };
+  const rows = file.layers.map(layer => {
+    const says = file.says(layer), own = alone([layer]);
+    return { ...layer, cells: COLUMNS.map(({ key, show }) => {
+      const same = one => ['id', 'attribute', 'member'].every((name, at) => one[name] === about[key][at]);
+      if (!says.some(same)) return null;
+      const hidden = layer.on ? covered.find(one => one.layer === layer.name && same(one)) : undefined;
+      return { text: show(own[key]), state: layer.on ? hidden?.why ?? 'counts' : 'off', newer: !!hidden?.newer };
+    }) };
+  }).reverse();
+  return { rows, base: alone([]), now: valuesOf(file), from: COLUMNS.map((_, at) => rows.find(row => row.cells[at]?.state === 'counts')?.title) };
+}
+
+function drawLayers() {
+  const { rows, base, now, from } = layered.stack;
+  const box = one => one && `<i class="${one.state} ${one.newer ? 'newer' : ''}">${html(one.text)}${one.state === 'counts' ? '' : `<small>${one.state}${one.newer ? ', newer' : ''}</small>`}</i>`;
+  const row = (head, cells, kind = '') => `<tr role="row" class="${kind}"><th role="rowheader">${head}</th>${cells.map(one => `<td role="cell">${one ?? ''}</td>`).join('')}</tr>`;
+  const move = (title, way, can) => `<button data-move="${way}" data-title="${title}" aria-label="Move ${title} ${way.toLowerCase()}" ${can ? '' : 'disabled'}>${way}</button>`;
+  const fact = (key, text) => `<span class="${now[key] === base[key] ? '' : 'other'}">${html(text)}</span>`;
+  const garden = !now.wall ? '' : `<path class="new" d="M9 0h3.5v-2.15h-3.5z"/>${now.door ? '<path class="wood" d="M10.4 0h.95v-1.95h-.95z"/>' : ''}`;
+  layerLab.innerHTML = `<div class="two"><section>
+      <svg class="house" viewBox="-.7 -7.3 13.6 7.65" role="img" aria-label="The house from the south. Its chimney is ${now.height} m high.${now.wall ? ` Beside it is a garden wall${now.door ? ' with a door' : ''}.` : ''}"><path class="lawn" d="M-.7 0h13.6v.3h-13.6z"/>${front(now.height)}${garden}</svg>
+      <p class="facts">${fact('height', `Chimney ${now.height} m`)} ${fact('rating', `South wall ${now.rating}`)}</p>
+      <div class="new-ones"><p>Save something new:</p>${Object.entries(SAYS).map(([title, { who, key }]) =>
+        `<button data-say="${title}" ${rows.find(one => one.title === title).on ? '' : 'disabled'}>${who}: ${key === 'height' ? 'chimney' : 'south wall'} ${html(COLUMNS.find(one => one.key === key).show(layered.next[title]))}</button>`).join('')}</div>
+    </section><div>
+      <table role="table" class="stack"><thead><tr role="row"><th role="columnheader">Layer</th>${COLUMNS.map(one => `<th role="columnheader">${one.head}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(({ title, owner, on, cells }, at) => row(`<label><input type="checkbox" data-turn="${title}" ${on ? 'checked' : ''}><b>${title}</b></label><span>${owner}, ${JOBS[owner]}</span><span class="moves">${move(title, 'Up', at > 0)}${move(title, 'Down', at < rows.length - 1)}</span>`, cells.map(box))).join('')}
+      ${row('<b>Base</b>as it came', COLUMNS.map(({ key, show }, at) => base[key] ? box({ text: show(base[key]), state: from[at] ? 'covered' : 'counts' }) : null))}
+      ${row('<b>The model</b>', COLUMNS.map(({ key, show }) => now[key] === true ? 'there' : now[key] ? html(show(now[key])) : 'not there'), 'model')}
+      </tbody></table>
+      <p class="said" role="status">${html(layered.says)}</p><button data-again>Start again</button>
+    </div></div>`;
+}
+
+/** Changes something in a layer and saves it. After that, the base is the current layer again. */
+function sayIn(file, title, key, value) {
+  file.layer = title;
+  if (key === 'height') solidOf(file).Depth = value;
+  else ratingOf(file).NominalValue = file.create('IfcLabel', [value]);
+  const size = file.save({ who: SAYS[title].who }).length;
+  file.layer = null;
+  return size;
+}
+
+async function clickLayers(event) {
+  const control = event.target.closest('button, input');
+  if (!control) return;
+  const { again, turn, move, title, say } = control.dataset;
+  if (again !== undefined) {
+    await startLayers();
+    return layerLab.querySelector('[data-again]').focus({ preventScroll: true });
+  }
+  const { file, stack: was } = layered, all = file.layers, at = all.findIndex(one => one.title === (turn ?? title ?? say)), layer = all[at], who = layer.owner;
+  let what, size;
+  if (turn) {
+    file.changeLayer(layer, { on: !layer.on, who });
+    what = `${turn} is ${layer.on ? 'off' : 'on'}.`;
+  } else if (move) {
+    const next = all[move === 'Up' ? at + 1 : at - 1];
+    if (!next) return;
+    file.changeLayer(layer, { above: move === 'Up' ? next : all[at - 2] ?? '', who });
+    what = `${title} is ${move === 'Up' ? 'above' : 'below'} ${next.title} now.`;
+  } else {
+    if (!layer.on) return;
+    const { key, wishes } = SAYS[say], value = layered.next[say];
+    size = sayIn(file, say, key, value);
+    layered.next[say] = wishes.find(one => one !== value);
+    what = `${who} saved ${COLUMNS.find(one => one.key === key).show(value)} in the layer ${say}.`;
+  }
+  size ??= file.save({ who }).length;
+  const now = layered.stack = stackOf(layered);
+  const news = COLUMNS.flatMap(({ key, tell }, at) => was.now[key] === now.now[key] && was.from[at] === now.from[at] ? [] : [tell(now.now[key], now.from[at] ?? 'the base')]);
+  layered.says = `${what} ${news.length ? news.join(' ') : 'The model is the same as before.'} The save has ${bytes(size)}.`;
+  drawLayers();
+
+  const place = title => now.rows.findIndex(one => one.title === title), on = title => now.rows[place(title)].on;
+  if (turn === 'Fire' && !on('Fire') && now.from[1] === 'Structure') found('off');
+  if (move && on('Fire') && on('Structure') && place('Structure') < place('Fire')) found('order');
+  if (turn === 'Architecture' && now.rows[place('Fire')].cells[3].state === 'gone') found('gone');
+  if (say === 'Architecture' && now.rows[place(say)].cells[0].newer) found('newer');
+
+  // the control that was used is made again, so the focus goes to the same one, or to the one beside it
+  const same = turn ? `[data-turn="${turn}"]` : say ? `[data-say="${say}"]` : `[data-title="${title}"][data-move="${move}"]:not(:disabled)`;
+  (layerLab.querySelector(same) ?? layerLab.querySelector(`[data-title="${title}"]:not(:disabled)`)).focus({ preventScroll: true });
+}
+
+async function startLayers() {
+  layered?.file.destroy();
+  const file = await ifcdata.open(house);
+  for (const [title, { who }] of Object.entries(SAYS)) file.addLayer(title, { owner: who, who });
+  file.save();
+  const floor = () => file.byType('IfcBuildingStorey').find(one => one.Name === 'Ground floor').ContainsElements[0];
+  const put = one => { floor().RelatedElements = [...floor().RelatedElements, one]; return one; };
+  file.layer = 'Architecture';
+  const wall = put(file.create('IfcWall', { GlobalId: GARDEN.wall, Name: 'Garden wall' }));
+  sayIn(file, 'Architecture', 'height', 3.4);
+  sayIn(file, 'Structure', 'height', 2.8);
+  sayIn(file, 'Structure', 'rating', 'REI 90');
+  sayIn(file, 'Fire', 'rating', 'REI 120');
+  file.layer = 'Fire';
+  const opening = file.create('IfcOpeningElement', { GlobalId: GARDEN.opening, Name: 'Opening of the garden door', PredefinedType: 'OPENING' });
+  file.create('IfcRelVoidsElement', { GlobalId: newGuid(), RelatingBuildingElement: wall, RelatedOpeningElement: opening });
+  const door = put(file.create('IfcDoor', { GlobalId: GARDEN.door, Name: 'Garden door' }));
+  file.create('IfcRelFillsElement', { GlobalId: newGuid(), RelatingOpeningElement: opening, RelatedBuildingElement: door });
+  file.save({ who: 'Cleo' });
+  file.layer = null;
+  layered = {
+    file, says: 'All three layers are on.', next: Object.fromEntries(Object.entries(SAYS).map(([title, { wishes }]) => [title, wishes[0]])),
+    // what each column is about, as the library says it: the id of a thing, an attribute of it, and one member of a list in that
+    about: { height: [chimneyOf(file).id(), 'Representation', null], rating: [setOf(file).id(), 'HasProperties', ratingOf(file).id()], wall: [wall.id(), null, null], door: [door.id(), null, null] },
+  };
+  layered.stack = stackOf(layered);
+  drawLayers();
+}
+
+let library;
+/** Loads the library and the house, once for both labs. */
+async function loadLibrary() {
   // the website has the built library beside its demo, and the repository has it in packages
   const places = ['../demo/packages/js/dist/index.js', '../packages/js/dist/index.js'];
   if (!location.hostname.endsWith('github.io')) places.reverse();
@@ -1220,21 +1660,26 @@ async function load() {
   const answer = await fetch('house/house.ifcdata');
   if (!answer.ok) throw new Error(`house.ifcdata did not load: ${answer.status}`);
   house = new Uint8Array(await answer.arrayBuffer());
-  await start();
-  document.getElementById('tasks').classList.add('live');
-  document.getElementById('lab-note').hidden = true;
-  lab.hidden = false;
-  // one click after the other
-  let last = Promise.resolve();
-  lab.addEventListener('click', event => { last = last.then(() => click(event)).catch(error => { console.error(error); return start(); }); });
 }
 
-// the library is only loaded when somebody comes near to it
-new IntersectionObserver((seen, watch) => {
-  if (!seen.some(one => one.isIntersecting)) return;
-  watch.disconnect();
-  load().catch(error => console.error(error));
-}, { rootMargin: '1200px' }).observe(document.getElementById('figure-11'));
+// the library is only loaded when somebody comes near to one of the labs
+for (const [at, begin, clicked, tasks, note, figure] of [[lab, start, click, 'tasks', 'lab-note', 'figure-11'], [layerLab, startLayers, clickLayers, 'layer-tasks', 'layer-note', 'figure-13']]) {
+  const load = async () => {
+    await (library ??= loadLibrary());
+    await begin();
+    document.getElementById(tasks).classList.add('live');
+    document.getElementById(note).hidden = true;
+    at.hidden = false;
+    // one click after the other
+    let last = Promise.resolve();
+    at.addEventListener('click', event => { last = last.then(() => clicked(event)).catch(error => { console.error(error); return begin(); }); });
+  };
+  new IntersectionObserver((seen, watch) => {
+    if (!seen.some(one => one.isIntersecting)) return;
+    watch.disconnect();
+    load().catch(error => console.error(error));
+  }, { rootMargin: '1200px' }).observe(document.getElementById(figure));
+}
 </script>
 </body>
 </html>

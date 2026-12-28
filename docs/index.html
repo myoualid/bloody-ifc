@@ -12,11 +12,13 @@
     color-scheme: light dark;
     --steel: #cfdad7; --paper: #f5f8f7; --line: #b3c3bf; --ink: #10211e; --faint: #4b655f;
     --never: #b5c5c0; --read: #007a5a; --now: #d98c00; --link: #12604f; --on: #ffffff;
+    --type: #871c75; --storey: #2579ab; --properties: #c5256d; --material: #894c06; --shape: #1a7121; --place: #6949d2; --who: #4b655f; /* the parts of the graph */
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --steel: #20302d; --paper: #14201e; --line: #3b4f4a; --ink: #e2ebe8; --faint: #9db3ad;
       --never: #3a4d48; --read: #2f9c80; --now: #d99a1c; --link: #7bd3bd; --on: #0b1412;
+      --type: #cb4ab3; --storey: #3295f6; --properties: #fd587a; --material: #a26e22; --shape: #40b476; --place: #ad7ff4; --who: #9db3ad;
     }
   }
   * { box-sizing: border-box; }
@@ -57,7 +59,11 @@
   .key { display: inline-block; width: .7em; height: .7em; margin-right: .35em; background: var(--never); }
   .key.read { background: var(--read); }
   .key.now { background: var(--now); }
-  .key.pool { border-radius: 50%; background: color-mix(in srgb, var(--read) 22%, var(--steel)); box-shadow: 0 0 0 1px var(--read); }
+  .key.dot { border-radius: 50%; background: var(--c, var(--faint)); }
+  .key.empty { border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px var(--faint); }
+  .key.new { border-radius: 50%; background: var(--faint); box-shadow: 0 0 0 3px var(--now); margin: 0 .55em 0 .2em; }
+  .key.other { width: 1.6em; height: 0; vertical-align: .25em; background: none; border-top: 2px dashed var(--ink); }
+  .key.relation { background: var(--faint); transform: rotate(45deg) scale(.85); }
   .keys { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; max-width: none; color: var(--faint); font-size: .95rem; }
   .asked { list-style: none; margin: 0; padding: 0; }
   .asked li { margin: 0; }
@@ -67,25 +73,62 @@
   .asked .now { border-color: var(--now); background: var(--paper); }
   #sum { margin: .75rem 0 0; padding-left: 1rem; min-height: 3.2em; }
 
-  /* the same wall as a graph: what is in memory lies in one pool */
+  /* the same wall as a graph. A colour is a part of it, and a full dot is in memory */
   .questions { position: sticky; top: 1rem; align-self: start; grid-area: 1 / 2 / span 2; }
-  #model { display: block; width: 100%; min-width: 42rem; }
-  #model * { transition: r .5s, stroke-width .5s, fill .3s; }
-  .pool { --pool: color-mix(in srgb, var(--read) 22%, var(--steel)); fill: var(--pool); stroke: var(--pool); stroke-linecap: round; }
-  .pool circle { r: 0; stroke: none; }
-  .pool line { stroke-width: 0; }
-  .pool circle.in { r: 21px; }
-  .pool line.in { stroke-width: 30px; }
-  .links line { stroke: var(--faint); stroke-width: 1; opacity: .55; }
-  .things circle { r: 6px; fill: var(--never); stroke: var(--steel); stroke-width: 2; cursor: pointer; }
-  .things .small { r: 4px; }
-  .things :first-child { r: 9px; }
-  .things .read { fill: var(--read); }
-  .things .now { fill: var(--now); }
-  .things .changed { stroke: var(--ink); stroke-width: 3; }
-  .things .at, .blocks .at { stroke: var(--ink); stroke-width: 3; outline: 2px solid var(--ink); }
-  .things .at { outline: 0; }
-  #model text { font-size: 15px; pointer-events: none; }
+  #parts { gap: .3rem; margin: .6rem 0 .75rem; font-size: 1rem; }
+  #parts button { padding-inline: .45rem; }
+  #model { display: block; width: 100%; min-width: 46rem; }
+  #model * { transition: r .4s, fill .3s, stroke .3s, opacity .3s, font-size .4s; }
+  #model text { font-size: 12.5px; fill: var(--faint); pointer-events: none; }
+  #model .card { fill: color-mix(in srgb, var(--c) 10%, var(--steel)); cursor: zoom-in; }
+  #model .card:hover { fill: color-mix(in srgb, var(--c) 18%, var(--steel)); }
+  #model .open .card { cursor: default; fill: color-mix(in srgb, var(--c) 10%, var(--steel)); }
+  #model .box { fill: var(--steel); pointer-events: none; }
+  #model .title { font-size: 16px; font-weight: 600; fill: var(--ink); }
+  #model .side { font-size: 14px; }
+  #model .link { stroke: var(--c); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .6; pointer-events: none; }
+  #model .arrow { fill: var(--c); stroke: none; opacity: 0; pointer-events: none; }
+  #model .open .arrow { opacity: .8; }
+  #model .hides { opacity: 0; }
+  #model .across .link { stroke: var(--ink); stroke-dasharray: 5 4; }
+  #model .across .arrow { fill: var(--ink); }
+  #model .link.on { stroke-width: 3; opacity: 1; }
+  #model .across .link.on { stroke-width: 1.5; }
+  #model .arrow.on { opacity: 1; }
+  .thing { cursor: pointer; }
+  .thing:focus { outline: 0; }
+  #model .thing .mark { fill: var(--steel); stroke: var(--c); stroke-width: 1.5; }
+  #model .thing.in .mark { fill: var(--c); }
+  #model .thing .halo { fill: var(--now); r: 0; }
+  #model .thing.now .halo { r: 9px; }
+  #model .thing.at .mark, #model .thing.on .mark { stroke: var(--ink); stroke-width: 2.5; }
+  #model .thing.open .mark { stroke: var(--ink); stroke-width: 3.5; }
+  #model .thing .hit { fill: transparent; r: 9px; }
+  #model .thing text { font-size: 15px; font-weight: 600; fill: var(--ink); }
+  #model .thing.in text { fill: var(--paper); }
+  #model rect.halo { opacity: 0; }
+  #model .now rect.halo { opacity: 1; }
+  #model .thing:focus-visible .halo { r: 10px; fill: var(--ink); opacity: 1; }
+  .blocks .at { outline: 2px solid var(--ink); }
+  /* from near, each entity has its name */
+  #model .name { font-size: 7px; fill: var(--ink); opacity: 0; paint-order: stroke; stroke: color-mix(in srgb, var(--c) 10%, var(--steel)); stroke-width: 2.5; stroke-linejoin: round; }
+  #model .open .name { opacity: 1; }
+  #model .open .far { opacity: 0; }
+  #model.near .title { font-size: 10px; }
+  #model.near .stays, #model.near .far, #model.near .side { font-size: 7px; }
+  #model .off { opacity: .2; }
+
+  .about { min-height: 13.5rem; margin-top: 1rem; padding: .9rem 1.1rem 1rem; background: var(--paper); border-left: 4px solid var(--c, var(--ink)); }
+  .about:focus { outline: 0; }
+  .about p { margin: 0 0 .6rem; }
+  .about .what { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .about dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem 1rem; margin: 0; }
+  .about dt { color: var(--faint); }
+  .about dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; }
+  .about button { border: 0; padding: 0; background: none; text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+  .about button:hover { text-decoration-color: var(--ink); }
+  .about .do { padding: .1rem .7rem; border-radius: 3px; background: var(--now); color: #10211e; text-decoration: none; }
+  .about .do:hover { outline: 2px solid var(--ink); }
 
   .page { display: grid; grid-template-columns: 13.5rem minmax(0, 60rem); gap: 3.5rem; max-width: 89rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3.5rem) 6rem; }
   .page nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 5.4rem 0 1.5rem; font-size: 1rem; }
@@ -233,10 +276,13 @@
       <p id="sum"></p>
     </div>
     <div>
-      <div class="wide" tabindex="0" role="group" aria-label="The wall and what is around it">
-        <svg id="model" viewBox="0 0 1000 514" role="img" aria-label="A graph: a wall, its properties, its type, its storey, its shape, and other elements beside it. With each question, more of them are in memory."></svg>
+      <p class="keys"><span>The same model as a graph: one wall and what is around it. Click on a part, or on a dot.</span></p>
+      <div class="pick" id="parts" role="group" aria-label="A part of the graph"></div>
+      <div class="wide">
+        <svg id="model" viewBox="0 0 1000 612" role="group" aria-label="A graph. A wall is in the middle. On its left is what refers to it: its type, its storey, its properties and its material. On its right is what it refers to: its shape, its place, and who made it."></svg>
       </div>
-      <p class="keys"><span>The same model as a graph: one wall and what is around it.</span><span><i class="key pool"></i>In memory</span><span><i class="key"></i>Only on the disk. Click on one to read its block</span></p>
+      <p class="keys"><span><i class="key dot"></i>In memory</span><span><i class="key empty"></i>Only on the disk</span><span><i class="key new"></i>Read or changed in this step</span><span><i class="key relation"></i>A relation</span><span><i class="key other"></i>A reference to another part</span></p>
+      <div class="about" id="about" tabindex="-1"></div>
     </div>
   </div>
 </header>
@@ -271,7 +317,9 @@
         <li><a href="#history">It keeps its history</a></li>
         <li><a href="#together">Several people, one model</a></li>
         <li><a href="#draft">Drafts</a></li>
+        <li><a href="#layer">Layers</a></li>
         <li><a href="#usd">Drafts in USD programs</a></li>
+        <li><a href="#usdlayer">Layers in USD programs</a></li>
       </ul>
     </li>
     <li><a href="#ifcopenshell">With IfcOpenShell</a>
@@ -750,10 +798,12 @@ def open_cache(ifc):
 <ul>
   <li>Somebody took away what you changed, or what you put something into.</li>
   <li>Somebody changed what you took away.</li>
-  <li>Both of you gave the same attribute another value, or moved the same thing. Its place is one thing here, although many entities describe it.</li>
+  <li>Both of you gave the same attribute another value, moved the same thing, or put it into two storeys. Its place is one thing here, although many entities describe it.</li>
 </ul>
-<p>What two people add to one storey is no reason to ask: both are in it. What stays keeps what it needs. If you take away a wall with its openings and the answer is that the wall stays, the openings stay too. And a relation that has nothing on one side any more goes away.</p>
-<p>The ids of new entities can change in a sync, because somebody else can have used the same number. The sync gives the old and the new ones. A GlobalId always stays, and it is one thing: if two people take the same draft, or bring in the same wall, the model has it once. What has no GlobalId is always a thing of its own.</p>
+<p>What two people add to one storey is no reason to ask: both are in it. And if two people change two properties of one property set, both changes count. What stays keeps what it needs. If you take away a wall with its openings and the answer is that the wall stays, the openings stay too. And a relation that has nothing on one side any more goes away.</p>
+<p>In a property set, the name says which property it is. If both of you add a property with the same name and another value, or if one changes a property that the other one takes away, you are asked. This question has the id of the property set, and <code>HasProperties</code> as its attribute. If both add the same property with the same value, the set has it once.</p>
+<p>The ids of new entities can change in a sync, because somebody else can have used the same number. The sync gives the old and the new ones. A GlobalId always stays, and it is one thing: if two people take the same draft, or bring in the same wall, the model has it once. What has no GlobalId is a thing of its own, except a property. Two new property sets with the same name become one set if they are on exactly the same things. It has the properties of both, and the GlobalId of the first one.</p>
+<p>If the model has <a href="#layer">layers</a>, you are only asked about what you and somebody else changed in the same layer.</p>
 
 <h3 id="draft">Drafts</h3>
 <p>A draft is a set of changes that is in the file, but not part of the model yet. It is for “what if this door was here?”. A program can look at the model with a draft, take it into the model, or drop it. A draft also has a text, where a program can keep what IFC has no word for.</p>
@@ -761,7 +811,67 @@ def open_cache(ifc):
   <li>Only you have your draft. It stays in your copy when you sync, until you share it.</li>
   <li>A draft has what is different in the end. If you move a chair away and back again, there is nothing.</li>
   <li>If the model changed since you made it, taking it can ask you the same questions as a sync.</li>
+  <li>If you take a draft of somebody else, the version that has it still says who made the draft.</li>
 </ul>
+
+<h3 id="layer">Layers</h3>
+<p>Above the base model, a file can have layers. A layer has a title and an owner, and it has only what was changed in it. The fire consultant has one with the fire ratings, for example. The <b>base</b> is all that is in no layer.</p>
+<ul>
+  <li><b>Layers are good for responsibility and for variants.</b> They say who is responsible for a value. And a layer can be switched off and on, so the model is without it or with it.</li>
+  <li><b>The saves are good for history and for versions.</b> With layers too, each save is one more part at the end of the file. It says when something was changed and by whom, and in which layer. To go back to a version, a file needs no layers.</li>
+</ul>
+<pre tabindex="0">file.add_layer("Structure", owner="Ben")
+file.add_layer("Fire", owner="Cleo")  <span class="faint"># above all others</span>
+file.layer = "Fire"                   <span class="faint"># all changes are of it now</span>
+rating.NominalValue = file.create_entity("IfcLabel", "REI 120")
+file.save(who="Cleo")
+
+file.change_layer("Fire", on=False)   <span class="faint"># the model without it</span>
+file.change_layer("Fire", on=True)    <span class="faint"># and exactly as it was</span></pre>
+<div class="wide" style="margin:1.5rem 0"><table class="small">
+  <thead><tr><th>In another language</th><th>Make a layer, work in it, and switch it off</th></tr></thead>
+  <tbody>
+    <tr><th>TypeScript</th><td><code>file.addLayer('Fire', { owner: 'Cleo' })</code><br><code>file.layer = 'Fire'</code><br><code>file.changeLayer('Fire', { on: false })</code></td></tr>
+    <tr><th>C++</th><td><code>file.add_layer("Fire", "Cleo")</code><br><code>file.set_layer("Fire")</code><br><code>file.change_layer("Fire", {}, {}, false)</code></td></tr>
+    <tr><th>Command line</th><td><code>layer {"title": "Fire", "owner": "Cleo"}</code><br><code>into Fire set #12 Name "Fire wall"</code><br><code>layer {"name": "Fire", "on": false}</code></td></tr>
+  </tbody>
+</table></div>
+<p>The model is what the base says, with what each layer that is on says above it. If two of them say something about the same thing, the stronger one counts, which is the higher one. Nobody is asked. This is one wall of a small house:</p>
+<div class="wide"><table class="rows small">
+  <thead><tr><th></th><th>Its name</th><th>Its place</th><th>Its fire rating</th></tr></thead>
+  <tbody>
+    <tr><th>The layer “Fire”, of Cleo</th><td class="faint">nothing</td><td class="faint">nothing</td><td>REI 120</td></tr>
+    <tr><th>The layer “Structure”, of Ben</th><td class="faint">nothing</td><td>10 cm to the north</td><td>REI 90</td></tr>
+    <tr><th>The base</th><td>South wall</td><td>where it was drawn</td><td>REI 60</td></tr>
+    <tr class="on"><th>The model</th><td>South wall</td><td>10 cm to the north</td><td>REI 120</td></tr>
+    <tr><th>The model without “Fire”</th><td>South wall</td><td>10 cm to the north</td><td>REI 90</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">A stronger layer covers only the things that it says something about. That is decided for each attribute of a wall, for its place, for its storey, and for each property of a property set. A place counts as one thing, although many entities describe it.</p>
+<p>These are the other functions for layers, with their names in Python:</p>
+<ul>
+  <li><b><code>change_layer</code></b> also gives a layer another title or owner, or puts it directly <code>above</code> another one. If you put it back where it was, the model is exactly as before. Such a change is a save too, so everybody gets it with the next sync.</li>
+  <li><b><code>look</code></b> opens the model with only some of the layers on, to look at it. Nothing is saved, and nobody else sees it.</li>
+  <li><b><code>covered</code></b> lists what the layers say and the model does not show. It has what the layer says, what the model has, and which layer is stronger. If it is <code>newer</code>, the owner of the stronger layer had not seen it yet, and should look at it. What the base says is only in this list if it is newer.</li>
+  <li><b><code>says</code></b> lists all that a layer says, and which save said it.</li>
+  <li><b><code>forget</code></b> takes back what a layer says about something. Then the next weaker layer counts, or the base.</li>
+  <li><b><code>confirm</code></b> says that a value which is there is right. If the fire consultant has checked “REI 60”, this puts it into the layer “Fire”, and a weaker layer cannot change it any more.</li>
+</ul>
+<p>What needs something goes with it. Without the layer of a wall, the door that another layer put into this wall is not there either. <code>covered</code> has the door as “gone”, and it comes back with the wall.</p>
+<p>A file opens with the base as its current layer. All changes are of the current layer, so save before you set another one. If somebody switches your current layer off, a save refuses what is new. Then switch the layer on again, or set another one, and what is new is of that.</p>
+<p>A layer is not private: everybody gets it with the next sync. A sync asks only if two people changed the same thing in the same layer, and the base counts as a layer here. Between two layers it asks nothing, and it makes no difference who syncs first. It says what a stronger layer covers now. If somebody takes a layer out while somebody else works in it, it is only switched off, so that work is not lost.</p>
+<p>A version keeps its layers: which ones there were, in which order, and which of them were on. So the version “Tender” opens with the model that you had then, also if somebody switched a layer off since. <code>go_back_to</code> makes the model and the layers as they were in a version, or only what the current layer says.</p>
+<p>So a draft, a layer and a version are three different things:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th></th><th>Draft</th><th>Layer</th><th>Version</th></tr></thead>
+  <tbody>
+    <tr><th>What it is</th><td>Changes that are not in the model yet</td><td>A lasting part of the model, with an owner</td><td>The model as it was after a save</td></tr>
+    <tr><th>It is good for</th><td>Trying something</td><td>Responsibility and variants</td><td>History, and going back</td></tr>
+    <tr><th>Who has it</th><td>Only you, until you share it</td><td>Everybody, with the next sync</td><td>Everybody, with the next sync</td></tr>
+    <tr><th>Can it change?</th><td>Its title and its text can, until it is taken or dropped</td><td>Yes, with each save that is of it</td><td>No</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">A draft is of the layer that was the current one when it was put aside. If you take the draft, that layer is the current one again. If the layer is off, the draft cannot be taken.</p>
 
 <h3 id="usd">Drafts in USD programs</h3>
 <p>The package for Python can show an <code>.ifcdata</code> as a USD stage, in a folder with some layers. Open <code>stage.usda</code> in a USD program, and all that you do there goes into one of them, <code>mine.usda</code>. <code>put_aside()</code> makes a draft of that in the <code>.ifcdata</code>:</p>
@@ -777,6 +887,18 @@ stage.sync("shared/house.ifcdata")   <span class="faint"># others have it too</s
   <li><b>What becomes a change of the model:</b> another place, another name, another value of an attribute with a text or a number, and a product that you switch off. What is in a wall goes along with it.</li>
   <li><b>What stays a text of the draft:</b> all else, such as a comment, a color or a new sphere. IFC has no simple word for that. <code>left</code> says what it is, and nothing is lost.</li>
 </ul>
+
+<h3 id="usdlayer">Layers in USD programs</h3>
+<p>If the file has <a href="#layer">layers</a>, the stage has them too, in the same order. Each one has two files in the folder <code>layers/</code>. <code>Fire.usda</code> has what the layer “Fire” says, also if a stronger one covers it. <code>Fire.follows.usdc</code> has what IFC does because of that, such as the door in a wall that moves. The title and the owner are in <code>customLayerData</code>.</p>
+<pre tabindex="0">stage.layer("Fire")    <span class="faint"># layers/Fire.usda: write into it with any USD program</span>
+stage.save(who="Cleo") <span class="faint"># what is new there is in the layer "Fire" of the .ifcdata</span></pre>
+<ul>
+  <li><b>What you write into <code>layers/Fire.usda</code></b> goes into this layer: a place, a name, an attribute, or a property such as <code>ifc:Pset_WallCommon:FireRating</code>. What you take out of the file, the layer does not say any more. What IFC has no word for stays in the text of the layer. If somebody else changed the same in this layer, <code>save</code> asks as a sync does.</li>
+  <li><b>On, off and order</b> are the list <code>subLayers</code> in <code>stage.usda</code>. A layer that is off has its files too, but it is not in the list. If you take a layer out of the list, put one back, or give them another order, <code>save</code> does the same in the <code>.ifcdata</code>, for everybody.</li>
+  <li><b>To mute a layer in a USD program is only a look.</b> <code>save</code> does not see it, and what a stronger layer did to the same things can look wrong then. To see the right model without a layer, use <code>change_layer("Fire", on=False)</code> and then <code>stage.update()</code>.</li>
+  <li><b><code>mine.usda</code> is above all layers.</b> What you do there becomes a draft of the current layer.</li>
+</ul>
+<p>There are two differences to USD. USD decides for each attribute of a prim which layer counts. Here a place is one thing, because IFC needs several entities to describe it. And USD also has references and variant sets, which an <code>.ifcdata</code> does not have.</p>
 
 <h2 id="ifcopenshell">With IfcOpenShell</h2>
 <p>IfcOpenShell does not work with the text of an <code>.ifc</code> either. It reads the text once, and then works with objects in its memory. An <code>.ifcdata</code> takes the place of these objects, and most functions of IfcOpenShell do not see the difference.</p>
@@ -973,7 +1095,7 @@ with ifcdata.open("house.ifcdata") as file:
     <path marker-end="url(#head)" d="M190 170C225 170 225 260 253 260"/>
     <g><rect x="260" y="8" width="190" height="64"/><text x="272" y="30" style="font-weight:600">A program</text><text class="faint" x="272" y="49">ifcdata, 1.8 MB</text></g>
     <g><rect x="260" y="118" width="190" height="64"/><text x="272" y="140" style="font-weight:600">A library</text><text class="faint" x="272" y="159">10 functions, 1.7 MB</text></g>
-    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 716 KB</text></g>
+    <g><rect x="260" y="228" width="190" height="64"/><text x="272" y="250" style="font-weight:600">WebAssembly</text><text class="faint" x="272" y="269">a module of 1 MB</text></g>
     <path marker-end="url(#head)" d="M450 40H513"/>
     <path marker-end="url(#head)" d="M450 150H513"/>
     <path marker-end="url(#head)" d="M450 260H513"/>
@@ -1043,7 +1165,7 @@ for (const wall of file.page('IfcWall', 0, 100)) {
 file.create('IfcWall', { Name: 'Garden wall' });
 const end = file.save(); <span class="faint">// the bytes to put behind the file</span>
 file.destroy();</pre>
-<p>One module and one wasm, 370 KB together when a server compresses them, without dependencies. It works in Node, in a page and in a worker.</p>
+<p>One module and one wasm, 500 KB together when a server compresses them, without dependencies. It works in Node, in a page and in a worker.</p>
 </section>
 <section data-name="Another language">
 <p>There are two ways:</p>
@@ -1077,10 +1199,14 @@ file.destroy();</pre>
     <tr><td class="number">15</td><th>Text</th><td>An entity as a line of an <code>.ifc</code> or as JSON</td></tr>
     <tr><td class="number">16</td><th>Header</th><td>What the header of the <code>.ifc</code> has</td></tr>
     <tr><td class="number">17</td><th>Part</th><td>An <code>.ifc</code> with some entities, and with all that IfcOpenShell needs for their shapes</td></tr>
-    <tr><td class="number">26</td><th>Versions</th><td>The saves: the size of the file with each one, its name, when it was, who it is of, what was done, and the names that people gave it</td></tr>
-    <tr><td class="number">27</td><th>Drafts</th><td>Each draft: its name, title, when it was, who it is of, if it is shared, the version it was made on, what it does, and its text</td></tr>
+    <tr><td class="number">26</td><th>Versions</th><td>The saves: the size of the file with each one, its name, when it was, who it is of, what was done, the names that people gave it, its layer, if it only settles the layers, and the drafts that were taken into it</td></tr>
+    <tr><td class="number">27</td><th>Drafts</th><td>Each draft: its name, title, when it was, who it is of, if it is shared, the version it was made on, what it does, its text, its layer, and the drafts that were taken into it</td></tr>
     <tr><td class="number">32</td><th>Open</th><td>Opens a version or a draft as a file, to look at it</td></tr>
     <tr><td class="number">34</td><th>Edits</th><td>All that a version or a draft did, with the old and the new values</td></tr>
+    <tr><td class="number">36</td><th>Layers</th><td>The layers, from the weakest to the strongest: the name of each, its title, its owner, if it is on, and its text</td></tr>
+    <tr><td class="number">39</td><th>Covered</th><td>What the layers say and the model does not show, with what it has there, why, because of which layer, and if it is newer</td></tr>
+    <tr><td class="number">40</td><th>Says</th><td>All that a layer says, each with the version that said it, who that was, and when</td></tr>
+    <tr><td class="number">41</td><th>Look</th><td>Opens the model with only some of the layers on as a file, to look at it</td></tr>
   </tbody>
   <thead><tr><th class="number">Number</th><th>Change</th><th>What it does</th></tr></thead>
   <tbody>
@@ -1093,11 +1219,15 @@ file.destroy();</pre>
     <tr><td class="number">23</td><th>Sign</th><td>Says who the next save is of, and when it is</td></tr>
     <tr><td class="number">24</td><th>Unsave</th><td>Takes the last save back, for a program that could not write what it gave</td></tr>
     <tr><td class="number">28</td><th>Put aside</th><td>Puts what is new since the last save into a draft, or gives a draft another title or text, or shares it</td></tr>
-    <tr><td class="number">29</td><th>Take</th><td>Does what a draft says. It gives what to ask, as a sync does</td></tr>
+    <tr><td class="number">29</td><th>Take</th><td>Does what a draft says. It gives what to ask, as a sync does. The layer of the draft is the current one then</td></tr>
     <tr><td class="number">30</td><th>Drop</th><td>Takes a draft out of the file</td></tr>
     <tr><td class="number">31</td><th>Name</th><td>Gives a version a name</td></tr>
-    <tr><td class="number">33</td><th>Go back</th><td>Makes everything as it was in a version</td></tr>
-    <tr><td class="number">35</td><th>Sync</th><td>Brings the file and a shared one together, or gives what to ask</td></tr>
+    <tr><td class="number">33</td><th>Go back</th><td>Makes everything as it was in a version, with its layers, or only what the current layer says</td></tr>
+    <tr><td class="number">35</td><th>Sync</th><td>Brings the file and a shared one together, or gives what to ask. The last value of its answer has the ids of what a stronger layer covers now</td></tr>
+    <tr><td class="number">37</td><th>Put layer</th><td>Makes a layer, gives one another title, owner, text or place, switches it on or off, or takes it out</td></tr>
+    <tr><td class="number">38</td><th>Current layer</th><td>Makes a layer the current one, or only gives the name of that. What is changed from then on is of it</td></tr>
+    <tr><td class="number">42</td><th>Forget</th><td>A layer does not say something any more, or nothing about an entity</td></tr>
+    <tr><td class="number">43</td><th>Confirm</th><td>The current layer says that what the model has there now is right</td></tr>
   </tbody>
 </table></div>
 
@@ -1149,6 +1279,7 @@ file.destroy();</pre>
   <li>When it was, in milliseconds since 1970, or 0. Then who it is of: the length of the name, and its bytes.</li>
   <li>Where it comes from: a length, and so many bytes. This is nothing if the save is as it was made. If a sync did it again after saves of others, it is the first 8 bytes of the name that the save had when it was new, then a byte, and then <b>runs</b>. The byte is 1 if a sync let something go before that, in this save or in one that it was made on. The runs say where all entities are now that the save made when it was new, in the same order. Each run is a count, and then the row of its first entity plus 1, or 0 if these entities were let go. So a program that stopped in the middle of a sync sees that its save is there already, and a draft that was made on the save can follow it.</li>
   <li>The count of the actions. Of each action: what it is called, as a length and its bytes, the count of the entities that it is about, their rows, the count of its edits, and these.</li>
+  <li>The <a href="#notes">notes</a>, if there are any.</li>
 </ol>
 <p>An edit is one of these. A value here is the count of its <a href="#words">words</a>, and then each word:</p>
 <div class="wide"><table class="small">
@@ -1175,8 +1306,80 @@ file.destroy();</pre>
   <li>These two varints, if they are there: how many saves of others came before the version that the draft was made on, that it was not compared with yet, and how many of its own person came after these.</li>
   <li>The title and the text, each as a length and its bytes.</li>
   <li>The actions, as in a save.</li>
+  <li>The <a href="#notes">notes</a>, as in a save.</li>
 </ol>
 <p>A draft without actions takes the other one away. If a draft has only a text, it has one action without edits. If a draft takes the place of one that is not there any more, it stands on its own.</p>
+<h3 id="notes">The notes of a save</h3>
+<p>Behind the actions of a save or of a draft there can be notes, one after the other, until the end of the content. A note is its kind, how many bytes it has, and these bytes. The kind and the count are varints. A reader goes over a kind that it does not know, and over what a note has more than it knows. A file without <a href="#layer">layers</a> has only notes of kind 4.</p>
+<p>To read the model, no note is needed. The edits of all saves together make the model what the layers say. The notes say who is responsible for what, and which layers there are.</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Kind</th><th>Note</th><th>What it has</th></tr></thead>
+  <tbody>
+    <tr><td class="number">1</td><th>Layer</th><td>The layer that the save or the draft is of: its name, 16 bytes. Without this note it is of the base</td></tr>
+    <tr><td class="number">2</td><th>Settled</th><td>Nothing. The edits of this save are nobody’s opinion. They only make the model what the layers say</td></tr>
+    <tr><td class="number">3</td><th>Stack</th><td>A change of one layer: its name, 16 bytes, then a byte of flags, and then the fields that the flags say. A save can have several of these notes, and they count in their order</td></tr>
+    <tr><td class="number">4</td><th>Taken</th><td>The drafts that are in this save or draft: their count, and of each its name (32 bytes), its title, who it was of, and when it was. Then one number for each action: 0, or the number of the draft that the action comes from. The first draft has the number 1</td></tr>
+    <tr><td class="number">5</td><th>Units</th><td>What the save says something about: the count of the <b>units</b>, and then these</td></tr>
+    <tr><td class="number">6</td><th>Unsaid</th><td>What the layer does not say any more, in the same form</td></tr>
+    <tr><td class="number">7</td><th>Unseen</th><td>Which saves before this one its person had not seen, because a sync put it behind them. It has pairs of numbers, until the note ends: how many saves to go over, and how many before these the person had not seen. The first pair counts back from this save, and the next one from where the last one stopped. Only saves that count are counted</td></tr>
+    <tr><td class="number">8</td><th>Since</th><td>One number for each unit of note 5, in the same order: how many saves before this one the layer said this first, or 0 if that was before the file had layers. It is there if the save goes back to a version, so what is old does not count as newer</td></tr>
+  </tbody>
+</table></div>
+<p style="margin-top:1rem">All numbers are varints. A text is its length and its bytes, and a time is in milliseconds since 1970, or 0. These are the flags of a change of a layer. The fields come in this order:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">Flag</th><th>Field</th><th>What it has</th></tr></thead>
+  <tbody>
+    <tr><td class="number">1</td><th>Title</th><td>A text</td></tr>
+    <tr><td class="number">2</td><th>Owner</th><td>A text</td></tr>
+    <tr><td class="number">4</td><th>On</th><td>One byte: 1 if the layer is on, and 0 if it is off</td></tr>
+    <tr><td class="number">8</td><th>Place</th><td>The name of the layer that it goes directly above, 16 bytes. If these are all 0, it goes directly above the base. If there is no layer with this name, it goes above all others</td></tr>
+    <tr><td class="number">16</td><th>Text</th><td>A text that any program can keep there</td></tr>
+    <tr><td class="number">32</td><th>Dropped</th><td>Nothing. The layer is off from here on, and in no list. It keeps its place, so another layer can still go above it</td></tr>
+  </tbody>
+</table></div>
+<ul style="margin-top:1rem">
+  <li>The first note with a name makes the layer. If it does not say something else, the layer is on, is above all others, and has no owner and no text.</li>
+  <li>A later note changes only the fields that it has. If a layer was dropped, a later note without the flag 32 brings it back. It is off then, if the note does not say that it is on.</li>
+  <li>The name of a layer never changes. The writer here takes the first 16 bytes of a SHA-256 of who made it, when, its title, and the name of the last save. A reader only needs to compare it.</li>
+</ul>
+<p>A <b>unit</b> is something that one layer can say and that a stronger one covers as a whole. It has three numbers: a row, a number that says what of this entity it is, and the row of a <b>member</b> plus 1, or 0 if it has no member:</p>
+<div class="wide"><table class="small">
+  <thead><tr><th class="number">What of it</th><th>The unit</th></tr></thead>
+  <tbody>
+    <tr><td class="number">0 to 31</td><td>The attribute with this position. The first one is 0. If there is a member, the unit is only that one entity in the list of the attribute: one property of a property set, or one wall in a relation</td></tr>
+    <tr><td class="number">32</td><td>That the entity is there, or is not there</td></tr>
+    <tr><td class="number">64 and more</td><td>In which relation of one class the entity is, if it can only be in one: its storey, for example. The number is 64, plus 32 times the line of that class, plus the position of the attribute that has the entity. The class is the one that the inverse attribute has in the schema</td></tr>
+  </tbody>
+</table></div>
+<ul style="margin-top:1rem">
+  <li><b>The note does not have what the layer says.</b> That is what the model has there in the version of this save. For each unit, the last save of a layer that has it in note 5 counts, until a later note 6 of this layer has it. A save that only confirms something has units and no actions.</li>
+  <li>To a unit belong all entities below it that nothing else uses. So the place of a wall is one unit, with its points and directions.</li>
+  <li>Who makes an entity with a GlobalId says all of it. The note then has only the unit 32 of it. Only a relation has none: it is there as long as something is on both of its sides, and the note has the units of its members.</li>
+  <li>There can be one more unit 32, where the member is the entity itself. A sync adds it if others had made an entity with the same GlobalId. Then this layer says all of the entity, as if it had made it, and the note lists the units of that too.</li>
+  <li>In a draft, note 5 has only what somebody confirmed. The save that takes the draft has all units.</li>
+  <li>If a save has no note 5, the program that made it knows no layers, or the file had none yet. The save is of the base. What it says something about is what its edits change: the attribute, or for a part of a wall, the attribute of the wall that uses this part.</li>
+</ul>
+<p>Two notes of the small house, in hexadecimal digits:</p>
+<pre tabindex="0">03 1b                    <span class="faint">a change of a layer, 27 bytes</span>
+   c7 68 31 cf 71 d1 a3 d5 80 72 ee 7b 33 eb cb 64
+   03                    <span class="faint">it has a title and an owner</span>
+   04 46 69 72 65        <span class="faint">Fire</span>
+   04 43 6c 65 6f        <span class="faint">Cleo</span>
+05 05                    <span class="faint">units, 5 bytes</span>
+   01                    <span class="faint">one unit</span>
+   de 07                 <span class="faint">of row 990, a wall</span>
+   02                    <span class="faint">the attribute 2, its name</span>
+   00                    <span class="faint">without a member</span></pre>
+<p style="margin-top:1rem"><b>One save can be two ends.</b> If a save says something that a stronger layer covers, it is written as its person made it. Its version has what the layer says. Directly after it comes a save with note 2, with the edits that make the model what the layers say. Both are written at once. A change of the layers is one save: it has the notes 2 and 3, and the edits that follow from the change. If the model stays as it is, it has one action without edits. To go back to a version is one save for each layer that changes, and then one that settles. So a program that shows the history can leave out the saves that have note 2 and no note 3.</p>
+<p>Who writes a save into a file with layers has to settle them. This is what the model has to be then:</p>
+<ul>
+  <li>For each unit, the strongest layer counts that is on and says something about it. If this points at something that is not there, the next weaker one counts, and after all layers the base.</li>
+  <li>An opening goes with its wall, and what fills an opening goes with that. If something is not there because its layer is off, what is only in it goes too, and so does what refers to it with an attribute of one value.</li>
+  <li>A relation that has nothing on one side is not there. The same is so for a part that nothing uses, and for a property set if nothing that it was on is there.</li>
+  <li>A wall can need one more relation, to be in the storey that its layer says. The GlobalId of this relation comes from a SHA-256 of its class and of the GlobalId of the storey, so each copy makes the same one.</li>
+  <li>What was like this before the file had layers stays as it is.</li>
+  <li>What is not there is taken away with edit 4. So it keeps its row and its id, and edit 5 brings it back.</li>
+</ul>
 <h3>A name of a version</h3>
 <p>The name of the end of the version: 32 bytes. Then when it was, who gave it, and the title. For one title, the last one counts.</p>
 <h3 id="snapshot">A snapshot</h3>
@@ -1187,7 +1390,7 @@ file.destroy();</pre>
   <li>The directory, without its first byte.</li>
   <li>One action with all that is different from the blocks. A new entity is made with the values that it has now.</li>
 </ol>
-<p>All saves before it stay, so older versions still open. To read the history or the drafts, a reader needs all ends.</p>
+<p>All saves before it stay, so older versions still open. To read the history, the layers or the drafts, a reader needs all ends.</p>
 <h3>A sync</h3>
 <p>The shared file and the copy have the same bytes at the start. Behind that, each has its own ends. The sync writes in this order:</p>
 <ol>
@@ -1196,6 +1399,7 @@ file.destroy();</pre>
   <li>It writes these bytes to their place in the copy, and cuts off the rest.</li>
 </ol>
 <p>If the last end of a file is such a note, a sync stopped there. Who writes to the file next does the third step again. A reader takes the bytes of the note for those in the file. So the copy is whole at each moment, and the shared file only ever gets more.</p>
+<p>If the file has layers, a save is only compared with the saves of others in the same layer. A save that only settles the layers, with note 2 and without note 3, is not done again. The program settles the layers again after each save that it did again. Such a save says in note 7 what its person had not seen. And in its version, each of its units is exactly what the person made it.</p>
 <h3>The tables</h3>
 <p>A block has one segment after the other. Each segment starts with a byte that has the number of its table.</p>
 <div class="wide"><table class="small">
@@ -1360,9 +1564,13 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
   <li><b>It makes no triangles.</b> IfcOpenShell does that, from a part of the model.</li>
   <li><b>The program IfcOpenShell cannot open an <code>.ifcdata</code>.</b> It gets an <code>.ifc</code>: a part, or the whole model.</li>
   <li><b>Changes stay in memory</b> as long as the file is open. A tool that changes most of a large model needs memory for that.</li>
-  <li><b>It does not say who may change what.</b> Who can write to the shared file can add to it. And who can delete it can delete it, so keep that right for a few people. Each copy has all of it until its last sync.</li>
+  <li><b>It does not say who may change what.</b> Who can write to the shared file can add to it, and to each layer in it. And who can delete it can delete it, so keep that right for a few people. Each copy has all of it until its last sync.</li>
   <li><b>The shared file needs one disk that all write to.</b> OneDrive and Dropbox give each computer a copy of its own, so nobody is first there. And we tested with many programs on one computer, not yet on a network share.</li>
-  <li><b>It does not see what makes no sense together.</b> If one person moves a wall and another one puts a cabinet where it is now, nobody is asked.</li>
+  <li><b>It does not see what makes no sense together.</b> If one person moves a wall and another one puts a cabinet where it is now, nobody is asked. And if two people give a wall a new property set with the same name, but one of these sets is also on another wall, the wall has both sets.</li>
+  <li><b>Version 0.0.5 and older ones know no layers.</b> They open the file with the right model, but what they save is of the base. Do not sync with them while you have saves in a layer that the others do not have yet. These would become a part of the base.</li>
+  <li><b>A file can stop between a save and the one that settles the layers.</b> If the computer stops there, the model shows what the weaker layer said. The next save or switch makes it right again, and nothing that a layer says is lost. One case is still open: if it stops inside a <code>forget</code>, the forgotten value can stay.</li>
+  <li><b>Two rare cases with layers are not solved yet.</b> If one person confirms an opening and another one lets its layer forget it, it can depend on who syncs first if the opening stays. And if a draft takes a wall away while somebody else takes the property set off its other wall, the set can stay without a wall.</li>
+  <li><b>A weaker layer cannot say something about a thing that a stronger one took away.</b> The thing is not in the model then. Change the stronger layer first, or switch it off.</li>
   <li><b>It does not know its <code>.ifc</code>.</b> A program has to see for itself if the <code>.ifc</code> is newer: <a href="#source">this is one way</a>.</li>
   <li><b>It knows three schemas:</b> IFC2X3, IFC4 and IFC4X3_ADD2. For another one there is an error.</li>
 </ul>
@@ -1390,6 +1598,10 @@ cd packages/js &amp;&amp; npm install &amp;&amp; npm test               <span cl
     <tr><th>End</th><td>A part behind the blocks: the directory, a save, a draft, or another one.</td></tr>
     <tr><th>Version</th><td>The model as it was after a save.</td></tr>
     <tr><th>Draft</th><td>Changes that are in the file, but not part of the model yet.</td></tr>
+    <tr><th>Base</th><td>The model without its layers.</td></tr>
+    <tr><th>Layer</th><td>A part of the model above the base, with a title and an owner. It has only what was changed in it, and it can be switched off. In USD, each file is called a layer.</td></tr>
+    <tr><th>Unit</th><td>What a layer can say something about: an attribute, a place, a storey, or one property. A stronger layer covers it as a whole.</td></tr>
+    <tr><th>Settle</th><td>To make the model what the layers say, after a save or after a change of the layers.</td></tr>
     <tr><th>Sync</th><td>To bring a copy and the shared file together.</td></tr>
     <tr><th>Snapshot</th><td>An end that says all that the saves before it say, so that a file with many saves still opens fast.</td></tr>
     <tr><th>Cache</th><td>A copy that is only there to be faster. It can be deleted at any time.</td></tr>
@@ -1417,11 +1629,11 @@ const TOTAL = 25166819;
 const TABLES = [['Rows', 49, 1024], ['Ids of rows', 0, 47], ['References', 1024, 1159], ['Ids', 1159, 1253], ['GlobalIds', 1253, 1286], ['Order of the lines', 47, 49], ['Patches', 1286, 1287]];
 const ASKED = [
   { ask: 'Open the file', parts: [0, 1, 2], bytes: 24937, blocks: [], say: 'The start, the footer and the directory. The count of each class is known now, and no entity is in memory.' },
-  { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1264, 758], say: 'Other walls of this storey are in the same block, so they come with it.' },
-  { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1121, 45, 742, 739, 716, 763, 353] },
-  { ask: 'What is its type?', bytes: 33642, blocks: [923, 1014] },
-  { ask: 'On which storey is it?', bytes: 31572, blocks: [917, 1012], say: 'The building and the site are in the block of the storey.' },
-  { ask: 'What is its shape?', bytes: 67999, blocks: [974, 740, 987, 57, 715], say: '35 entities, down to the last point.' },
+  { ask: 'Which wall has this GlobalId, and what is its name?', bytes: 46045, blocks: [1264, 758], node: 0, say: 'Other walls of this storey are in the same block, so they come with it.' },
+  { ask: 'What are its 8 properties?', bytes: 83707, blocks: [1121, 45, 742, 739, 716, 763, 353], part: 'properties' },
+  { ask: 'What is its type?', bytes: 33642, blocks: [923, 1014], part: 'type' },
+  { ask: 'On which storey is it?', bytes: 31572, blocks: [917, 1012], part: 'storey', say: 'The building and the site are in the block of the storey.' },
+  { ask: 'What is its shape?', bytes: 67999, blocks: [974, 740, 987, 57, 715], part: 'shape', say: '35 entities, down to the last point.' },
   { ask: 'Give all that its geometry needs to IfcOpenShell', bytes: 462981, blocks: [30, 1211, 920, 40, 34, 1140, 1019, 1002, 1119, 46, 0, 13, 1073, 972, 798, 1075, 15, 1081, 17, 1092, 23, 1103, 4, 8, 12, 28, 1114, 6, 14, 1077, 929, 22, 1101, 26, 1111, 38, 714, 1148, 10, 39, 921, 1024, 7, 11, 27, 969, 1118, 1086, 18, 1079, 1087, 1104], say: 'Also openings, styles, materials and units: a small .ifc of 135 entities. IfcOpenShell makes the triangles.' },
   { ask: 'What are the names of all 1,440 walls?', bytes: 9408, blocks: [735, 1006], say: 'A part of them is in memory already.' },
   { ask: 'Change the name of the wall', bytes: 0, blocks: [], changed: true, say: 'The new name is in memory. Nothing is written yet.' },
@@ -1443,35 +1655,278 @@ const parts = area('Start, directory, saves', 5, i => ['Start: 8 bytes', 'Direct
 parts[0].parentNode.previousSibling.lastChild.remove(); // its number says nothing
 $('map').insertAdjacentHTML('beforeend', '<p class="keys"><span>A model of 164 MB. Each square is a block of its .ifcdata.</span><span><i class="key now"></i>Read or written in this step</span><span><i class="key read"></i>Read before</span><span><i class="key"></i>Not read</span></p>');
 
-// each entity: its class, its block, its place in the picture, and the name of a property
-const { nodes: NODES, edges: EDGES_OF, texts: TEXTS } = {"nodes":[["IfcWall",758,398,251],["IfcRelDefinesByProperties",742,271,292],["IfcElementQuantity",741,180,317,"Qto_WallBaseQuantities"],["IfcRelDefinesByProperties",742,303,341],["IfcPropertySet",739,225,391,"Pset_EnvironmentalImpactIndicators"],["IfcPropertySingleValue",716,164,412,"Reference"],["IfcRelDefinesByProperties",742,224,270],["IfcPropertySet",739,110,282,"Pset_ReinforcementBarPitchOfWall"],["IfcPropertySingleValue",763,48,258,"Description"],["IfcPropertySingleValue",763,32,304,"Reference"],["IfcRelDefinesByProperties",742,238,333],["IfcPropertySet",739,115,381,"Pset_WallCommon"],["IfcPropertySingleValue",353,73,348,"IsExternal"],["IfcPropertySingleValue",353,50,418,"LoadBearing"],["IfcPropertySingleValue",353,101,440,"ExtendToStructure"],["IfcPropertySingleValue",763,26,376,"ThermalTransmittance"],["IfcRelDefinesByType",923,239,149],["IfcWallType",1014,134,110],["IfcWall",735,227,88],["IfcWall",735,269,105],["IfcWall",735,221,189],["IfcWall",735,198,114],["IfcWall",735,183,157],["IfcRelContainedInSpatialStructure",917,455,95],["IfcBuildingStorey",1012,567,137],["IfcPipeSegment",368,413,30],["IfcPipeSegment",368,512,100],["IfcPipeFitting",414,485,30],["IfcPipeFitting",414,452,30],["IfcDuctSegment",1009,424,62],["IfcPipeSegment",1009,373,30],["IfcWall",758,353,80],["IfcWall",758,391,103],["IfcWall",758,402,151],["IfcWall",758,355,119],["IfcDoor",756,481,146],["IfcDoor",756,536,71],["IfcWall",1006,558,30],["IfcSlab",1006,518,30],["IfcRelAggregates",1019,614,84],["IfcBuilding",1012,668,110],["IfcRelAggregates",1019,633,139],["IfcSite",1012,707,138],["IfcRelAggregates",1019,729,74],["IfcProject",1002,797,106],["IfcRelAssociatesMaterial",920,304,166],["IfcMaterial",921,322,265],["IfcStyledItem",969,564,389],["IfcSurfaceStyle",969,441,429],["IfcSurfaceStyleRendering",969,376,464],["IfcColourRgb",969,315,470],["IfcOwnerHistory",974,494,365],["IfcPersonAndOrganization",974,517,429],["IfcPerson",974,496,470],["IfcOrganization",974,561,470],["IfcApplication",974,582,428],["IfcOrganization",974,634,470],["IfcLocalPlacement",740,579,264],["IfcLocalPlacement",987,657,196],["IfcLocalPlacement",987,716,198],["IfcLocalPlacement",987,748,233],["IfcAxis2Placement3D",987,817,286],["IfcCartesianPoint",974,874,295],["IfcAxis2Placement3D",987,805,243],["IfcAxis2Placement3D",987,767,157],["IfcCartesianPoint",987,847,124],["IfcAxis2Placement3D",740,678,300],["IfcCartesianPoint",740,769,325],["IfcDirection",57,719,334],["IfcDirection",57,672,352],["IfcProductDefinitionShape",740,641,249],["IfcShapeRepresentation",740,789,199],["IfcGeometricRepresentationSubContext",715,851,197],["IfcGeometricRepresentationContext",974,900,201],["IfcAxis2Placement3D",974,931,261],["IfcDirection",974,974,218],["IfcIndexedPolyCurve",740,888,158],["IfcCartesianPointList3D",740,957,152],["IfcShapeRepresentation",740,749,284],["IfcGeometricRepresentationSubContext",987,856,251],["IfcExtrudedAreaSolid",740,742,370],["IfcArbitraryClosedProfileDef",740,837,390],["IfcIndexedPolyCurve",740,912,368],["IfcCartesianPointList2D",740,967,336],["IfcAxis2Placement3D",740,830,344]],"edges":[[0,51],[0,57],[0,70],[1,0],[1,2],[3,0],[3,4],[4,5],[6,0],[6,7],[7,8],[7,9],[10,0],[10,11],[11,12],[11,13],[11,14],[11,5],[11,15],[16,18],[16,19],[16,20],[16,21],[16,22],[16,0],[16,17],[23,25],[23,26],[23,27],[23,28],[23,29],[23,30],[23,31],[23,32],[23,33],[23,34],[23,0],[23,35],[23,36],[23,37],[23,38],[23,24],[24,58],[39,40],[39,24],[40,59],[41,42],[41,40],[42,60],[43,44],[43,42],[44,73],[45,18],[45,19],[45,20],[45,21],[45,22],[45,31],[45,32],[45,33],[45,34],[45,0],[45,46],[47,80],[47,48],[48,49],[49,50],[51,52],[51,55],[52,53],[52,54],[55,56],[57,58],[57,66],[58,59],[58,64],[59,60],[59,63],[60,61],[61,62],[63,62],[64,65],[66,67],[66,68],[66,69],[70,71],[70,78],[71,72],[71,76],[72,73],[73,74],[73,75],[74,62],[76,77],[78,79],[78,80],[79,73],[80,81],[80,84],[80,68],[81,82],[82,83],[84,62]],"texts":[[422,231,"The wall","start"],[27,228,"Its properties","start"],[150,78,"Its type","end"],[180,64,"Walls of this type","start"],[342,28,"On the same storey","end"],[590,50,"Storey, building, site, project","start"],[984,112,"Its shape","end"],[388,508,"Material and style","middle"],[666,476,"Who made it","start"]]};
-const draw = (parent, tag, set) => {
+// each entity: its class, its block, its place in the picture, on which side its name is, and the name of a property
+const NODES = [
+  ['IfcWall', 758, 480, 315, ''], ['IfcRelDefinesByProperties', 742, 368, 350, 'b'], ['IfcElementQuantity', 741, 284, 350, 'a', 'Qto_WallBaseQuantities'],
+  ['IfcRelDefinesByProperties', 742, 368, 418, 'b'], ['IfcPropertySet', 739, 284, 418, 'a', 'Pset_EnvironmentalImpactIndicators'], ['IfcPropertySingleValue', 716, 180, 414, 'l', 'Reference'],
+  ['IfcRelDefinesByProperties', 742, 368, 384, 'b'], ['IfcPropertySet', 739, 284, 384, 'a', 'Pset_ReinforcementBarPitchOfWall'], ['IfcPropertySingleValue', 763, 180, 376, 'l', 'Description'],
+  ['IfcPropertySingleValue', 763, 180, 394, 'l', 'Reference'], ['IfcRelDefinesByProperties', 742, 368, 458, 'b'], ['IfcPropertySet', 739, 284, 458, 'a', 'Pset_WallCommon'],
+  ['IfcPropertySingleValue', 353, 180, 434, 'l', 'IsExternal'], ['IfcPropertySingleValue', 353, 180, 452, 'l', 'LoadBearing'], ['IfcPropertySingleValue', 353, 180, 470, 'l', 'ExtendToStructure'],
+  ['IfcPropertySingleValue', 763, 180, 488, 'l', 'ThermalTransmittance'], ['IfcRelDefinesByType', 923, 368, 95, 'b'], ['IfcWallType', 1014, 290, 74, 'l'], ['IfcWall', 735, 210, 120, ''],
+  ['IfcWall', 735, 228, 120, ''], ['IfcWall', 735, 246, 120, ''], ['IfcWall', 735, 264, 120, ''], ['IfcWall', 735, 282, 120, ''], ['IfcRelContainedInSpatialStructure', 917, 368, 214, 'a'],
+  ['IfcBuildingStorey', 1012, 324, 214, 'b'], ['IfcPipeSegment', 368, 224, 256, ''], ['IfcPipeSegment', 368, 242, 256, ''], ['IfcPipeFitting', 414, 260, 256, ''], ['IfcPipeFitting', 414, 278, 256, ''],
+  ['IfcDuctSegment', 1009, 296, 256, ''], ['IfcPipeSegment', 1009, 314, 256, ''], ['IfcWall', 758, 332, 256, ''], ['IfcWall', 758, 224, 274, ''], ['IfcWall', 758, 242, 274, ''],
+  ['IfcWall', 758, 260, 274, ''], ['IfcDoor', 756, 278, 274, ''], ['IfcDoor', 756, 296, 274, ''], ['IfcWall', 1006, 314, 274, ''], ['IfcSlab', 1006, 332, 274, ''],
+  ['IfcRelAggregates', 1019, 280, 214, 'a'], ['IfcBuilding', 1012, 236, 214, 'b'], ['IfcRelAggregates', 1019, 192, 214, 'a'], ['IfcSite', 1012, 148, 214, 'b'], ['IfcRelAggregates', 1019, 104, 214, 'a'],
+  ['IfcProject', 1002, 60, 214, 'b'], ['IfcRelAssociatesMaterial', 920, 368, 566, 'b'], ['IfcMaterial', 921, 284, 566, 'b'], ['IfcStyledItem', 969, 800, 285, 'b'], ['IfcSurfaceStyle', 969, 850, 285, 'a'],
+  ['IfcSurfaceStyleRendering', 969, 903, 285, 'b'], ['IfcColourRgb', 969, 955, 285, 'a'], ['IfcOwnerHistory', 974, 592, 568, 'b'], ['IfcPersonAndOrganization', 974, 690, 552, 'a'],
+  ['IfcPerson', 974, 790, 540, 'r'], ['IfcOrganization', 974, 790, 558, 'r'], ['IfcApplication', 974, 690, 582, 'b'], ['IfcOrganization', 974, 790, 582, 'r'], ['IfcLocalPlacement', 740, 592, 428, 'a'],
+  ['IfcLocalPlacement', 987, 680, 428, 'a'], ['IfcLocalPlacement', 987, 770, 428, 'a'], ['IfcLocalPlacement', 987, 860, 428, 'a'], ['IfcAxis2Placement3D', 987, 860, 462, 'b'],
+  ['IfcCartesianPoint', 974, 815, 482, 'b'], ['IfcAxis2Placement3D', 987, 770, 462, 'b'], ['IfcAxis2Placement3D', 987, 680, 462, 'b'], ['IfcCartesianPoint', 987, 720, 482, 'b'],
+  ['IfcAxis2Placement3D', 740, 680, 387, 'a'], ['IfcCartesianPoint', 740, 770, 372, 'r'], ['IfcDirection', 57, 770, 387, 'r'], ['IfcDirection', 57, 770, 402, 'r'],
+  ['IfcProductDefinitionShape', 740, 592, 180, 'b'], ['IfcShapeRepresentation', 740, 660, 110, 'a'], ['IfcGeometricRepresentationSubContext', 715, 740, 112, 'b'],
+  ['IfcGeometricRepresentationContext', 974, 830, 130, 'b'], ['IfcAxis2Placement3D', 974, 905, 112, 'a'], ['IfcDirection', 974, 905, 148, 'b'], ['IfcIndexedPolyCurve', 740, 740, 78, 'a'],
+  ['IfcCartesianPointList3D', 740, 830, 78, 'a'], ['IfcShapeRepresentation', 740, 660, 215, 'b'], ['IfcGeometricRepresentationSubContext', 987, 740, 152, 'b'],
+  ['IfcExtrudedAreaSolid', 740, 740, 215, 'a'], ['IfcArbitraryClosedProfileDef', 740, 820, 190, 'a'], ['IfcIndexedPolyCurve', 740, 885, 190, 'b'], ['IfcCartesianPointList2D', 740, 950, 190, 'a'],
+  ['IfcAxis2Placement3D', 740, 820, 226, 'b'],
+];
+// each reference, from the entity that has it
+const EDGES_OF = [
+  [0, 51], [0, 57], [0, 70], [1, 0], [1, 2], [3, 0], [3, 4], [4, 5], [6, 0], [6, 7], [7, 8], [7, 9], [10, 0], [10, 11], [11, 12], [11, 13], [11, 14], [11, 5], [11, 15], [16, 18], [16, 19], [16, 20],
+  [16, 21], [16, 22], [16, 0], [16, 17], [23, 25], [23, 26], [23, 27], [23, 28], [23, 29], [23, 30], [23, 31], [23, 32], [23, 33], [23, 34], [23, 0], [23, 35], [23, 36], [23, 37], [23, 38], [23, 24],
+  [24, 58], [39, 40], [39, 24], [40, 59], [41, 42], [41, 40], [42, 60], [43, 44], [43, 42], [44, 73], [45, 18], [45, 19], [45, 20], [45, 21], [45, 22], [45, 31], [45, 32], [45, 33], [45, 34], [45, 0],
+  [45, 46], [47, 80], [47, 48], [48, 49], [49, 50], [51, 52], [51, 55], [52, 53], [52, 54], [55, 56], [57, 58], [57, 66], [58, 59], [58, 64], [59, 60], [59, 63], [60, 61], [61, 62], [63, 62], [64, 65],
+  [66, 67], [66, 68], [66, 69], [70, 71], [70, 78], [71, 72], [71, 76], [72, 73], [73, 74], [73, 75], [74, 62], [76, 77], [78, 79], [78, 80], [79, 73], [80, 81], [80, 84], [80, 68], [81, 82], [82, 83],
+  [84, 62],
+];
+// the parts of the graph: which entities it has, and where its card is. What refers to the wall is on the left, and what the wall
+// refers to is on the right. A box has the entities that are there only because the same relation refers to them
+const PARTS = {
+  type: { title: 'Its type', nodes: [[16, 22]], card: [10, 30, 390, 120], box: { of: 16, nodes: [18, 22], at: [198, 108, 96, 24], text: 'Other walls' },
+    say: 'A type has what the walls of one kind have in common. One relation connects it with its walls, so the same relation leads to the other walls of this type.' },
+  storey: { title: 'Its storey', nodes: [[23, 44]], card: [10, 164, 390, 136], box: { of: 23, nodes: [25, 38], at: [212, 244, 132, 42], text: 'Other elements' },
+    say: 'One relation says which elements are on a storey: this wall, and others such as doors and pipes. The storey is a part of the building, the building is a part of the site, and the site is a part of the project.' },
+  properties: { title: 'Its properties', nodes: [[1, 15]], card: [10, 314, 390, 188],
+    say: 'The properties are not in the wall. They are in sets, and a relation connects each set with the wall. Two sets can share a property: here, two of them refer to the same Reference.' },
+  material: { title: 'Its material', nodes: [[45, 46]], card: [10, 516, 390, 84],
+    say: 'A relation connects the wall with its material. The same relation refers to 9 other walls of this graph.' },
+  shape: { title: 'Its shape', nodes: [[47, 50], [70, 84]], card: [560, 30, 430, 300],
+    say: 'The wall has two representations. One is a curve. The other is a solid: a profile that goes in one direction, for a given length. A style gives this solid its colour.' },
+  place: { title: 'Its place', nodes: [[57, 69]], card: [560, 344, 430, 160],
+    say: 'The place of the wall is relative to the place of its storey. That one is relative to the place of the building, and then to the place of the site.' },
+  who: { title: 'Who made it', nodes: [[51, 56]], card: [560, 518, 430, 82],
+    say: 'Which person made the wall, for which organization, and with which program.' },
+};
+// what an entity of each class is
+const MEANS = {
+  IfcWall: 'A wall. It has its own GlobalId, name and tag. Its properties, type, storey, material and shape are other entities.',
+  IfcSlab: 'A slab, such as a floor.', IfcDoor: 'A door.', IfcPipeSegment: 'A piece of pipe.', IfcPipeFitting: 'A part between pipes, such as a bend.', IfcDuctSegment: 'A piece of an air duct.',
+  IfcRelDefinesByProperties: 'A relation. It gives a set of properties to elements.', IfcPropertySet: 'A set of properties, with a name.', IfcElementQuantity: 'A set of quantities, such as lengths and areas.',
+  IfcPropertySingleValue: 'A property: a name and a value.',
+  IfcRelDefinesByType: 'A relation. It gives a type to elements.', IfcWallType: 'What the walls of one kind have in common.',
+  IfcRelContainedInSpatialStructure: 'A relation. It says which elements are on a storey.', IfcRelAggregates: 'A relation. It says of which parts something is made.',
+  IfcBuildingStorey: 'A storey of the building.', IfcBuilding: 'The building.', IfcSite: 'The site of the building.', IfcProject: 'The project. A model has one, and it says which units the numbers have.',
+  IfcRelAssociatesMaterial: 'A relation. It gives a material to elements.', IfcMaterial: 'A material.',
+  IfcStyledItem: 'It gives a style to one piece of geometry.', IfcSurfaceStyle: 'A style for surfaces.', IfcSurfaceStyleRendering: 'How a surface looks: its colour, and how transparent it is.', IfcColourRgb: 'A colour, as red, green and blue.',
+  IfcOwnerHistory: 'Who made the entity, with which program, and when.', IfcPersonAndOrganization: 'A person, and the organization of this person.', IfcPerson: 'A person.', IfcOrganization: 'An organization.',
+  IfcApplication: 'The program that made the entity, with its version.',
+  IfcLocalPlacement: 'A place. It is relative to another place, or to the origin of the model.', IfcAxis2Placement3D: 'An origin and the directions of the axes.', IfcCartesianPoint: 'A point: its coordinates.', IfcDirection: 'A direction, as numbers.',
+  IfcProductDefinitionShape: 'The shape of an element. It has one or more representations.', IfcShapeRepresentation: 'One representation of a shape, such as a curve or a solid.',
+  IfcGeometricRepresentationSubContext: 'What a representation is for, such as the axis or the body of an element.', IfcGeometricRepresentationContext: 'The coordinate system of the model, and how precise it is.',
+  IfcIndexedPolyCurve: 'A curve through the points of a list.', IfcCartesianPointList2D: 'A list of points with x and y.', IfcCartesianPointList3D: 'A list of points with x, y and z.',
+  IfcExtrudedAreaSolid: 'A solid: a profile that goes in one direction, for a given length.', IfcArbitraryClosedProfileDef: 'A profile: a closed curve in a plane.',
+};
+// words that are always there, beside an entity. Those of a place stay when its names are shown
+const WORDS = { 17: 'Type', 46: 'Material', 24: 'Storey', 40: 'Building', 42: 'Site', 44: 'Project', 77: 'Curve', 80: 'Solid', 83: 'Profile', 50: 'Colour', 53: 'Person', 54: 'Organization', 55: 'Program', 56: 'Organization',
+  57: 'Wall', 58: 'Storey', 59: 'Building', 60: 'Site', 5: 'Reference', 8: 'Description', 9: 'Reference', 12: 'IsExternal', 13: 'LoadBearing', 14: 'ExtendToStructure', 15: 'ThermalTransmittance' };
+
+const draw = (parent, tag, set, text) => {
   const one = parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', tag));
   for (const [name, value] of Object.entries(set)) one.setAttribute(name, value);
+  if (text) one.textContent = text;
   return one;
 };
-const [pool, links, things] = ['pool', 'links', 'things'].map(name => draw($('model'), 'g', { class: name }));
-const line = (parent, [from, to]) => draw(parent, 'line', { x1: NODES[from][2], y1: NODES[from][3], x2: NODES[to][2], y2: NODES[to][3] });
-const ways = EDGES_OF.map(edge => line(pool, edge));
-EDGES_OF.forEach(edge => line(links, edge));
-const spots = NODES.map(([, , cx, cy]) => draw(pool, 'circle', { cx, cy }));
-const dots = NODES.map(([name, block, cx, cy, title], i) => draw(things, 'circle', { cx, cy, 'data-tip': `${name}${title ? ` ${title}` : ''}, block ${thousands(block)}`, 'data-node': i }));
-for (const [x, y, text, anchor] of TEXTS) draw($('model'), 'text', { x, y, 'text-anchor': anchor }).textContent = text;
+const [cards, across, links, things] = ['cards', 'across', 'links', 'things'].map(name => draw($('model'), 'g', { class: name }));
+const PART_OF = [];
+for (const [name, { nodes }] of Object.entries(PARTS)) for (const [from, to] of nodes) for (let i = from; i <= to; i++) PART_OF[i] = name;
+const layers = {}; // the groups of each part, one in each layer
+for (const [name, { title, card: [x, y, width, height] }] of Object.entries(PARTS)) {
+  const [back, lines, front] = layers[name] = [cards, links, things].map(layer => draw(layer, 'g', { 'data-part': name, style: `--c: var(--${name})` }));
+  draw(back, 'rect', { class: 'card', x, y, width, height, rx: 3 });
+  draw(back, 'text', { class: 'title', x: x + 14, y: y + 22 }, title);
+  Object.assign(PARTS[name], { lines, front });
+}
+const sides = [[24, 'What refers to the wall'], [574, 'What the wall refers to']].map(([x, text]) => draw(cards, 'text', { class: 'side', x, y: 18 }, text));
 
-$('model').parentNode.scrollLeft = 150; // a small screen begins at the wall
+// a reference is a curve with an arrow. The wall has room for many of them at each side
+const WALL = { width: 84, height: 38 };
+const atWall = [0, 1].map(end => EDGES_OF.filter(edge => edge[end] === 0).map(edge => edge[1 - end]).sort((a, b) => NODES[a][3] - NODES[b][3]));
+const placeOf = (node, end, other) => {
+  const [, , x, y] = NODES[node];
+  if (node) return [x, y];
+  const list = atWall[end];
+  return [x + (end ? -1 : 1) * WALL.width / 2, y + (list.indexOf(other) - (list.length - 1) / 2) * 4];
+};
+function curve(parent, [x1, y1], [x2, y2], space, more = '', middle = (x1 + x2) / 2) {
+  const path = draw(parent, 'path', { class: `link ${more}`, d: x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}C${middle} ${y1} ${middle} ${y2} ${x2} ${y2}` });
+  const length = path.getTotalLength();
+  const [tip, back] = [space, space + 6].map(from => path.getPointAtLength(length - from));
+  const [dx, dy] = [(tip.x - back.x) * .45, (tip.y - back.y) * .45];
+  return [path, draw(parent, 'path', { class: `arrow ${more}`, d: `M${tip.x} ${tip.y}L${back.x - dy} ${back.y + dx}L${back.x + dy} ${back.y - dx}z` })];
+}
+const isIn = (range, i) => range && i >= range[0] && i <= range[1];
+const ways = EDGES_OF.map(([from, to]) => {
+  const part = PART_OF[from] ?? PART_OF[to];
+  const inside = !from || !to || PART_OF[from] === PART_OF[to];
+  const bend = from ? to ? undefined : 414 : 542; // near the wall, so that a link does not cross the title of a card
+  return curve(inside ? PARTS[part].lines : across, placeOf(from, 0, to), placeOf(to, 1, from), to ? 7 : 1, !inside || isIn(PARTS[part].box?.nodes, to) ? 'hides' : '', bend);
+});
+for (const { box, lines } of Object.values(PARTS)) if (box) {
+  const [x, y, width, height] = box.at;
+  draw(lines, 'rect', { class: 'box', x, y, width, height, rx: 3 });
+  draw(lines, 'text', { class: 'stays', x: x - 8, y: y + height / 2 + 4, 'text-anchor': 'end' }, box.text);
+  curve(lines, NODES[box.of].slice(2, 4), [x + width, y + height / 2], 0);
+}
+
+// the name of a property, or the class. There are four places, so each one says of what it is
+const nameOf = i => NODES[i][5] ?? (PART_OF[i] === 'place' && WORDS[i] ? `${NODES[i][0]} of the ${WORDS[i].toLowerCase()}` : NODES[i][0]);
+const labels = { a: [0, -9, 'middle'], b: [0, 14, 'middle'], l: [-10, 2.5, 'end'], r: [10, 2.5, 'start'] };
+const words = { a: [0, -10, 'middle'], b: [0, 18, 'middle'], l: [-11, 4.5, 'end'], r: [11, 4.5, 'start'] };
+const dots = NODES.map(([name, block, x, y, side, title], i) => {
+  const set = { class: 'thing', 'data-node': i, 'data-tip': `${name}${title ? ` ${title}` : ''}, block ${thousands(block)}`, role: 'button', 'aria-label': title ? `${name} ${title}` : name };
+  if (!i) {
+    const { width, height } = WALL;
+    const wall = draw(things, 'g', { ...set, style: '--c: var(--ink)', tabindex: 0 });
+    draw(wall, 'rect', { class: 'halo', x: x - width / 2 - 5, y: y - height / 2 - 5, width: width + 10, height: height + 10, rx: 6 });
+    draw(wall, 'rect', { class: 'mark', x: x - width / 2, y: y - height / 2, width, height, rx: 3 });
+    draw(wall, 'text', { x, y: y + 5, 'text-anchor': 'middle' }, 'The wall');
+    return wall;
+  }
+  const { front } = PARTS[PART_OF[i]];
+  const put = (kind, [dx, dy, anchor], text) => draw(front, 'text', { class: kind, x: x + dx, y: y + dy, 'text-anchor': anchor }, text);
+  if (WORDS[i]) PART_OF[i] === 'place' ? put('stays', [9, 15, 'start'], WORDS[i]) : put('far', words[i === 77 ? 'r' : i === 83 || i === 50 ? 'b' : side], WORDS[i]);
+  if (side) put('name', labels[side], title ?? name);
+  const dot = draw(front, 'g', set);
+  draw(dot, 'circle', { class: 'halo', cx: x, cy: y });
+  if (name.startsWith('IfcRel')) draw(dot, 'rect', { class: 'mark', x: x - 4.5, y: y - 4.5, width: 9, height: 9, transform: `rotate(45 ${x} ${y})` });
+  else draw(dot, 'circle', { class: 'mark', cx: x, cy: y, r: 5.5 });
+  draw(dot, 'circle', { class: 'hit', cx: x, cy: y });
+  return dot;
+});
+
+// the way from the wall to each entity, inside its part: the entity before it, and the reference between them
+const before = [];
+for (const name of Object.keys(PARTS)) for (const list = [0]; list.length;) {
+  const at = list.shift();
+  EDGES_OF.forEach(([from, to], edge) => {
+    const next = from === at ? to : to === at ? from : 0;
+    if (!next || PART_OF[next] !== name || before[next]) return;
+    before[next] = { from: at, edge };
+    list.push(next);
+  });
+}
+const wayTo = node => node ? [...wayTo(before[node].from), node] : [0];
+/** Shows the way to an entity, and all its references. */
+function light(node) {
+  const way = node > 0 ? wayTo(node) : [];
+  const on = new Set(way.slice(1).map(one => before[one].edge));
+  EDGES_OF.forEach((edge, i) => { if (node !== undefined && edge.includes(node)) on.add(i); });
+  ways.forEach((pair, i) => pair.forEach(one => one.classList.toggle('on', on.has(i))));
+  dots.forEach((dot, i) => dot.classList.toggle('on', way.includes(i) || i === node));
+}
+
+for (const [name, title] of [['', 'Whole graph'], ...Object.entries(PARTS).map(([name, { title }]) => [name, title])]) {
+  const button = $('parts').appendChild(document.createElement('button'));
+  button.innerHTML = `${name ? `<i class="key dot" style="--c: var(--${name})"></i>` : ''}${title}`;
+  button.dataset.part = name;
+  button.onclick = () => { stop(); look(name); };
+}
 
 const memory = new Set(); // the blocks that are in it
 /** Each entity has the state of its block. */
 function paint(now, changed) {
   let count = 0;
-  NODES.forEach(([name, block], i) => {
+  NODES.forEach(([, block], i) => {
     const is = memory.has(block);
     count += is;
-    spots[i].classList.toggle('in', is);
-    dots[i].setAttribute('class', `${now.includes(block) || (changed && i === 0) ? 'now' : is ? 'read' : ''} ${changed && i === 0 ? 'changed' : ''} ${name.startsWith('IfcRel') ? 'small' : ''}`);
+    dots[i].classList.toggle('in', is);
+    dots[i].classList.toggle('now', now.includes(block) || Boolean(changed && i === 0));
   });
-  EDGES_OF.forEach(([from, to], i) => ways[i].classList.toggle('in', memory.has(NODES[from][1]) && memory.has(NODES[to][1])));
+  tell();
   return `Of these ${NODES.length} entities, ${count} are in memory.`;
+}
+const seen = {}; // the part and the entity that are open now
+/** The text below the graph: about all of it, about a part, or about an entity. */
+function tell() {
+  const { part, node } = seen;
+  const chips = list => {
+    const kinds = new Map(); // the same words only once
+    for (const i of list) kinds.set(nameOf(i), [...(kinds.get(nameOf(i)) ?? []), i]);
+    return [...kinds].map(([name, [i, ...others]]) => `${chip(i, name)}${others.length ? ` × ${others.length + 1}` : ''}`).map(text => `<span>${text}</span>`).join('');
+  };
+  const chip = (i, name = nameOf(i)) => `<button data-node="${i}"><i class="key dot" style="--c: var(--${PART_OF[i] ?? 'ink'})"></i>${name}</button>`;
+  const read = (blocks, text) => `<button class="do" data-read="${blocks}">${text}: ${thousands(blocks.reduce((sum, block) => sum + Number(SIZES[block]), 0))} KB</button>`;
+  let text;
+  if (node !== undefined) {
+    const [name, block, , , , title] = NODES[node];
+    const way = wayTo(node).map((one, i, all) => `${i ? `<span>${EDGES_OF[before[one].edge][0] === one ? '←' : '→'}</span>` : ''}${one === node ? `<b>${nameOf(one)}</b>` : chip(one)}`).join('');
+    const [to, from] = [0, 1].map(end => EDGES_OF.filter(edge => edge[end] === node).map(edge => edge[1 - end]));
+    const others = NODES.filter(one => one[1] === block).length - 1;
+    text = `<p class="what"><b>${name}</b>${title ? ` ${title}` : nameOf(node).slice(name.length)}</p><p>${MEANS[name]}</p><dl>
+      ${node ? `<dt>From the wall</dt><dd>${way}</dd>` : ''}
+      ${to.length ? `<dt>It refers to</dt><dd>${chips(to)}</dd>` : ''}
+      ${from.length ? `<dt>What refers to it</dt><dd>${chips(from)}</dd>` : ''}
+      <dt>In the file</dt><dd><span>Block ${thousands(block)}${others ? `, with ${others} other${others > 1 ? 's' : ''} of these entities` : ''}. ${memory.has(block) ? 'It is in memory.' : 'It is only on the disk.'}</span>${memory.has(block) ? '' : read([block], 'Read it')}</dd></dl>`;
+  } else if (part) {
+    const all = NODES.filter((one, i) => PART_OF[i] === part);
+    const blocks = [...new Set(all.map(one => one[1]))];
+    const missing = blocks.filter(block => !memory.has(block));
+    const is = all.filter(one => memory.has(one[1])).length;
+    text = `<p class="what"><b>${PARTS[part].title}</b></p><p>${PARTS[part].say}</p><p>${all.length} entities, in ${blocks.length} block${blocks.length > 1 ? 's' : ''} of the file. ${missing.length ? is ? `${is} of them are in memory.` : 'None of them is in memory.' : 'All of them are in memory.'} ${missing.length ? read(missing, is ? 'Read the others' : 'Read them') : ''}</p><p class="faint">Click on a dot to see what it is.</p>`;
+  } else text = `<p class="what"><b>One wall and what is around it</b></p><p>What refers to the wall is on its left, and what the wall refers to is on its right. Each colour is a part of the graph. Click on a part to see it from near, with the names of its entities. Click on a dot to see what it is, how it is connected with the wall, and where it is in the file.</p><p class="faint">These are ${NODES.length} entities of the model, and not all of their references are shown.</p>`;
+  if (seen.text === text) return;
+  seen.text = text;
+  const focus = $('about').contains(document.activeElement);
+  $('about').innerHTML = text;
+  $('about').style.setProperty('--c', `var(--${PART_OF[node] ?? part ?? 'ink'})`);
+  if (focus) $('about').focus({ preventScroll: true });
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SHAPE = 612 / 1000; // of the picture
+let view = [0, 0, 1000], moving; // where it begins, and how wide it is
+function zoom(to) {
+  cancelAnimationFrame(moving);
+  const from = view;
+  let start;
+  const step = now => {
+    start ??= now;
+    const part = calm ? 1 : Math.min(1, (now - start) / 450);
+    view = from.map((one, i) => one + (to[i] - one) * part * part * (3 - 2 * part));
+    $('model').setAttribute('viewBox', `${view[0]} ${view[1]} ${view[2]} ${view[2] * SHAPE}`);
+    if (part < 1) moving = requestAnimationFrame(step);
+  };
+  if (calm) step(0);
+  else moving = requestAnimationFrame(step);
+}
+/** Opens a part from near, or an entity in it, or shows the whole graph. */
+function look(part, node) {
+  Object.assign(seen, { part, node });
+  for (const [name, groups] of Object.entries(layers)) for (const group of groups) {
+    group.classList.toggle('open', name === part);
+    group.classList.toggle('off', Boolean(part) && name !== part);
+  }
+  $('model').classList.toggle('near', Boolean(part));
+  for (const side of sides) side.classList.toggle('off', Boolean(part));
+  for (const button of $('parts').children) button.ariaPressed = button.dataset.part === (part || '');
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('open', i === node);
+    if (i) dot.setAttribute('tabindex', part && PART_OF[i] === part ? 0 : -1);
+  });
+  light(node);
+  tell();
+  const frame = $('model').parentNode;
+  let to = [0, 0, 1000];
+  if (part) { // the card, and the wall beside it
+    const [x, y, width, height] = PARTS[part].card;
+    const from = x < 500 ? x - 6 : 432;
+    const wide = x < 500 ? 530 - from : x + width + 6 - from;
+    const [top, end] = [Math.min(y, NODES[0][3] - 24), Math.max(y + height, NODES[0][3] + 24)];
+    to = [from, Math.max(0, Math.min(612 - wide * SHAPE, (top + end - wide * SHAPE) / 2)), wide];
+  }
+  zoom(to);
+  // on a small screen the wall is in the middle, or the entity that is open
+  frame.scrollTo({ left: (NODES[node ?? 0][2] - to[0]) * frame.scrollWidth / to[2] - frame.clientWidth / 2, behavior: calm ? 'auto' : 'smooth' });
 }
 function show(step) {
   for (const one of document.querySelectorAll('.blocks i, #asked button')) one.className = '';
@@ -1492,35 +1947,62 @@ function show(step) {
   const count = paint(ASKED[step].blocks, ASKED[step].changed);
   $('sum').textContent = `${ASKED[step].say ?? ''} ${count} Until now ${thousands(sum / 1000)} KB of ${thousands(TOTAL / 1000)} KB were read: ${(100 * sum / TOTAL).toFixed(1)} %.`;
 }
-things.onclick = ({ target }) => {
-  const [name, block] = NODES[target.dataset.node];
-  if (memory.has(block)) return;
+/** What the reader does ends what plays by itself. */
+function stop() {
   clearInterval(playing);
-  $('sum').ariaLive = 'polite';
-  for (const one of document.querySelectorAll('.blocks .now')) one.className = 'read';
-  squares[block].className = 'now';
-  memory.add(block);
-  const count = paint([block], dots[0].classList.contains('changed'));
-  $('sum').textContent = `This ${name} is in block ${thousands(block)}: ${SIZES[block]} KB were read. ${count}`;
+  $('sum').ariaLive = $('about').ariaLive = 'polite'; // not while it plays
+}
+$('model').onclick = ({ target }) => {
+  stop();
+  $('tip').hidden = true; // what it says is below the graph now
+  const node = target.closest('[data-node]')?.dataset.node;
+  if (node) look(PART_OF[node], Number(node));
+  else look(target.closest('[data-part]')?.dataset.part);
 };
-// an entity shows its block, and a block its entities
+$('model').onkeydown = event => {
+  if (event.key === 'Escape') {
+    look();
+    $('parts').firstChild.focus({ preventScroll: true });
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    event.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+};
+$('about').onclick = ({ target }) => {
+  const { node, read } = target.closest('button')?.dataset ?? {};
+  if (!node && !read) return;
+  stop();
+  if (node) return look(PART_OF[node], Number(node));
+  const blocks = read.split(',').map(Number);
+  for (const one of document.querySelectorAll('.blocks .now')) one.className = 'read';
+  for (const block of blocks) {
+    squares[block].className = 'now';
+    memory.add(block);
+  }
+  const count = paint(blocks);
+  $('sum').textContent = `${blocks.length > 1 ? `The blocks ${blocks.map(thousands).join(', ')} were` : `Block ${thousands(blocks[0])} was`} read: ${thousands(blocks.reduce((sum, block) => sum + Number(SIZES[block]), 0))} KB. ${count}`;
+};
+// an entity shows its block, its way and its references, and a block shows its entities
 for (const [type, on] of [['pointerover', true], ['pointerout', false]]) document.querySelector('.live').addEventListener(type, ({ target }) => {
-  const block = target.dataset.node ? NODES[target.dataset.node][1] : squares.indexOf(target);
+  const node = target.closest('[data-node]')?.dataset.node;
+  const block = node ? NODES[node][1] : squares.indexOf(target);
   if (block < 0) return;
   squares[block].classList.toggle('at', on);
   NODES.forEach(([, of], i) => { if (of === block) dots[i].classList.toggle('at', on); });
+  if (node) light(on ? Number(node) : seen.node);
 });
 let playing;
-ASKED.forEach(({ ask, bytes, written }, i) => {
+ASKED.forEach(({ ask, bytes, written, part, node }, i) => {
   const button = $('asked').appendChild(document.createElement('li')).appendChild(document.createElement('button'));
   button.innerHTML = `${ask} <span>${written ? `${written} bytes` : `${thousands(bytes / 1000)} KB`}</span>`;
   button.onclick = () => {
-    clearInterval(playing);
-    $('sum').ariaLive = 'polite'; // not while it plays
+    stop();
     show(i);
+    look(part, node);
   };
 });
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) show(ASKED.length - 1);
+look();
+if (calm) show(ASKED.length - 1);
 else {
   let step = 0;
   show(0);
