@@ -38,7 +38,7 @@
     "prepack": "npm run build"
   },
   "devDependencies": {
-    "@aeco-dev/ifcopenshell": "0.0.2-horsepower",
+    "@aeco-dev/ifcopenshell": "0.0.4-horsepower",
     "esbuild": "^0.28.2",
     "typescript": "^5.6.0"
   },
