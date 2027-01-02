@@ -5,8 +5,8 @@ name: Pages
 # Puts docs/, the white paper and the demo pages on GitHub Pages, about a minute after one of them changes on main. To do it by
 # hand, run it on main.
 #
-# It compiles no Blood: the demo pages get the ifcdata.wasm that is in packages/js/src. GitHub Pages takes a site only as a whole,
-# so a change of one page puts all of them there again.
+# The pages load the library, the viewer and IfcOpenShell of a published version. GitHub Pages takes a site only as a whole, so a
+# change of one page puts all of them there again. The package is built here only for the test of the building.
 #
 # Settings > Pages > Source has to be "GitHub Actions", and the repository public.
 
@@ -60,11 +60,10 @@ jobs:
 
       - name: Put the site together
         run: |
-          mkdir -p site/demo/packages/js
+          mkdir -p site/demo
           cp docs/* site/
           cp -r whitepaper site/
           cp -r index.html viewer bms site/demo/
-          cp -r packages/js/dist site/demo/packages/js/
 
       # a second try of a run needs a name of its own, or deploy-pages finds two sites and stops
       - name: Name the site

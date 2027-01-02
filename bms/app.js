@@ -5,7 +5,7 @@
 import { DAY, FAR, Facility, VISIT, clock, idOf, named } from './facility.js';
 
 // Another version of the viewer can need another .ifcview: then make that again
-const VIEWER = 'https://cdn.jsdelivr.net/npm/@aeco-dev/viewer@0.0.3-horsepower/dist';
+const VIEWER = 'https://cdn.jsdelivr.net/npm/@aeco-dev/viewer@0.0.4-horsepower/dist';
 const STORE = 'harbour-lab';
 const START = 13 * 60 + 10; // when the page opens: the pump stopped half an hour ago
 const [MORNING, EVENING] = [5 * 60, 21 * 60]; // what the charts show of the day

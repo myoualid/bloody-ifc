@@ -5,9 +5,11 @@
  * each device does, and the time series have the values. The GlobalId links the first two, and the id of a series the last two.
  */
 
-import * as ifcdata from '../packages/js/dist/index.js';
 import { Graph } from './brick.js';
 import { MINUTES, simulate } from './simulation.js';
+
+// check.mjs runs this in Node, which imports nothing from a web address: there it is the build of packages/js
+const ifcdata = await import(globalThis.process?.versions?.node ? '../packages/js/dist/index.js' : 'https://cdn.jsdelivr.net/npm/@aeco-dev/bloody-ifc@0.0.6/dist/index.js');
 
 export { MINUTES };
 export const DAY = '2026-07-14'; // the invented day of the values

@@ -23,7 +23,7 @@ cd packages/js
 npm start
 ```
 
-Open <http://localhost:8431/bms/>, or [the page on the website](https://myoualid.github.io/bloody-ifc/demo/bms/). The 3D view needs WebGPU, and it loads the viewer from the internet. Without them the page shows the drawing of
+Open <http://localhost:8431/bms/>, or [the page on the website](https://myoualid.github.io/bloody-ifc/demo/bms/). The 3D view needs WebGPU, and the page loads the viewer and the library from npm. Without them the page shows the drawing of
 the system, which has the same devices and values.
 
 ## What to try

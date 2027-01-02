@@ -1653,10 +1653,7 @@ async function startLayers() {
 let library;
 /** Loads the library and the house, once for both labs. */
 async function loadLibrary() {
-  // the website has the built library beside its demo, and the repository has it in packages
-  const places = ['../demo/packages/js/dist/index.js', '../packages/js/dist/index.js'];
-  if (!location.hostname.endsWith('github.io')) places.reverse();
-  ifcdata = await import(places[0]).catch(() => import(places[1]));
+  ifcdata = await import('https://cdn.jsdelivr.net/npm/@aeco-dev/bloody-ifc@0.0.6/dist/index.js');
   const answer = await fetch('house/house.ifcdata');
   if (!answer.ok) throw new Error(`house.ifcdata did not load: ${answer.status}`);
   house = new Uint8Array(await answer.arrayBuffer());
